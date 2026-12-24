@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自适应 Patch 重排</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const N = 4, D = 16;
+Demo.mount({
+  title: "TTM：同一批数字，换三种切法",
+  lead: "4 个 Patch、每个 16 个特征，共 64 个数。每一级先重排，再混合，然后还原。颜色表示原来属于哪个 Patch。",
+  controls: [], height: 330, hold: 1700,
+  frames() { return [{ K: 1, m: 0, say: "骨干的输入：4 行是 4 个时间段，16 列是特征。" }, { K: 4, m: 0, say: "第 1 级，K=4：每行切成 4 段，得到 <b>16 个更细的时间单元</b>，每个 4 个特征。数字总数仍是 64。" }, { K: 4, m: 1, say: "沿时间方向做 MLP 混合：权重是 16×16 左右。模型此时能分辨同一个 Patch 内部的先后。" }, { K: 2, m: 0, say: "第 2 级，K=2：8 个时间单元，每个 8 个特征。" }, { K: 2, m: 1, say: "再次混合。时间分辨率降低，每个单元的特征更丰富。" }, { K: 1, m: 1, hold: 2500, say: "第 3 级，K=1：回到 4 个时间段。重排不需要参数，也不增加数字总量，不同层却看到了三种时间粒度。" }]; },
+  draw(g, s, p, t) {
+    const pos = (n, i, K) => { const f = D / K, j = n * D + i, r = Math.floor(j / f), c = j % f; return [r, c, N * K, f]; }, H = 270, W = g.W - 150, hues = ["a", "b", "c", "soft"];
+    for (let n = 0; n < N; n++) for (let i = 0; i < D; i++) { const a = pos(n, i, p.K), b = pos(n, i, s.K), q = ([r, c, R, F]) => { const h = Math.min(30, H / R), w = Math.min(26, W / D); return [60 + c * w, 24 + r * h, w - 2, h - 2]; }, A = q(a), B = q(b); g.rect(...A.map((v, k) => Demo.lerp(v, B[k], t)), hues[n], .35 + .6 * (i / D), 2); }
+    const R = N * s.K, h = Math.min(30, H / R); g.text(`${R} 个时间单元`, 0, 10, { bold: true }); g.text(`每个 ${D / s.K} 个特征`, 110, 10, { c: "soft" }); if (s.m) { const x = 60 + Math.min(26, W / D) * D / s.K + 10; for (let r = 0; r < R; r++) for (let q = r + 1; q < R; q++) g.line([[x, 24 + (r + .5) * h], [x + 14 + 46 * (q - r) / R, 24 + ((r + q) / 2 + .5) * h], [x, 24 + (q + .5) * h]], "ink", 1, [], .22 * t); g.text("互相混合", x + 14, 24 + R * h + 12, { size: 12, c: "soft" }); }
+  }
+});
+</script>
+</body>
+</html>

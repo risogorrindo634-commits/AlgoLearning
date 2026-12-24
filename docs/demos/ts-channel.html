@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>通道独立与通道混合</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="series.js"></script>
+<script>
+const { rng, fmt } = Demo, { ridge, apply, mse } = Series, Ns = [10, 20, 40, 80, 160, 320, 640], H = 4, cache = {};
+/** 每个变量是自身的周期加噪声；cross 控制有多少来自相邻变量 4 步之前的值。 */
+function sample(r, M, L, cross) { const B = Array.from({ length: M }, () => { const p = r.u() < .5 ? 6 : 9, a = r.u() * 6.283; return t => Math.sin(t / p * 6.283 + a); }), E = B.map(() => Array.from({ length: L + H + 4 }, () => r.n())), own = (m, t) => .6 * B[m](t) + .55 * E[m][t + 4], S = B.map((_, m) => Array.from({ length: L + H }, (_, t) => (own(m, t) + cross * own((m + 1) % M, t - 4)) / Math.sqrt(1 + cross * cross))); return S; }
+Demo.mount({
+  title: "通道独立为什么常常更好：数据量说了算",
+  lead: "用同样的线性模型预测未来 4 步。独立：每个变量只看自己，所有变量共用权重。混合：每个变量都看全部变量的历史。",
+  legend: [["a", "通道独立"], ["b", "通道混合"]],
+  controls: [{ id: "cross", label: "变量间真实依赖", min: 0, max: .8, step: .2, value: .2 }, { id: "M", label: "变量数", min: 2, max: 10, step: 2, value: 6 }, { id: "L", label: "历史长度", min: 6, max: 18, step: 6, value: 12 }], height: 350, hold: 1000,
+  frames({ cross, M, L }) {
+    const R = cache[[cross, M, L]] ??= (() => { const r = rng(5), T = Array.from({ length: 150 }, () => sample(rng(9000 + Math.floor(r.u() * 1e6)), M, L, cross)); return Ns.map(n => { let a = 0, b = 0; const S = n > 100 ? 1 : 3; for (let s = 0; s < S; s++) { const q = rng(n * 7 + s), D = Array.from({ length: n }, () => sample(q, M, L, cross)), ci = ridge(D.flatMap(d => d.map(v => v.slice(0, L))), D.flatMap(d => d.map(v => v.slice(L))), 5), cm = ridge(D.map(d => d.flatMap(v => v.slice(0, L))), D.map(d => d.flatMap(v => v.slice(L))), 5); a += mse(T.flatMap(d => d.map(v => apply(ci, v.slice(0, L)))), T.flatMap(d => d.map(v => v.slice(L)))) / S; b += mse(T.map(d => apply(cm, d.flatMap(v => v.slice(0, L)))), T.map(d => d.flatMap(v => v.slice(L)))) / S; } return [a, b]; }); })();
+    const pa = L * H, pb = L * M * H * M, x = Ns.findIndex((_, i) => R[i][1] < R[i][0]); return Ns.map((n, i) => ({ R, i, M, L, n, hold: i === Ns.length - 1 ? 3500 : undefined, say: `${n} 条训练数据。独立：${pa} 个权重，有 ${n * M} 个训练样本，误差 <b>${fmt(R[i][0], 3)}</b>。混合：${pb} 个权重，只有 ${n} 个样本，误差 <b>${fmt(R[i][1], 3)}</b>。${i === Ns.length - 1 ? x < 0 ? cross ? "数据加到 640 条，混合仍没有追上：有用的信息太少，抵不过多出来的权重。" : "变量之间本来就没有关系，混合只会多学噪声。" : `数据达到 ${Ns[x]} 条之后，混合反超：变量间确实有信息，只是需要足够的数据才学得到。` : ""}` }));
+  },
+  draw(g, s) { const w = g.W - 52, top = Math.max(1.2, Math.min(2, Math.max(...s.R.map(r => r[0])) * 1.6)), A = g.axes({ x: 40, y: 26, w, h: 190, xd: [0, Ns.length - 1], yd: [0, top], yt: [0, .5, 1, 1.5].filter(v => v <= top), title: "测试误差随训练数据量的变化" }); Ns.forEach((n, i) => g.text(n, A.X(i), 230, { size: 11, align: i === Ns.length - 1 ? "right" : "center", c: "soft" })); ["a", "b"].forEach((c, k) => { const P = s.R.slice(0, s.i + 1).map((r, i) => [A.X(i), A.Y(Math.min(top, r[k]))]); g.line(P, c, 2.8); P.forEach(p => g.dot(...p, c, 5)); }); g.text("训练数据条数", 40 + w, 248, { size: 12, align: "right", c: "soft" }); const m = s.M, z = Math.min(9, 60 / m), D = (x, f, t) => { g.text(t, x, 268, { size: 12, bold: true }); for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) g.rect(x + j * z, 280 + i * z, z - 1, z - 1, f(i, j) ? k_ : "shade", 1, 1); }; let k_ = "a"; D(40, (i, j) => i === j, "独立：谁看谁"); k_ = "b"; D(Math.min(240, g.W / 2), () => 1, "混合：谁看谁"); }
+});
+</script>
+</body>
+</html>

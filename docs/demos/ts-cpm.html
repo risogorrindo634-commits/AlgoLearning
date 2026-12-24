@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>连续块掩码</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="series.js"></script>
+<script>
+const { rng, fmt } = Demo, N = 48, cache = {}, kern = (a, b) => { const d = Math.abs(a - b); return .75 * Math.exp(-d / 40) * Math.exp(-2 * Math.sin(Math.PI * d / 12) ** 2) + .25 * Math.exp(-d / 3); }, noise = .02;
+/** 已知生成规律（高斯过程）时，被遮位置的最优预测与它的误差方差。 */
+function infer(mask, x) { const V = [], M = []; mask.forEach((m, i) => (m ? M : V).push(i)); const K = V.map(i => V.map(j => kern(i, j) + (i === j ? noise : 0))), W = Series.solve(K, V.map(i => M.map(j => kern(i, j)))), out = { pred: Array(N).fill(null), sd: Array(N).fill(0) }; M.forEach((j, c) => { let p = 0, v = kern(j, j); V.forEach((i, k) => { p += W[k][c] * x[i]; v -= W[k][c] * kern(i, j); }); out.pred[j] = p; out.sd[j] = Math.sqrt(Math.max(0, v)); }); return out; }
+const X = (() => { const r = rng(14), L = Array.from({ length: N }, () => new Float64Array(N)); for (let i = 0; i < N; i++) for (let j = 0; j <= i; j++) { let s = kern(i, j) + (i === j ? noise : 0); for (let k = 0; k < j; k++) s -= L[i][k] * L[j][k]; L[i][j] = i === j ? Math.sqrt(s) : s / L[j][j]; } const z = Array.from({ length: N }, () => r.n()); return Array.from({ length: N }, (_, i) => z.reduce((s, v, j) => s + (j <= i ? L[i][j] * v : 0), 0)); })();
+const make = (r, c, ratio) => { const m = Array(N).fill(false), goal = Math.round(N * ratio); let q = 0; while (m.filter(Boolean).length < goal && q++ < 500) { const l = 1 + Math.floor(r.u() * c), s = 1 + Math.floor(r.u() * (N - 1)); for (let i = s; i < Math.min(N, s + l) && m.filter(Boolean).length < goal; i++) m[i] = true; } return m; }, avg = o => { const v = o.sd.filter(Boolean); return v.reduce((a, b) => a + b * b, 0) / v.length; };
+Demo.mount({
+  title: "连续块掩码：训练的题目要像考试",
+  lead: "推理时未来是一整段空白。这里假设模型已掌握序列的全部规律，直接算出每个被遮位置的最优预测和剩余误差。",
+  legend: [["a", "可见的值"], ["b", "最优预测与不确定范围"], ["ink", "被遮住的真实值"]],
+  controls: [{ id: "c", label: "最长遮挡块", min: 1, max: 16, step: 1, value: 1 }, { id: "ratio", label: "遮挡比例", min: .1, max: .6, step: .1, value: .4 }], height: 340, hold: 1700,
+  frames({ c, ratio }) {
+    const cs = [1, 2, 4, 6, 8, 10, 12, 14, 16], C = cache[ratio] ??= cs.map(q => { let s = 0; for (let t = 0; t < 14; t++) s += avg(infer(make(rng(q * 50 + t), q, ratio), X)) / 14; return s; }), m = make(rng(c + 20), c, ratio), I = infer(m, X), F = X.map((_, i) => i >= N * (1 - ratio)), J = infer(F, X), b = { C, cs, c, top: avg(J) };
+    return [{ ...b, m, I: null, say: `训练时的题目：每次遮 1 到 ${c} 个连续点，总共约 ${fmt(ratio * 100, 0)}%。` }, { ...b, m, I, e: avg(I), say: `最优答案的平均误差方差只有 <b>${fmt(avg(I), 3)}</b>。${c <= 2 ? "左右邻居都看得见，插值就够了，不需要理解周期。" : "块中间的点离可见点较远，必须依靠周期和走势。"}` }, { ...b, m: F, I: J, e: avg(J), test: 1, hold: 4000, say: `真正的考试：最后 ${fmt(ratio * 100, 0)}% 全部空白。最优误差是 <b>${fmt(avg(J), 3)}</b>，越靠后越不确定。${avg(I) < avg(J) * .5 ? "比训练题难一倍以上，<b>练的和考的不是一回事</b>。" : "训练题的难度已经接近考试。剩下的差距来自考试时只有左边可看。"}下图是不同块长对应的训练难度。` }];
+  },
+  draw(g, s) { const w = g.W - 46, A = g.axes({ x: 36, y: 26, w, h: 160, xd: [-.5, N - .5], yd: [-3, 3], yt: [-2, 0, 2], xt: [0, 12, 24, 36], title: s.test ? "推理：未来整段空白" : "训练：随机遮挡" }), c = v => A.Y(Math.max(-3, Math.min(3, v))), b = w / N; s.m.forEach((m, i) => { if (m) g.rect(A.X(i - .5), 26, b + .5, 160, "shade", 1); }); if (s.I) s.m.forEach((m, i) => { if (m) g.rect(A.X(i - .5) + .5, c(s.I.pred[i] + 1.28 * s.I.sd[i]), b - 1, c(s.I.pred[i] - 1.28 * s.I.sd[i]) - c(s.I.pred[i] + 1.28 * s.I.sd[i]), "b", .3); }); X.forEach((v, i) => { g.dot(A.X(i), c(v), s.m[i] ? "ink" : "a", s.m[i] ? 2.6 : 4); if (s.I && s.m[i]) g.dot(A.X(i), c(s.I.pred[i]), "b", 4); }); const M = Math.max(...s.C, s.top) * 1.12, B = g.axes({ x: 36, y: 232, w, h: 76, xd: [0, 17], yd: [0, M], yt: [0, .5], xt: s.cs, title: "块越长，训练题越难（误差方差，14 次平均）" }); g.line(s.C.map((v, i) => [B.X(s.cs[i]), B.Y(v)]), "a", 2.5); s.C.forEach((v, i) => g.dot(B.X(s.cs[i]), B.Y(v), "a", 4)); g.line([[B.X(s.c), 232], [B.X(s.c), 308]], "soft", 1.5, [4, 3]); if (s.test) g.line([[36, B.Y(s.e)], [36 + w, B.Y(s.e)]], "b", 2, [6, 4]); if (s.test) g.text("考试难度", 36 + w, B.Y(s.e) - 9, { size: 12, align: "right" }); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数值怎样变成词</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, base = Array.from({ length: 40 }, (_, i) => i % 7 === 5 || i % 7 === 6 ? 0 : 3 + 2 * Math.sin(i / 3) + 1.2 * rng(i + 3).u());
+Demo.mount({
+  title: "Chronos 第一代：把数值离散成词",
+  lead: "一段带大量零值的销量。先除以绝对值的均值，再落进固定的箱子，箱号就是词。",
+  legend: [["a", "真实值"], ["b", "量化后能还原的值"]],
+  controls: [{ id: "bins", label: "箱数", min: 10, max: 400, step: 10, value: 60 }, { id: "spike", label: "突发放大倍数", min: 1, max: 60, step: 1, value: 1 }], height: 330, hold: 1700,
+  frames({ bins, spike }) { const x = base.map((v, i) => i === 30 ? 5 * spike : v), s = x.reduce((a, b) => a + b) / x.length, w = 30 / bins, id = x.map(v => Math.max(0, Math.min(bins - 1, Math.floor((v / s + 15) / w)))), z = id.map(i => (-15 + (i + .5) * w) * s), e = x.map((v, i) => Math.abs(v - z[i])), q = { x, z, id, s }, over = x[30] / s > 15; return [{ ...q, k: 0, say: `原始销量，周末为 0。绝对值的均值 s = <b>${fmt(s)}</b>。` }, { ...q, k: 1, say: `除以 s 后再分箱：范围固定为 [−15, 15]，每箱宽 ${fmt(w)}。前三个点变成词 <b>${id.slice(0, 3).join("、")}</b>。0 总是落进固定的箱，这对大量零值很方便。` }, { ...q, k: 2, hold: 2500, say: `还原后的平均误差 <b>${fmt(e.reduce((a, b) => a + b) / 40)}</b>。${over ? `第 31 点是均值的 ${fmt(x[30] / s, 1)} 倍，<b>超出 15 倍上限，被截断</b>，再多的箱也还原不了。` : "真实模型用约 4094 个箱，这种误差很小。把突发倍数调大，看看会发生什么。"}` }]; },
+  draw(g, s) { const w = g.W - 52, M = Math.max(...s.x) * 1.12, A = g.axes({ x: 44, y: 26, w, h: 230, xd: [0, 40], yd: [0, M], yt: [0, +(M / 2).toPrecision(2)], title: "销量" }), c = w / 40; s.x.forEach((v, i) => { g.rect(A.X(i) + 1, A.Y(v), c - 2, A.Y(0) - A.Y(v), "a", s.k === 2 ? .45 : .9, 2); if (s.k >= 1 && (g.W > 600 ? i % 2 === 0 : i % 5 === 0)) g.text(s.id[i], A.X(i) + c / 2, 274, { size: 11, align: "center", c: "soft" }); if (s.k === 2) g.line([[A.X(i), A.Y(Math.max(0, s.z[i]))], [A.X(i) + c, A.Y(Math.max(0, s.z[i]))]], "b", 3); }); if (s.k >= 1) g.text("词的编号（部分）", 44, 296, { size: 12, c: "soft" }); }
+});
+</script>
+</body>
+</html>

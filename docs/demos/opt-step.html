@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一步能下降多少</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="plastic.js"></script>
+<script>
+const { rng, fmt } = Demo, { init, task, adam, fit, pass } = Plastic, CK = [0, 5, 15, 30], ck = (() => { const r = rng(3), p = init(r), o = adam(.02), S = {}; for (let t = 0; t <= 30; t++) { if (CK.includes(t)) S[t] = p.slice(); if (t < 30) fit(p, task(500 + t), 120, o, 0, r); } return S; })(), EP = [0, .002, .005, .01, .02, .05, .1, .2, .5];
+const cache = {}, get = (k, t) => cache[[k, t]] ??= (() => { const T = task(930 + t), p = ck[k], q = pass(p, T.X, T.y), G = q.g.reduce((s, v) => s + v * v, 0); return { L0: q.L, G, act: EP.map(e => q.L - pass(p.map((v, i) => v - e * q.g[i]), T.X, T.y, false).L) }; })();
+Demo.mount({
+  title: "ε‖∇ℓ‖² 只在小步长时可信",
+  lead: "取一个检查点，在新任务上计算梯度，然后真的走一步。比较实际下降量与一阶估计。",
+  legend: [["b", "一阶估计 ε‖∇ℓ‖²"], ["a", "实际下降"]],
+  controls: [{ id: "k", label: "检查点（已学任务数）", value: "0", options: CK.map(k => [String(k), String(k)]) }, { id: "t", label: "换一个新任务", min: 0, max: 9, step: 1, value: 0 }], height: 320, hold: 1100,
+  frames({ k, t }) { const R = get(k, t); return EP.map((e, i) => ({ R, i, hold: i === EP.length - 1 ? 4500 : undefined, say: `步长 ε = ${e}：估计下降 <b>${fmt(e * R.G, 3)}</b>，实际 <b>${fmt(R.act[i], 3)}</b>（初始损失 ${fmt(R.L0)}）。${i === EP.length - 1 ? `该检查点的 ‖∇ℓ‖² 为 <b>${fmt(R.G, 2)}</b>。${R.act[i] < 0 ? "步子太大，损失反而上升。" : ""}步长越大，曲率的影响越大，估计越不准。` : ""}` })); },
+  draw(g, s) { const v = s.R.act, e = EP.map(q => q * s.R.G), hi = Math.max(.02, ...v, Math.min(Math.max(...e), 3 * Math.max(.02, ...v))) * 1.08, lo = Math.max(-hi, Math.min(0, ...v) * 1.1), A = g.axes({ x: 56, y: 28, w: g.W - 72, h: 240, xd: [0, EP.length - 1], yd: [lo, hi], yt: [0, +(hi / 2).toPrecision(1), +(hi * .95).toPrecision(2)], title: "损失下降量" }), c = q => Math.max(lo, Math.min(hi, q)); EP.forEach((q, i) => g.text(q, A.X(i), 284, { size: 11, align: "center", c: "soft" })); g.text("步长 ε", A.x + A.w / 2, 306, { size: 12, align: "center", c: "soft" }); [[e, "b"], [v, "a"]].forEach(([u, col]) => { const P = u.slice(0, s.i + 1).map((q, i) => [A.X(i), A.Y(c(q))]); g.line(P, col, 2.6); P.forEach(q => g.dot(...q, col, 4)); }); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>把样本年龄当输入</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="age.js"></script>
+<script>
+const { rng, fmt } = Demo, { curve, sample, fit } = Age, NM = { rise: "最近走红", fall: "已经冷却", wave: "周期波动", flat: "没有变化" };
+Demo.mount({
+  title: "训练时告诉它多旧，上线时填 0",
+  lead: "某个视频 60 天的点击率。第 60 天上线，要预测的是现在的点击率。不用年龄的模型只能学到整段平均，用年龄的模型学到一条曲线。",
+  legend: [["soft", "每天观测到的点击率"], ["b", "不用年龄"], ["a", "以年龄为输入"], ["ink", "当前真实值"]],
+  controls: [{ id: "k", label: "流行走势", value: "rise", options: Object.entries(NM) }, { id: "a", label: "推理时填的年龄（天）", min: 0, max: 60, step: 5, value: 0 }, { id: "n", label: "每天曝光数", value: "300", options: [["30", "30"], ["300", "300"], ["3000", "3000"]] }], height: 330, hold: 1700,
+  frames({ k, a, n }) { const y = sample(k, +n, rng(4)), f0 = fit(y, 0), f = fit(y, 6), now = curve[k](60), pa = f(60 - a), B = { y, f0: f0(1), f: Array.from({ length: 61 }, (_, d) => f(d)), now, a, pa }; return [{ ...B, s: 0, say: "训练数据横跨 60 天，每条样本都有时间。样本年龄 = 训练截止时刻 − 样本时间。" }, { ...B, s: 1, say: `不用年龄：同一个视频只能给一个数，得到整段平均 <b>${fmt(B.f0)}</b>，而现在的真实值是 ${fmt(now)}。` }, { ...B, s: 2, say: "加入年龄后，时间变化由年龄这个输入来解释，模型学到整条走势。" }, { ...B, s: 3, hold: 4800, say: `推理时年龄填 ${a}，得到 <b>${fmt(pa)}</b>，误差 ${fmt(Math.abs(pa - now), 3)}；不用年龄的误差 ${fmt(Math.abs(B.f0 - now), 3)}。${a > 0 ? `这等于在问“${a} 天前会怎样”。` : k === "flat" ? "没有变化时，年龄没有帮助，只多了一点噪声。" : Math.abs(pa - now) < Math.abs(B.f0 - now) ? "填 0 就是在问“此刻会怎样”。" : "这一组里没有带来好处。"}` }]; },
+  draw(g, s) { const A = g.axes({ x: 46, y: 28, w: g.W - 66, h: 240, xd: [0, 61], yd: [0, .8], yt: [0, .2, .4, .6, .8], xt: [0, 15, 30, 45, 60], title: "点击率" }); s.y.forEach((v, d) => g.dot(A.X(d + .5), A.Y(Math.min(.8, v)), "soft", 2.6)); if (s.s >= 1) g.line([[A.X(0), A.Y(s.f0)], [A.X(60), A.Y(s.f0)]], "b", 2.6); if (s.s >= 2) g.line(s.f.map((v, d) => [A.X(d), A.Y(v)]), "a", 2.8); g.dot(A.X(60), A.Y(s.now), "ink", 6); if (s.s === 3) { const x = A.X(60 - s.a); g.line([[x, 28], [x, 268]], "a", 1.4, [4, 4]); g.dot(x, A.Y(s.pa), "a", 7); } g.text("第几天（年龄 = 60 − 天数）", A.x + A.w / 2, 306, { size: 12, align: "center", c: "soft" }); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>截短、加权还是用年龄</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="age.js"></script>
+<script>
+const { rng, fmt } = Demo, { curve, sample, fit } = Age, HL = [1, 2, 4, 8, 15, 30, 60], cache = {};
+const calc = (k, n, seg) => cache[[k, n, seg]] ??= (() => { const now = curve[k](60), R = 150, e = HL.map(() => [0, 0, 0]), ag = [0]; for (let s = 0; s < R; s++) { const y = sample(k, n, rng(100 + s)); HL.forEach((h, i) => { let a = 0, b = 0; y.forEach((v, d) => { const q = 2 ** (-(60 - d - .5) / h); a += q * v; b += q; }); e[i][0] += (a / b - now) ** 2 / R; const w = y.slice(-h); e[i][1] += (w.reduce((x, v) => x + v, 0) / h - now) ** 2 / R; }); ag[0] += (fit(y, seg)(60) - now) ** 2 / R; } return { e: e.map(v => v.map(Math.sqrt)), ag: Math.sqrt(ag[0]) }; })();
+Demo.mount({
+  title: "只看最近，还是看全部并告诉它年龄",
+  lead: "三种办法都要估计“现在”的点击率。横轴是窗口长度或衰减半衰期。太短样本少，太长混进旧规律。水平线是以年龄为输入、使用全部 60 天的做法。150 次重复平均。",
+  legend: [["c", "只用最近 h 天"], ["b", "按半衰期 h 加权"], ["a", "以年龄为输入"]],
+  controls: [{ id: "k", label: "流行走势", value: "rise", options: [["rise", "最近走红"], ["fall", "已经冷却"], ["wave", "周期波动"], ["flat", "没有变化"]] }, { id: "n", label: "每天曝光数", value: "30", options: [["5", "5"], ["30", "30"], ["300", "300"], ["3000", "3000"]] }, { id: "g", label: "年龄曲线的段数", min: 1, max: 20, step: 1, value: 6 }], height: 320, hold: 1000,
+  frames({ k, n, g: sg }) { const R = calc(k, +n, sg), b = i => { const v = R.e.map(q => q[i]), m = Math.min(...v); return [m, HL[v.indexOf(m)]]; }, [w, wh] = b(1), [d, dh] = b(0); return HL.map((h, i) => ({ R, i, hold: i === 6 ? 4800 : undefined, say: `h = ${h} 天：窗口误差 ${fmt(R.e[i][1], 3)}，加权误差 ${fmt(R.e[i][0], 3)}，用年龄 ${fmt(R.ag, 3)}。${i === 6 ? `窗口最好 ${fmt(w, 3)}（${wh} 天），加权最好 ${fmt(d, 3)}（半衰期 ${dh} 天）。${R.ag < Math.min(w, d) * .95 ? "用年龄更好：它借助全部数据，又能追上当前水平。" : R.ag > Math.min(w, d) * 1.05 ? "这里调好的窗口或加权更好。年龄只在模型形状合适、边界处数据够用时占优。" : "几种办法调好之后差不多。"}` : ""}` })); },
+  draw(g, s) { const M = Math.max(.05, ...s.R.e.flat().slice(0), s.R.ag) * 1.08, A = g.axes({ x: 50, y: 28, w: g.W - 66, h: 230, xd: [0, 6], yd: [0, M], yt: [0, +(M / 2.2).toFixed(2), +(M / 1.1).toFixed(2)], title: "对当前点击率的误差" }); HL.forEach((h, i) => g.text(h, A.X(i), 274, { size: 12, align: "center", c: "soft" })); g.text("窗口天数或半衰期 h", A.x + A.w / 2, 298, { size: 12, align: "center", c: "soft" }); g.line([[A.X(0), A.Y(s.R.ag)], [A.X(6), A.Y(s.R.ag)]], "a", 2.6); [[1, "c"], [0, "b"]].forEach(([j, c]) => { const P = s.R.e.slice(0, s.i + 1).map((v, i) => [A.X(i), A.Y(v[j])]); g.line(P, c, 2.6); P.forEach(q => g.dot(...q, c, 4)); }); }
+});
+</script>
+</body>
+</html>

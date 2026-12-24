@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>收缩与扰动各做什么</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="plastic.js"></script>
+<script>
+const { rng, fmt } = Demo, { init, task, adam, norm, fit, pass, P } = Plastic;
+const base = (() => { const r = rng(3); let p = init(r), o = adam(.02); for (let t = 0; t < 4; t++) fit(p, task(500 + t), 120, o, 0, r); return { p, last: task(503) }; })(), LM = [0, .2, .4, .6, .8, 1], cache = {};
+const row = nz => cache[nz] ??= LM.map(l => { let kp = 0, le = 0, nw = 0, dd = 0; for (let s = 0; s < 4; s++) { const r = rng(40 + s), q = init(r), p = base.p.map((v, i) => l * v + nz * q[i]); kp += pass(p, base.last.X, base.last.y, false).acc / 4; nw += norm(p) / 4; const e = fit(p, task(900 + s), 120, adam(.02), 0, r); le += e.acc / 4; dd += e.dead / 4; } return { l, kp, le, nw, dd }; });
+Demo.mount({
+  title: "λ 是一个取舍旋钮",
+  lead: "先让网络连续学 4 个任务，再执行 θ ← λθ + 噪声系数 × 新初始化，然后学 4 个新任务取平均。橙线是旧知识还剩多少，蓝线是学新东西的能力。",
+  legend: [["b", "旧任务的准确率（变换后立即测）"], ["a", "新任务的准确率（训练 120 步后）"]],
+  controls: [{ id: "nz", label: "噪声系数", value: "0.4", options: [["0", "0（只收缩）"], ["0.1", "0.1"], ["0.4", "0.4"], ["1", "1"]] }], height: 330, hold: 1300,
+  frames({ nz }) { const R = row(+nz); return R.map((q, k) => ({ R, k, nz, hold: k === 5 ? 4800 : undefined, say: `λ = ${q.l}：旧任务 <b>${fmt(q.kp * 100, 0)}%</b>，新任务 <b>${fmt(q.le * 100, 0)}%</b>，变换后的权重范数 ${fmt(q.nw, 1)}，死神经元 ${fmt(q.dd * 100, 0)}%。${k === 5 ? +nz === 0 ? "只收缩不加噪声时，已经死掉的神经元缩小之后仍然是死的。λ=0 时所有权重为 0，完全学不动。" : "λ 越大旧知识保留越多，λ 越小越接近重新开始。合适的值要在两条线之间找。" : q.l === 0 ? "旧权重全部丢弃，猜中率约为 25%。" : ""}` })); },
+  draw(g, s) { const A = g.axes({ x: 46, y: 28, w: g.W - 62, h: 250, xd: [-.04, 1.04], yd: [0, 1.04], yt: [0, .25, .5, .75, 1], xt: LM, title: "准确率" }); g.line([[A.X(-.04), A.Y(.25)], [A.X(1.04), A.Y(.25)]], "soft", 1.2, [4, 4]); g.text("随机猜", A.X(1.03), A.Y(.21), { size: 11, align: "right", c: "soft" }); [["kp", "b"], ["le", "a"]].forEach(([q, c]) => { const L = s.R.slice(0, s.k + 1).map(f => [A.X(f.l), A.Y(f[q])]); g.line(L, c, 2.6); L.forEach(z => g.dot(...z, c, 4.5)); }); g.text("λ（保留多少旧权重）", A.x + A.w / 2, 312, { size: 12, align: "center", c: "soft" }); }
+});
+</script>
+</body>
+</html>

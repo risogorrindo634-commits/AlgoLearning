@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>微调时该解冻多少</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, D = 10, cache = {};
+const solve = (A, b) => { const n = b.length, M = A.map((r, i) => [...r, b[i]]); for (let i = 0; i < n; i++) { let p = i; for (let k = i; k < n; k++) if (Math.abs(M[k][i]) > Math.abs(M[p][i])) p = k; [M[i], M[p]] = [M[p], M[i]]; for (let k = 0; k < n; k++) if (k !== i) { const f = M[k][i] / M[i][i]; for (let j = i; j <= n; j++) M[k][j] -= f * M[i][j]; } } return M.map((r, i) => r[n] / r[i]); };
+function sim(n, dv, sh) { return cache[[n, dv, sh]] ??= (() => { const o = [[0, 0], [0, 0], [0, 0]], R = 40; for (let s = 0; s < R; s++) { const r = rng(300 + s), b = Array.from({ length: D }, () => r.n()), nb = Math.hypot(...b); for (let i = 0; i < D; i++) b[i] /= nb; const e = Array.from({ length: D }, () => r.n()), w0 = b.map((v, i) => v + dv * e[i] / Math.sqrt(D)), nw = Math.hypot(...w0); for (let i = 0; i < D; i++) w0[i] /= nw; const sc = Array.from({ length: D }, (_, i) => i < 5 ? 1 : 1 - sh), X = Array.from({ length: n }, () => sc.map(c => c * r.n())), y = X.map(x => x.reduce((q, v, i) => q + v * b[i], 0) + .3 * r.n()), dot = (x, w) => x.reduce((q, v, i) => q + v * w[i], 0), f0 = X.map(x => dot(x, w0)), h = f0.reduce((q, v, i) => q + v * y[i], 0) / (f0.reduce((q, v) => q + v * v, 0) + 1e-9), E = v => [sc.reduce((q, c, i) => q + (c * (v[i] - b[i])) ** 2, 0) / sc.reduce((q, c, i) => q + (c * b[i]) ** 2, 0), v.reduce((q, a, i) => q + (a - b[i]) ** 2, 0)], LP = w0.map(v => h * v), res = y.map((v, i) => v - dot(X[i], LP)), rid = (t, lam) => solve(Array.from({ length: D }, (_, i) => Array.from({ length: D }, (_, j) => X.reduce((q, x) => q + x[i] * x[j], 0) + (i === j ? lam : 0))), Array.from({ length: D }, (_, i) => X.reduce((q, x, k) => q + x[i] * t[k], 0))), dl = rid(res, 4), rn = Array.from({ length: D }, () => .7 * r.n()), rr = y.map((v, i) => v - dot(X[i], rn)), dr = rid(rr, .05); [LP, rn.map((v, i) => v + dr[i]), LP.map((v, i) => v + dl[i])].forEach((v, k) => E(v).forEach((q, j) => o[k][j] += q / R)); } return o; })(); }
+Demo.mount({
+  title: "标签数量决定该不该动主干",
+  lead: "10 维线性模型，40 次重复取平均。三种做法：只训头；从被随机头带偏的起点做完整拟合；先训头，再在它附近小幅修正。橙色代表训练中很少出现的方向也要预测时的误差。",
+  legend: [["a", "训练分布内的误差"], ["b", "分布外的误差"]],
+  controls: [{ id: "dv", label: "预训练特征的偏差", min: 0, max: 2, step: .1, value: .5 }, { id: "sh", label: "训练与上线的差异", min: 0, max: 1, step: .1, value: .8 }], height: 330, hold: 1400,
+  frames({ dv, sh }) { const N = [12, 20, 40, 80, 200], R = N.map(n => sim(n, dv, sh)), nm = ["只训头", "直接全量", "先头后全"]; return N.map((n, k) => { const r = R[k], b = r.map(v => v[1]), i = b.indexOf(Math.min(...b)); return { r, n, k, hold: k === 4 ? 4600 : undefined, say: `${n} 条标签。分布外误差：只训头 ${fmt(b[0])}，直接全量 ${fmt(b[1])}，先头后全 ${fmt(b[2])}，最好的是<b>${nm[i]}</b>。${k === 4 ? sh >= .9 ? "有些方向在训练里几乎从不出现，再多标签也学不到，只能依赖预训练特征。" : dv <= .1 ? "预训练特征几乎正确，不动它就好。" : "标签越多，微调越划算；回到 12 条看，直接全量最危险。" : ""}` }; }); },
+  draw(g, s, p, t) { const w = (g.W - 50) / 3, M = 1.5, A = g.axes({ x: 40, y: 28, w: g.W - 50, h: 250, xd: [0, 3], yd: [0, M], yt: [0, .5, 1, 1.5], title: `相对误差（${s.n} 条标签，超过 1.5 截断）` }); ["只训头", "直接全量", "先头后全"].forEach((n, i) => { g.text(n, 40 + (i + .5) * w, 296, { size: 13, align: "center" }); [0, 1].forEach(j => { const v = Demo.lerp(p.r[i][j], s.r[i][j], t), b = Math.min(56, w * .36), x = 40 + (i + .5) * w + (j ? 2 : -b - 2); g.rect(x, A.Y(Math.min(M, v)), b, A.Y(0) - A.Y(Math.min(M, v)), j ? "b" : "a", .9, 3); g.text(fmt(v), x + b / 2, A.Y(Math.min(M, v)) - 8, { size: 12, align: "center" }); }); }); }
+});
+</script>
+</body>
+</html>

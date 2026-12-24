@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上线后水平变了</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="nets.js"></script>
+<script>
+const { rng, fmt } = Demo, cache = {}, mk = (r, lv, sc) => { const p = 6.283 * r.u(), a = .6 + .8 * r.u(); return Array.from({ length: 14 }, (_, t) => sc * (lv + a * Math.sin(6.283 * t / 8 + p) + .08 * r.n())); };
+const net = rv => cache[rv] ??= (() => { const r = rng(4), N = Nets.mlp([12, 24, 1], { k: 1, seed: 2, lr: .01, wd: 0, loss: "sq" }), f = w => { const h = w.slice(0, 12); if (!rv) return { x: h, m: 0, s: 1 }; const m = h.reduce((a, b) => a + b) / 12, s = Math.sqrt(h.reduce((q, v) => q + (v - m) ** 2, 0) / 12) + 1e-3; return { x: h.map(v => (v - m) / s), m, s }; }; for (let t = 0; t < 700; t++) { const X = [], Y = []; for (let i = 0; i < 48; i++) { const w = mk(r, .4 * r.n(), 1), z = f(w); X.push(z.x); Y.push((w[12] - z.m) / z.s); } N.step(X, Y); } return w => { const z = f(w); return N.predict(z.x) * z.s + z.m; }; })();
+Demo.mount({
+  title: "训练时没见过的水平和幅度",
+  lead: "两个相同的小网络，用 12 步历史预测下一步。训练时水平大多在 −1 到 1 之间。唯一的差别是有没有做 RevIN。",
+  legend: [["ink", "真实序列"], ["b", "不归一化"], ["a", "RevIN"]],
+  controls: [{ id: "lv", label: "上线后的水平", min: 0, max: 30, step: 2, value: 12 }, { id: "sc", label: "整体放大倍数", min: 1, max: 5, step: .5, value: 1 }], height: W => W < 560 ? 480 : 300, hold: 1100,
+  frames({ lv, sc }) { const A = net(0), B = net(1), er = q => { const r = rng(70); let a = 0, b = 0; for (let i = 0; i < 200; i++) { const w = mk(r, q, sc); a += ((A(w) - w[12]) / sc) ** 2 / 200; b += ((B(w) - w[12]) / sc) ** 2 / 200; } return [Math.sqrt(a), Math.sqrt(b)]; }, G = [0, .25, .5, .75, 1].map(u => u * lv), E = G.map(er), r = rng(9), smp = G.map(q => { const r2 = rng(9), w = mk(r2, q, sc); return { w, a: A(w), b: B(w) }; }); return G.map((q, k) => ({ G, E, k, ...smp[k], sc, hold: k === 4 ? 4500 : undefined, say: `水平 ${fmt(q, 1)}、放大 ${sc} 倍：相对误差，不归一化 <b>${fmt(E[k][0])}</b>，RevIN <b>${fmt(E[k][1])}</b>。${k === 4 ? E[4][0] > E[4][1] * 1.4 ? "RevIN 的输入与训练时完全一样，误差不随水平变化。普通网络在没见过的范围里只能碰运气。" : "仍在训练范围附近，两者差别不大。" : ""}` })); },
+  draw(g, s) { const nar = g.W < 560, w = nar ? g.W - 56 : g.W * .5 - 50, v = [...s.w.slice(0, 13), s.a, s.b], lo = Math.min(...v), hi = Math.max(...v), pd = (hi - lo) * .1 + .1, A = g.axes({ x: 44, y: 28, w, h: 200, xd: [0, 12.6], yd: [lo - pd, hi + pd], yt: [lo, (lo + hi) / 2, hi].map(q => Math.round(q * 10) / 10), xt: [0, 4, 8, 12], title: "一条测试序列" }); g.line(s.w.slice(0, 13).map((q, t) => [A.X(t), A.Y(q)]), "ink", 2); g.dot(A.X(12), A.Y(s.w[12]), "ink", 6); g.dot(A.X(12), A.Y(s.a), "b", 6); g.dot(A.X(12), A.Y(s.b), "a", 6); const x = nar ? 44 : g.W * .5 + 44, y = nar ? 290 : 28, W = g.W - x - 14, M = Math.max(.5, ...s.E.flat()) * 1.1, X1 = Math.max(1, s.G[4]), C = g.axes({ x, y, w: W, h: nar ? 130 : 200, xd: [0, X1], yd: [0, M], yt: [0, Math.round(M * 5) / 10], xt: s.G.filter((_, i) => i % 2 === 0).map(q => Math.round(q * 10) / 10), title: "相对误差随水平变化" }); [[0, "b"], [1, "a"]].forEach(([i, c]) => { const P = s.E.slice(0, s.k + 1).map((e, k) => [C.X(s.G[k]), C.Y(e[i])]); g.line(P, c, 2.6); P.forEach(q => g.dot(...q, c, 4)); }); }
+});
+</script>
+</body>
+</html>

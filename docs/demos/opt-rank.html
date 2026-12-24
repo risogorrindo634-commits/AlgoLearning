@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>排序损失的 α 与 σ</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, T = 6, H = [.04, .1, .22], w = 1 / 3, sm = z => { const m = Math.max(...z), e = z.map(v => Math.exp(v - m)), s = e.reduce((a, b) => a + b); return e.map(v => v / s); }, tr = H.map(h => { const p = []; let S = 1; for (let t = 0; t < T; t++) { p.push(S * h); S *= 1 - h; } return [...p, S]; }), cum = p => { let s = 0; return p.slice(0, T).map(v => s += v); };
+const obj = (Z, al, sg) => { const P = Z.map(sm), C = P.map(cum); let L = 0, R = 0, W = 0; tr.forEach((q, i) => { q.forEach((v, t) => L -= w * v * Math.log(P[i][t] + 1e-9)); for (let t = 0; t < T; t++) tr.forEach((q2, j) => { const later = q2.slice(t + 1).reduce((a, b) => a + b, 0), a = q[t] * later; R += a * Math.exp(-(C[i][t] - C[j][t]) / sg); W += a; }); }); return L + al * R / W; };
+Demo.mount({
+  title: "排序项会扭曲概率",
+  lead: "三类用户的每月流失风险为 4%、10%、22%。用理想的无穷多数据训练，损失是似然加上 α 倍的排序项。虚线是真实累计流失率。",
+  legend: [["a", "低风险"], ["c", "中风险"], ["b", "高风险"], ["soft", "真实值（虚线）"]],
+  controls: [{ id: "al", label: "排序权重 α", min: 0, max: 5, step: .5, value: 1 }, { id: "sg", label: "尺度 σ", value: "0.1", options: [["0.05", "0.05"], ["0.1", "0.1"], ["0.3", "0.3"], ["1", "1"]] }], height: 330, hold: 1300,
+  frames({ al, sg }) { let Z = tr.map(q => q.map(() => 0)); const M = tr.map(q => q.map(() => 0)), F = [], V = tr.map(q => q.map(() => 0)), mk = [0, 20, 60, 150, 400]; for (let t = 0; t <= 400; t++) { if (mk.includes(t)) { const C = Z.map(z => cum(sm(z))), e = C.reduce((s, c, i) => s + c.reduce((q, v, k) => q + Math.abs(v - cum(tr[i])[k]), 0), 0) / 18; F.push({ C, t, hold: t === 400 ? 4800 : undefined, say: `第 ${t} 步。6 个月累计流失率：${C.map(c => fmt(c[T - 1] * 100, 0) + "%").join("、")}（真实 ${tr.map(q => fmt((1 - q[T]) * 100, 0) + "%").join("、")}）。平均偏差 <b>${fmt(e, 3)}</b>。${t === 400 ? al === 0 ? "只用似然时，数据充足就能还原真实概率。" : C[2][T - 1] - C[0][T - 1] < .53 ? "顺序没变，三条线却被<b>压拢</b>了。低风险的人偶尔也会先流失，这种“逆序对”的惩罚按指数增长，模型宁可缩小差距来避免重罚。" : "顺序没变，三条线被略微<b>推开</b>。σ 大时惩罚接近线性，多数顺序正确的样本对占了上风。" : ""}` }); } const h = 1e-4, f0 = obj(Z, al, +sg), G = Z.map((z, i) => z.map((v, k) => { z[k] = v + h; const q = (obj(Z, al, +sg) - f0) / h; z[k] = v; return q; })); const a = 1 - .9 ** (t + 1), b = 1 - .99 ** (t + 1); Z = Z.map((z, i) => z.map((v, k) => { M[i][k] = .9 * M[i][k] + .1 * G[i][k]; V[i][k] = .99 * V[i][k] + .01 * G[i][k] ** 2; return v - .04 * M[i][k] / a / (Math.sqrt(V[i][k] / b) + 1e-6); })); } return F; },
+  draw(g, s, p, t) { const A = g.axes({ x: 46, y: 28, w: g.W - 62, h: 250, xd: [0, T], yd: [0, 1], yt: [0, .25, .5, .75, 1], xt: [0, 1, 2, 3, 4, 5, 6], title: "累计流失率" }); s.C.forEach((c, i) => { const col = ["a", "c", "b"][i]; g.line([[A.X(0), A.Y(0)], ...cum(tr[i]).map((v, k) => [A.X(k + 1), A.Y(v)])], "soft", 2, [5, 4]); const P = [[A.X(0), A.Y(0)], ...c.map((v, k) => [A.X(k + 1), A.Y(Demo.lerp(p.C[i][k], v, t))])]; g.line(P, col, 2.8); P.slice(1).forEach(q => g.dot(...q, col, 4)); }); g.text("月份", A.x + A.w / 2, 314, { size: 12, align: "center", c: "soft" }); }
+});
+</script>
+</body>
+</html>

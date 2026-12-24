@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>先挑目标：一次替换一个算子</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, OP = ["原值", "与上次的变化", "偏离均值", "是否换类别", "以前见过吗"];
+const V = { churn: [.15, .55, .9, .5, .2], spend: [.95, .2, .45, .1, .1], fraud: [.25, .7, .55, .6, .95] };
+Demo.mount({
+  title: "阶段一：预测目标是试出来的",
+  lead: "从一组参考目标出发，每次只替换一个，得到候选集合。每个候选都做一小段预训练，再用线性探针打分。误差线是打分的随机波动。",
+  legend: [["a", "候选集合的探针得分"], ["b", "被选中"], ["c", "真正最好的"]],
+  controls: [{ id: "task", label: "下游任务", value: "churn", options: [["churn", "行为衰减"], ["spend", "未来消费额"], ["fraud", "异常交易"]] }, { id: "budget", label: "每个候选预训练步数", value: "512", options: [["64", "64"], ["512", "512"], ["4096", "4096"]] }, { id: "nc", label: "候选个数", min: 2, max: 8, step: 1, value: 8 }], height: 370, hold: 900,
+  frames({ task, budget, nc }) {
+    const v = V[task], r = rng(21), S = [[0, 1]]; for (const s of [[0, 2], [0, 3], [0, 4], [1, 2], [1, 3], [1, 4], [2, 3], [2, 4]]) if (S.length < nc) S.push(s); const sc = s => .62 + .1 * v[s[0]] + .1 * v[s[1]], sd = .05 * Math.sqrt(64 / +budget), C = S.map(s => ({ s, tr: sc(s), ob: sc(s) + r.n() * sd })), best = C.reduce((a, b) => b.tr > a.tr ? b : a), out = []; let cur = C[0];
+    C.forEach((c, i) => { if (c.ob > cur.ob) cur = c; out.push({ C, n: i + 1, cur, sd, say: `${i ? "候选" : "参考集合"} {${c.s.map(o => OP[o]).join("，")}}：探针得分 <b>${fmt(c.ob, 3)}</b>。目前领先的是 {${cur.s.map(o => OP[o]).join("，")}}。` }); });
+    out.push({ C, n: C.length, cur, sd, end: 1, best, hold: 3200, say: `选中 {<b>${cur.s.map(o => OP[o]).join("，")}</b>}，长期训练后的真实水平 ${fmt(cur.tr, 3)}，最好的是 ${fmt(best.tr, 3)}，参考集合 ${fmt(C[0].tr, 3)}。${cur === best ? "选对了。" : `没有选到最好的，差 ${fmt(best.tr - cur.tr, 3)}。预训练太短时，打分的波动会盖过差距。`}总代价 ${C.length} × ${budget} = ${C.length * +budget} 步。` }); return out;
+  },
+  draw(g, s) {
+    const x = g.W > 560 ? 190 : 150, w = g.W - x - 70, lo = .6, hi = .85, X = v => x + Math.max(0, Math.min(1, (v - lo) / (hi - lo))) * w; g.text("候选目标集合与探针得分", 20, 14, { bold: true }); s.C.forEach((c, i) => { const y = 36 + i * 40; if (i >= s.n) return; g.text(c.s.map(o => OP[o]).join(" + "), x - 10, y + 11, { size: g.W > 560 ? 12 : 10, align: "right", bold: c === s.cur }); g.rect(x, y, w, 22, "shade", 1, 3); g.rect(x, y, Math.max(2, X(c.ob) - x), 22, c === s.cur ? "b" : "a", 1, 3); g.line([[X(c.ob - s.sd), y + 11], [X(c.ob + s.sd), y + 11]], "ink", 1.4); if (s.end) g.dot(X(c.tr), y + 11, c === s.best ? "c" : "soft", 5); g.text(fmt(c.ob, 3), x + w + 8, y + 11, { size: 11 }); }); if (s.end) g.text("圆点是训练充分后的真实水平", 20, 362, { size: 11, c: "soft" });
+  }
+});
+</script>
+</body>
+</html>

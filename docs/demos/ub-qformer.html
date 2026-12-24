@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q-Former：把任意多的来源压成固定几个向量</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo;
+Demo.mount({
+  title: "固定几个查询，读任意长的输入",
+  lead: "上排是来自三种来源的输入 Token（位置越近表示内容越像），每个查询用注意力取回一个加权平均。查询个数固定，输入变长也不影响后面语言模型的长度。",
+  legend: [["a", "行为文本"], ["b", "关系图"], ["c", "资费表"], ["ink", "查询"]],
+  controls: [{ id: "q", label: "查询个数", min: 1, max: 8, step: 1, value: 4 }, { id: "n", label: "输入 Token 数", min: 10, max: 80, step: 10, value: 40 }, { id: "sharp", label: "注意力尖锐程度", min: 1, max: 20, step: 1, value: 8 }], height: 330, hold: 260,
+  frames({ q, n, sharp }) {
+    const r = rng(3), cen = [1.2, 2.4, 4.4, 6.1, 8.6], T = Array.from({ length: n }, (_, i) => { const k = Math.floor(r.u() * 5); return { x: Math.max(0, Math.min(10, cen[k] + r.n() * .25)), t: k < 2 ? "a" : k < 4 ? "b" : "c" }; }), Q = Array.from({ length: q }, (_, i) => 4 + (i - (q - 1) / 2) * .35 + r.n() * .1), out = [], mean = T.reduce((s, t) => s + t.x, 0) / n, v0 = T.reduce((s, t) => s + (t.x - mean) ** 2, 0) / n;
+    for (let e = 0; e <= 36; e++) { const A = T.map(t => { const s = Q.map(c => -sharp * .25 * (t.x - c) ** 2), m = Math.max(...s), z = s.map(v => Math.exp(v - m)), S = z.reduce((a, b) => a + b); return z.map(v => v / S); }), err = T.reduce((s, t, i) => s + (t.x - A[i].reduce((a, w, k) => a + w * Q[k], 0)) ** 2, 0) / n / v0; if (e % 2 === 0) out.push({ T, Q: [...Q], A, err, e, say: `第 ${e} 步：<b>${n}</b> 个输入压成 <b>${q}</b> 个向量，用它们还原输入时丢失 <b>${fmt(err * 100, 1)}%</b> 的信息。` }); Q.forEach((c, k) => { const w = A.reduce((s, a) => s + a[k], 0); if (w > .05) Q[k] += .35 * (A.reduce((s, a, i) => s + a[k] * T[i].x, 0) / w - c); }); }
+    const l = out[out.length - 1]; out.push({ ...l, hold: 2800, say: `语言模型看到的长度始终是 ${q}，压缩比 ${fmt(n / q, 0)} 倍，丢失 <b>${fmt(l.err * 100, 1)}%</b>。${l.err > .2 ? "查询太少，不同来源被混成一个平均。" : l.err < .03 ? "输入里大约只有 5 团内容，查询够用后再增加意义不大。" : "主要的几团内容已经分开。"}` }); return out;
+  },
+  draw(g, s) {
+    const w = g.W - 60, X = v => 30 + v / 10 * w, y0 = 70, y1 = 230; g.text("输入 Token", 30, 26, { bold: true }); g.text("查询取回的向量（送进语言模型）", 30, y1 + 44, { bold: true });
+    s.T.forEach((t, i) => { const k = s.A[i].indexOf(Math.max(...s.A[i])); s.A[i].forEach((a, j) => { if (a > .05) g.line([[X(t.x), y0 + 6], [X(s.Q[j]), y1 - 12]], t.t, 1.2, [], a * .45); }); }); s.T.forEach((t, i) => g.dot(X(t.x), y0 - (i % 4) * 7, t.t, 4.5)); s.Q.forEach((q, k) => { const m = s.A.reduce((a, b) => a + b[k], 0) / s.T.length; g.dot(X(q), y1, "ink", 6 + 16 * Math.sqrt(m)); g.text(k + 1, X(q), y1, { size: 12, align: "center", c: "bg", bold: true }); });
+  }
+});
+</script>
+</body>
+</html>

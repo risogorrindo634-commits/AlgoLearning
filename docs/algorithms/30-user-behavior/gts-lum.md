@@ -43,6 +43,14 @@ flowchart TB
 2. 层数减到 1，只剩两个编号，8 种行为共用一个，太粗。层数加到 4，几乎每个行为都有独立编号，共享又变少。
 3. 分支数改为 4，两层就能分完。分支多、层数少，每一位的含义更具体，但前缀共享的机会减少。
 
+**谱聚类在算什么**。把相似度矩阵 $A$ 看成一张图，想切成几块，使块间的边尽量少、每块又不能太小。这个离散问题很难，放宽成连续问题后，解就是归一化矩阵
+
+```math
+\tilde A=D^{-1/2}AD^{-1/2},\qquad D=\operatorname{diag}(A\mathbf 1)
+```
+
+的前几个特征向量。用这些特征向量当新坐标，再做一次普通 K-means。与直接对文本向量做 K-means 相比，它看的是**连通关系**：两个行为不直接相似，但有许多共同的邻居，也会分到一起。
+
 ### 2. 时间怎样输入
 
 - 一天切成 96 个 15 分钟时间片，同一片内的行为共用时间编号。
@@ -60,6 +68,15 @@ flowchart TB
 ### 3. Q-Former：把多种来源压成固定数量的向量
 
 一组可学习的查询向量通过交叉注意力读取图嵌入、表格嵌入，再与语义 Token 做自注意力。不管来源有多少，输出始终是固定个数，语言模型的输入长度因此可控。这一设计来自图文模型 BLIP-2。
+
+**压缩会不会丢信息**。 $q$ 个查询读 $n$ 个输入，每个查询输出一个加权平均。计算量是 $O(qn)$，而后面语言模型每层的注意力从 $O(n^2)$ 变成 $O(q^2)$。输入里若有 $G$ 团不同内容， $q<G$ 时必有两团被混进同一个平均里。
+
+[▶ 动图：Q-Former 的固定查询](../../demos/ub-qformer.html)
+
+1. 4 个查询读 40 个 Token，语言模型的输入缩短到十分之一，丢失 1.8%。
+2. 只用 2 个查询，丢失 21.6%。加到 8 个，丢失 0.7%，再加意义不大，因为输入里只有 5 团内容。
+3. 输入加到 80 个 Token，4 个查询丢失 3.2%。语言模型的开销完全不变。
+4. 注意力尖锐程度降到 1，丢失升到 10.6%：每个查询都在平均所有内容，彼此没有分工。
 
 ### 4. 目标行为放最前
 
@@ -128,6 +145,48 @@ def run(use_t):
 print("有时间片", run(True), " 无时间片", run(False))
 ```
 
+## 关键参数实验
+
+点击概率取决于“历史中与目标同类、并且发生在相同时段的行为有几次”。模型必须同时匹配类别与时段，再数次数。指标是 AUC。
+
+```python
+import torch, torch.nn as nn, torch.nn.functional as F
+def data(n, L=24, C=10):                                     # 点击概率取决于：历史中与目标同类、且发生在相同时段的行为有几次
+    h, s = torch.randint(0, C, (n, L)), torch.randint(0, 6, (n, L)); c, now = torch.randint(0, C, (n,)), torch.randint(0, 6, (n,))
+    same = torch.rand(n, L) < .3; h = torch.where(same, c[:, None], h)
+    k = ((h == c[:, None]) & (s == now[:, None])).float().sum(1); return h, s, c, now, (torch.rand(n) < torch.sigmoid(1.6*(k - 1.2))).float()
+class Net(nn.Module):
+    def __init__(s, where="front", time="slot", d=32):
+        super().__init__(); s.where, s.time = where, time; s.e, s.t, s.p = nn.Embedding(10, d), nn.Embedding(6, d), nn.Embedding(40, d); s.cls = nn.Parameter(torch.zeros(1, 1, d)); s.mark = nn.Parameter(torch.randn(1, 1, d)*.3)
+        s.enc = nn.TransformerEncoder(nn.TransformerEncoderLayer(d, 4, 64, 0., "gelu", batch_first=True, norm_first=True), 2, enable_nested_tensor=False); s.o = nn.Sequential(nn.Linear(2*d, 32), nn.GELU(), nn.Linear(32, 1))
+    def forward(s, h, sl, c, now):
+        x = s.e(h) + (s.t(sl) if s.time == "slot" else 0); g = (s.e(c) + (s.t(now) if s.time == "slot" else 0))[:, None] + s.mark; q = s.cls.expand(len(h), -1, -1)
+        seq = {"front": [g, x, q], "end": [x, g], "late": [x, q]}[s.where]; z = torch.cat(seq, 1); L = z.shape[1]; z = z + s.p(torch.arange(L))*(s.time != "none")
+        z = s.enc(z, mask=torch.triu(torch.ones(L, L, dtype=torch.bool), 1))[:, -1]; return s.o(torch.cat([z, g[:, 0]], 1))[:, 0]
+def auc(p, y): r = p.argsort().argsort().float() + 1; n1 = y.sum(); return ((r[y > 0].sum() - n1*(n1 + 1)/2)/(n1*(len(y) - n1))).item()
+def run(seed, steps=700, **o):
+    torch.manual_seed(seed); m = Net(**o); opt = torch.optim.Adam(m.parameters(), 2e-3)
+    for _ in range(steps): *x, y = data(256); l = F.binary_cross_entropy_with_logits(m(*x), y); opt.zero_grad(); l.backward(); opt.step()
+    torch.manual_seed(99); *x, y = data(6000)
+    with torch.no_grad(): return auc(m(*x), y)
+for name, o in {"目标在前": {}, "目标在后": dict(where="end"), "只有位置": dict(time="pos")}.items(): print(name, round(run(0, steps=500, **o), 3))
+```
+
+训练 700 步，3 个随机种子平均：
+
+| 设置 | AUC |
+| --- | --- |
+| 目标在前，有时间片 | 0.745 |
+| **目标在后，有时间片** | **0.817** |
+| 目标不进序列，只在输出层相遇 | 0.715 |
+| 目标在前，只有位置编号，没有时间片 | 0.593 |
+
+怎么读：
+
+- **时间信息决定成败**。去掉时间片，AUC 从 0.745 降到 0.593。规律本身依赖时段时，再好的结构也补不回来。
+- **目标与历史早相遇更好**，两种进序列的做法都高于 0.715。
+- **这里目标放最后更好，与论文相反**。放最后时，目标可以直接对全部历史做一次匹配，一层就够。放最前时，历史先各自读取目标，再由末尾的 Token 汇总，需要两步。论文的 11 亿参数模型层数多，历史逐层带着目标编码能学到更复杂的关系。小模型不要照搬这一条，两种都试。
+
 ## 实验结论
 
 | 模型 | R@5 | NDCG@5 |
@@ -137,6 +196,25 @@ print("有时间片", run(True), " 无时间片", run(False))
 | GTS-LUM 去掉时间戳处理 | 2.02 | – |
 
 数据约 19.4 万训练用户、1.9 万测试用户，跨度 3 个月，任务是推荐 OTT 业务。
+
+### 论文的三组消融（R@5）
+
+| 改动 | R@5 |
+| --- | --- |
+| **完整 GTS-LUM** | **4.94** |
+| 时间：全部去掉 | 2.02 |
+| 时间：换成文字嵌入 | 3.36 |
+| 时间：换成年月日分量嵌入 | 3.47 |
+| 时间：换成位置编码 | 4.09 |
+| Q-Former 输入：不用 Q-Former | 4.34 |
+| Q-Former 输入：文本加业务编号 | 4.09 |
+| Q-Former 输入：业务编号嵌入加文本 | 4.73 |
+| 对照：HSTU 10 亿 | 2.09 |
+
+目标位置的消融在 2 万用户的子集上进行：不放目标 3.13，放最后 3.43，**放最前 3.78**。
+
+- 位置编码（4.09）比文字时间（3.36）更好。把时间写成文字并不天然占优，优势来自分片、文字描述和分隔符的组合。
+- 用编号替换语义信息后，Q-Former 反而不如没有（4.09 对 4.34）。它的价值取决于喂给它什么。
 
 ## 读这篇论文时要保留的疑问
 

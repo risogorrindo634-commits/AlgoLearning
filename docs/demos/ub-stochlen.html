@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>随机长度抽样：少算而不丢信息</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo;
+Demo.mount({
+  title: "Stochastic Length：长历史大多数时候只抽一部分",
+  lead: "每条柱子是一位用户的历史长度 n。以 N^α 个 Token 为界：短于 N^(α/2) 的全留；更长的以概率 N^α/n² 使用完整历史，其余时候只抽 N^(α/2) 个。",
+  legend: [["soft", "原始长度"], ["a", "这一步使用的长度"], ["b", "这一步恰好用了完整历史"]],
+  controls: [{ id: "al", label: "α", min: 1.4, max: 2, step: .1, value: 1.6 }, { id: "N", label: "最大长度 N", value: "4096", options: [["1024", "1024"], ["4096", "4096"], ["8192", "8192"]] }], height: 360, hold: 420,
+  frames({ al, N }) {
+    N = +N; const r = rng(6), U = Array.from({ length: 28 }, () => Math.max(20, Math.min(N, Math.round(Math.exp(Math.log(N) * (.55 + .55 * r.u())))))).sort((a, b) => a - b), c = N ** (al / 2), full = U.reduce((s, n) => s + n * n, 0), tok = U.reduce((s, n) => s + n, 0), out = []; let ca = 0, ct = 0;
+    for (let t = 1; t <= 24; t++) { const L = U.map(n => n <= c ? n : r.u() < c * c / (n * n) ? n : Math.round(c)); ca += L.reduce((s, n) => s + n * n, 0); ct += L.reduce((s, n) => s + n, 0); const k = L.filter((l, i) => l === U[i] && U[i] > c).length; out.push({ U, L, c, N, t, a: ca / t / full, b: ct / t / tok, say: `第 ${t} 步：界线是 <b>${fmt(c, 0)}</b> 个 Token。${k ? `有 ${k} 位长历史用户这次用了完整历史。` : "长历史用户这次都只抽了一部分。"}累计平均，注意力计算量是原来的 <b>${fmt(ca / t / full * 100, 0)}%</b>。` }); }
+    const e = out[23]; out.push({ ...e, hold: 3000, say: `平均下来，Token 数是原来的 ${fmt(e.b * 100, 0)}%，注意力计算量是 <b>${fmt(e.a * 100, 0)}%</b>。每位用户的期望代价都不超过约 2·N^α，长历史偶尔仍会完整出现，模型因此见过长距离的规律。${al >= 2 ? "α=2 时界线等于 N，等于不抽样。" : ""}` }); return out;
+  },
+  draw(g, s) {
+    const w = g.W - 60, A = g.axes({ x: 46, y: 24, w, h: 200, xd: [-.5, s.U.length - .5], yd: [0, s.N * 1.05], yt: [0, s.N / 2, s.N], title: "每位用户的历史长度" }), bw = w / s.U.length * .7; s.U.forEach((n, i) => { g.rect(A.X(i) - bw / 2, A.Y(n), bw, A.Y(0) - A.Y(n), "soft", .3, 2); const l = s.L[i], f = l === n && n > s.c; g.rect(A.X(i) - bw / 2, A.Y(l), bw, A.Y(0) - A.Y(l), f ? "b" : "a", 1, 2); }); g.line([[46, A.Y(s.c)], [46 + w, A.Y(s.c)]], "c", 1.6, [5, 4]);
+    [["注意力计算量", s.a, "b"], ["Token 数", s.b, "a"]].forEach(([n, v, c], i) => { const y = 268 + i * 36; g.text(n, 46, y, { size: 12 }); g.rect(146, y - 8, w - 150, 16, "shade", 1, 3); g.rect(146, y - 8, Math.max(2, (w - 150) * v), 16, c, 1, 3); g.text(fmt(v * 100, 0) + "%", 152 + (w - 150), y, { size: 12, bold: true }); });
+  }
+});
+</script>
+</body>
+</html>

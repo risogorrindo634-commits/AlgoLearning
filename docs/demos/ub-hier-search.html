@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>长历史检索：同类不够时逐级放宽</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo;
+Demo.mount({
+  title: "从很长的历史里挑出 K 条",
+  lead: "每个方格是一次历史行为，右边是最近。先找与候选同一三级类目的，不够再放宽到二级、一级，最后用最近的行为补齐。",
+  legend: [["b", "同三级类目"], ["a", "同二级类目"], ["c", "同一级类目"], ["soft", "用最近的行为补齐"]],
+  controls: [{ id: "K", label: "要取的条数 K", min: 5, max: 40, step: 5, value: 20 }, { id: "how", label: "检索方式", value: "hier", options: [["hier", "逐级放宽"], ["one", "只找同一级类目（SIM）"], ["last", "只取最近 K 条"]] }, { id: "rare", label: "候选类目的稀有程度", min: 1, max: 5, step: 1, value: 3 }], height: 340, hold: 1200,
+  frames({ K, how, rare }) {
+    const r = rng(17), n = 150, p3 = .16 / rare, p2 = .14, p1 = .22, H = Array.from({ length: n }, () => { const u = r.u(); return u < p3 ? 3 : u < p3 + p2 ? 2 : u < p3 + p2 + p1 ? 1 : 0; }), pick = new Map(), out = [], rel = [.03, .3, .6, 1];
+    const val = () => [...pick.keys()].reduce((s, i) => s + rel[H[i]], 0) / K, add = (f, tag) => { let c = 0; for (let i = n - 1; i >= 0 && pick.size < K; i--) if (!pick.has(i) && f(H[i])) { pick.set(i, tag); c++; } return c; }, snap = say => out.push({ H, pick: new Map(pick), K, v: val(), say });
+    snap(`历史 ${n} 条，与候选同一三级类目的有 ${H.filter(h => h === 3).length} 条。要取 ${K} 条。`);
+    if (how === "hier") { let c = add(h => h === 3, "b"); snap(`第一步：同三级类目找到 <b>${c}</b> 条，已有 ${pick.size} 条。`); c = add(h => h === 2, "a"); snap(c ? `第二步：放宽到二级类目，补 <b>${c}</b> 条，已有 ${pick.size} 条。` : "名额已满，不需要放宽到二级类目。"); c = add(h => h === 1, "c"); snap(c ? `第三步：放宽到一级类目，补 <b>${c}</b> 条，已有 ${pick.size} 条。` : "名额已满，不需要放宽到一级类目。"); c = add(() => true, "soft"); if (c) snap(`最后用最近的行为补 ${c} 条。`); }
+    else if (how === "one") { const c = add(h => h >= 1, "c"); snap(`同一级类目从最近往前取，得到 ${c} 条，其中同三级类目只有 <b>${[...pick.keys()].filter(i => H[i] === 3).length}</b> 条。`); } else { add(() => true, "soft"); snap(`直接取最近 ${K} 条，其中同三级类目 <b>${[...pick.keys()].filter(i => H[i] === 3).length}</b> 条。`); }
+    const e = out[out.length - 1], old = [...pick.keys()].filter(i => i < n - K).length; out.push({ ...e, hold: 3000, say: `按假设的相关程度计分，取回的历史平均价值 <b>${fmt(e.v, 2)}</b>（满分 1）。其中 ${old} 条早于最近 ${K} 条，只看最近的方式找不到它们。` }); return out;
+  },
+  draw(g, s) { const per = g.W > 560 ? 25 : 15, c = (g.W - 40) / per, h = Math.min(c, g.W > 560 ? 30 : 22); g.text("历史行为（左上最早，右下最近；带圆点的是同三级类目）", 20, 14, { size: 12, bold: true }); s.H.forEach((v, i) => { const x = 20 + (i % per) * c, y = 32 + Math.floor(i / per) * h, p = s.pick.get(i); g.rect(x, y, c - 3, h - 3, p ?? "shade", p ? 1 : .7, 3); if (v === 3) g.dot(x + c / 2 - 1.5, y + h / 2 - 1.5, p ? "bg" : "b", 3.5); }); const y = 32 + Math.ceil(s.H.length / per) * h + 24, w = g.W - 150; g.text("平均价值", 20, y, { size: 12 }); g.rect(90, y - 9, w, 18, "shade", 1, 3); g.rect(90, y - 9, Math.max(2, w * s.v), 18, "b", 1, 3); g.text(fmt(s.v, 2), 98 + w, y, { size: 12, bold: true }); }
+});
+</script>
+</body>
+</html>

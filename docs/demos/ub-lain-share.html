@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>短历史用户为什么会被牺牲</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo;
+Demo.mount({
+  title: "同一个参数，要听谁的",
+  lead: "两条曲线是短历史与长历史用户各自的损失，随注意力尖锐程度变化。模型只有一个共用参数，最小化的是按样本数加权的总损失。",
+  legend: [["b", "短历史用户的损失"], ["a", "长历史用户的损失"], ["ink", "加权总损失"]],
+  controls: [{ id: "su", label: "短历史用户占比 %", min: 10, max: 90, step: 1, value: 57 }, { id: "ratio", label: "长历史用户的样本是几倍", min: 1, max: 40, step: 1, value: 15 }, { id: "cond", label: "把长度告诉模型", value: false }], height: 350, hold: 220,
+  frames({ su, ratio, cond }) {
+    const S = x => .5 + .11 * (x - 1.2) ** 2, L = x => .42 + .07 * (x - 3.6) ** 2, gs = x => .22 * (x - 1.2), gl = x => .14 * (x - 3.6), ws = su / (su + (100 - su) * ratio), out = []; let a = 2.4, b = 2.4;
+    for (let t = 0; t <= 40; t++) { if (t % 2 === 0) out.push({ a, b, ws, cond, S, L, say: cond ? `第 ${t} 步：长度作为条件输入，两类用户各有自己的取值：短 ${fmt(a, 2)}，长 ${fmt(b, 2)}。` : `第 ${t} 步：短历史用户占 ${su}%，却只贡献 <b>${fmt(ws * 100, 1)}%</b> 的训练样本。共用参数移动到 <b>${fmt(a, 2)}</b>。` }); if (cond) { a -= .9 * gs(a); b -= .9 * gl(b); } else { a -= .9 * (ws * gs(a) + (1 - ws) * gl(a)); b = a; } }
+    const e = out[out.length - 1], us = S(e.a) - .5, ul = L(e.b) - .42; out.push({ ...e, hold: 3000, say: `停下时，短历史用户比自己的最优多损失 <b>${fmt(us, 3)}</b>，长历史用户多 <b>${fmt(ul, 3)}</b>。${cond ? "两边都能到达各自的最低点，因为参数随长度变化。" : us > ul * 3 ? "平均指标很好看，代价由短历史用户承担。只看总体 AUC 发现不了这个问题。" : "两边大致平衡。"}` }); return out;
+  },
+  draw(g, s) {
+    const w = g.W - 50, A = g.axes({ x: 38, y: 24, w, h: 190, xd: [0, 5], yd: [.4, 1.2], xt: [0, 1, 2, 3, 4, 5], yt: [.4, .8, 1.2], title: "损失随注意力尖锐程度的变化" }), xs = Array.from({ length: 101 }, (_, i) => i / 20), P = f => xs.filter(x => f(x) < 1.2).map(x => [A.X(x), A.Y(f(x))]); g.line(P(s.S), "b", 2); g.line(P(s.L), "a", 2); if (!s.cond) g.line(P(x => s.ws * s.S(x) + (1 - s.ws) * s.L(x)), "ink", 1.6, [5, 4]); g.dot(A.X(s.a), A.Y(s.S(s.a)), "b", 7); g.dot(A.X(s.b), A.Y(s.L(s.b)), "a", 7); if (!s.cond) g.line([[A.X(s.a), 24], [A.X(s.a), 214]], "soft", 1, [3, 4]);
+    g.text("各类用户占训练样本的比例", 38, 258, { bold: true }); const W = w * s.ws; g.rect(38, 274, Math.max(3, W), 22, "b", 1, 3); g.rect(38 + Math.max(3, W) + 2, 274, w - Math.max(3, W) - 2, 22, "a", 1, 3); g.text(`短历史 ${fmt(s.ws * 100, 1)}%`, 38, 312, { size: 12 }); g.text(`长历史 ${fmt((1 - s.ws) * 100, 1)}%`, 38 + w, 312, { size: 12, align: "right" });
+  }
+});
+</script>
+</body>
+</html>

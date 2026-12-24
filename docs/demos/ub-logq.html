@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>采样校正：热门内容为什么会被冤枉</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, K = 12;
+Demo.mount({
+  title: "批内负样本与 log Q 校正",
+  lead: "12 个内容按热度从高到低排列。负样本来自别人的点击，所以热门内容最常被当作负样本。柱子是模型学到的得分，圆点是正确答案。",
+  legend: [["a", "学到的分数"], ["c", "真实的偏好分数"], ["soft", "被抽为负样本的概率"]],
+  controls: [{ id: "skew", label: "热度集中程度", min: 0, max: 2, step: .25, value: 1 }, { id: "corr", label: "做 log Q 校正", value: false }, { id: "mix", label: "混入均匀随机负样本 %", min: 0, max: 100, step: 10, value: 0 }], height: 360, hold: 200,
+  frames({ skew, corr, mix }) {
+    const r = rng(6), q0 = Array.from({ length: K }, (_, i) => (i + 1) ** -skew), Z = q0.reduce((a, b) => a + b), pop = q0.map(v => v / Z), aff = Array.from({ length: K }, () => r.n() * .8), p = pop.map((v, i) => v * Math.exp(aff[i])), zp = p.reduce((a, b) => a + b), P = p.map(v => v / zp), Q = pop.map(v => v * (1 - mix / 100) + mix / 100 / K), ctr = a => { const m = a.reduce((s, v) => s + v, 0) / K; return a.map(v => v - m); }, want = ctr(P.map(Math.log)), s = new Array(K).fill(0), out = [];
+    /* 期望梯度：正样本来自 P，分母由按 Q 抽样估计 */
+    for (let t = 0; t <= 900; t++) { if (t % 45 === 0) { const c = ctr(s), e = Math.sqrt(c.reduce((a, v, i) => a + (v - want[i]) ** 2, 0) / K), rk = a => a.map((v, i) => [v, i]).sort((x, y) => y[0] - x[0]).slice(0, 3).map(x => x[1]), h = rk(c).filter(i => rk(want).includes(i)).length; out.push({ c, want, Q, e, h, say: `第 ${t} 步：分数与正确答案的均方根误差 <b>${fmt(e, 2)}</b>，得分最高的 3 个里有 <b>${h}</b> 个是真正最该推荐的。` }); } const w = s.map((v, i) => Q[i] * Math.exp(v - (corr ? Math.log(Q[i]) : 0))), W = w.reduce((a, b) => a + b); for (let i = 0; i < K; i++) s[i] += 1.2 * (P[i] - w[i] / W); }
+    const l = out[out.length - 1]; out.push({ ...l, hold: 3200, say: corr ? `校正后，分数收敛到真实偏好，误差 <b>${fmt(l.e, 2)}</b>，前 3 名命中 ${l.h} 个。与负样本怎么抽无关，抽样方式只影响收敛快慢和噪声。` : `不校正时，模型学到的是 log(P/Q)，而不是 log P。${skew ? `最热门的内容比正确答案低 <b>${fmt(l.want[0] - l.c[0], 2)}</b>，最冷门的高 <b>${fmt(l.c[K - 1] - l.want[K - 1], 2)}</b>。` : "热度完全均匀，两者没有差别。"}${mix === 100 ? "负样本完全均匀时，不校正也正确，但真实系统里随机负样本太容易。" : ""}` }); return out;
+  },
+  draw(g, s) {
+    const w = g.W - 56, m = Math.max(2, ...s.want.map(Math.abs), ...s.c.map(Math.abs)) * 1.1, A = g.axes({ x: 40, y: 24, w, h: 190, xd: [-.6, K - .4], yd: [-m, m], yt: [-m / 1.1, 0, m / 1.1], title: "每个内容的分数（已减去平均）" }), bw = w / K * .55; s.c.forEach((v, i) => { g.rect(A.X(i) - bw / 2, Math.min(A.Y(0), A.Y(v)), bw, Math.abs(A.Y(v) - A.Y(0)), "a", 1, 3); g.dot(A.X(i), A.Y(s.want[i]), "c", 5); }); g.line([[40, A.Y(0)], [40 + w, A.Y(0)]], "ink", 1);
+    const qm = Math.max(...s.Q); g.text("被抽为负样本的概率", 40, 246, { bold: true }); s.Q.forEach((v, i) => { const h = 70 * v / qm; g.rect(A.X(i) - bw / 2, 336 - h, bw, h, "soft", .6, 2); }); g.text("最热门", A.X(0), 350, { size: 11, align: "center", c: "soft" }); g.text("最冷门", A.X(K - 1), 350, { size: 11, align: "center", c: "soft" });
+  }
+});
+</script>
+</body>
+</html>

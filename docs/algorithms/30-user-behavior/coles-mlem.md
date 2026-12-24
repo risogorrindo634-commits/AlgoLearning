@@ -43,7 +43,7 @@ flowchart TB
 
 ### 2. 编码器
 
-事件编码器把类别特征做嵌入、数值特征做批归一化，拼接成事件向量；序列编码器是 GRU，取最后状态并归一化到单位长度。论文试过 LSTM 和 Transformer，差别不大。
+事件编码器把类别特征做嵌入、数值特征做批归一化，拼接成事件向量；序列编码器是 GRU，取最后状态并归一化到单位长度。论文比较过几种编码器：LSTM 与 GRU 接近，Transformer 在四个数据集中的三个上明显更差，见下面的消融表。
 
 ### 3. 损失
 
@@ -54,6 +54,26 @@ L=\begin{cases}\tfrac12d^2 & \text{同一用户}\\ \tfrac12\max(0,\rho-d)^2 & \t
 $\rho$ 是间隔（论文多用 0.5）。不同用户只要离得够远就不再推，避免把所有人无限推散。负样本用难例挖掘最好：优先选目前离得最近的不同用户。
 
 **为什么只差一个间隔就能防止坍缩**。只有拉近项时，把所有人映射到同一点就能得到零损失。推远项在 $d<\rho$ 时的梯度大小为 $\rho-d$，越近推得越重； $d\ge\rho$ 后梯度为零。于是平衡状态是：同一用户缩成小团，团与团之间至少隔开约 $\rho$。
+
+**难负例和随机负例，差在哪里**。一批里不同用户的点对很多，大部分已经离得足够远，梯度恰好为零。随机抽到它们，这一步就白算了。论文因此给每个片段取最近的 5 个不同用户。
+
+[▶ 动图：推开谁](../../demos/ub-hardneg.html)
+
+1. 默认取最近的 2 个负例、 $\rho=0.5$：平均 68% 的负例产生推力，最终识别率 94%。
+2. $\rho$ 降到 0.2，只有 48% 产生推力，识别率 86%，最近的两位用户只隔 0.04。间隔太小，分不开的人就不再被推。
+3. 每点负例数从 2 加到 6，识别率反而降到 89%。新加入的负例没有那么难，把最难那一对的权重摊薄了。
+
+**这个损失等价于在比较两种方差**。设同一用户两个片段的表示独立地来自同一分布，均值 $\mu_u$，协方差 $\Sigma_u$，那么
+
+```math
+\mathbb E\Big[\tfrac12\lVert z-z'\rVert^2\Big]=\tfrac12\Big(2\,\mathbb E\lVert z-\mu_u\rVert^2\Big)=\operatorname{tr}\Sigma_u
+```
+
+拉近项的期望恰好是**用户内方差**。推远项要求不同用户的 $\mu_u$ 隔开，也就是保住**用户间方差**。整个目标和线性判别分析是同一件事：寻找“人与人差别大、同一人前后差别小”的特征。由此可以直接推出几个参数的方向：
+
+- **片段越长**，片段内的统计量越稳定，方差约按 $1/L$ 下降，用户内噪声变小。但太长时两段几乎重叠，拉近项变得不费力，学不到东西。
+- **片段越多**，正样本对按 $k(k-1)/2$ 增长。 $k=5$ 时每人有 10 对，计算量仍只是编码 5 段。
+- 一个特征能否留下，看它的用户间方差与用户内方差之比，而不是看它对业务有没有用。
 
 ### 4. 隐含假设
 
@@ -80,6 +100,14 @@ d^2=w_b^2\,(b_{u,t}-b_{u,t'})^2
 ```math
 L=\alpha L_{gen}+\beta L_{align},\qquad \alpha=1,\ \beta=10
 ```
+
+**为什么用 SigLIP 而不是 InfoNCE**。对齐损失把一批里 $B\times B$ 对表示逐对当作二分类：
+
+```math
+L_{align}=-\frac1B\sum_{i,j}\log\sigma\big(y_{ij}\,(t\,g_i^\top c_j+b)\big),\qquad y_{ij}=\begin{cases}1&i=j\\-1&i\neq j\end{cases}
+```
+
+$g_i$ 来自生成编码器， $c_j$ 来自冻结的对比编码器。每一对的损失互不依赖，不需要在整批上做归一化，小批量也稳定。对角线只有 $B$ 个正例，其余 $B^2-B$ 个都是负例，所以要用可学习的偏置 $b$ 抵消开头的严重不平衡。
 
 ## 手算例子
 
@@ -144,6 +172,65 @@ for n, f in (("随机编码器", rnd), ("对比学习", con), ("预测未来", g
 
 因此，随机编码器是探针评测必不可少的参照。
 
+## 关键参数实验
+
+合成 1600 位用户，每位有三种性质：**类型**（偏爱哪几类，稳定）、**黏性**（会不会连着买同一类，属于顺序信息）、**是否换口味**（最后四分之一时间偏好改变）。预训练后冻结编码器，用逻辑回归分别读出三种性质。
+
+```python
+import torch, torch.nn as nn, torch.nn.functional as F
+from sklearn.linear_model import LogisticRegression
+def users(n, T=120, C=12, seed=0):                         # 类型决定常买哪几类；黏性决定是否连着买同一类；末段可能换口味
+    g = torch.Generator().manual_seed(seed); typ = torch.randint(0, 8, (n,), generator=g); base = torch.randn(8, C, generator=torch.Generator().manual_seed(7))*1.3
+    logit = base[typ] + .5*torch.randn(n, C, generator=g); stick = torch.randint(0, 2, (n,), generator=g); shift = torch.randint(0, 2, (n,), generator=g); x = torch.zeros(n, T, dtype=torch.long)
+    alt = torch.randn(n, C, generator=g)*1.3
+    for t in range(T):
+        new = torch.multinomial(((logit if t < 90 else torch.where(shift[:, None] > 0, alt, logit))).softmax(1), 1, generator=g)[:, 0]
+        keep = torch.rand(n, generator=g) < torch.where(stick > 0, .45, .0); x[:, t] = torch.where(keep & (t > 0), x[:, t-1], new)
+    return x, typ, stick, shift
+class Enc(nn.Module):
+    def __init__(s, C=12, h=48): super().__init__(); s.e, s.g = nn.Embedding(C, 16), nn.GRU(16, h, batch_first=True)
+    def forward(s, x): return F.normalize(s.g(s.e(x))[1][0], dim=-1)
+def run(seed, how="slice", neg="hard", rho=.5, L=30, near=False, steps=300):
+    X, typ, stick, shift = users(1600, seed=seed); torch.manual_seed(seed); m = Enc(); opt = torch.optim.Adam(m.parameters(), 3e-3); T = X.shape[1]
+    for _ in range(steps):
+        u = torch.randperm(1000)[:64]; V = []
+        s0 = torch.randint(0, T - L + 1, (64,))
+        for k in range(4):
+            if how == "slice": s = torch.randint(0, T - L + 1, (64,)) if not near else (s0 + torch.randint(-L//2, L//2, (64,))).clamp(0, T - L); idx = s[:, None] + torch.arange(L)
+            else: idx = torch.rand(64, T).argsort(1)[:, :L].sort(1)[0]
+            V.append(X[u].gather(1, idx))
+        z = m(torch.cat(V)); D = (2 - 2*z @ z.T).clamp_min(1e-9).sqrt(); same = u.repeat(4)[:, None] == u.repeat(4)[None]; pos = D[same & ~torch.eye(256, dtype=torch.bool)]
+        N = D.masked_fill(same, 9.); n = N.topk(5, largest=False).values if neg == "hard" else N[torch.arange(256)[:, None], torch.randint(0, 256, (256, 5))]
+        l = .5*pos.pow(2).mean() + .5*F.relu(rho - n).pow(2).mean() if neg != "none" else .5*pos.pow(2).mean(); opt.zero_grad(); l.backward(); opt.step()
+    with torch.no_grad(): full, last = m(X), m(X[:, -L:])
+    f = lambda Z, y: LogisticRegression(max_iter=500).fit(Z[:1000], y[:1000]).score(Z[1000:], y[1000:])
+    return torch.tensor([f(full, typ), f(full, stick), f(torch.cat([full, m(X[:, :60]).detach()], 1), shift), n.lt(rho).float().mean().item() if neg != "none" else 0.])
+for name, o in {"默认": {}, "随机抽点": dict(how="pick"), "没有负例": dict(neg="none"), "间隔 1.0": dict(rho=1.)}.items(): print(name, [round(v, 3) for v in run(0, **o).tolist()])   # 类型、黏性、是否换口味、有效负例占比
+```
+
+3 个随机种子平均的准确率（类型是 8 选 1，后两项是 2 选 1）：
+
+| 设置 | 类型 | 黏性 | 换口味 |
+| --- | --- | --- | --- |
+| **连续切片、难负例、 $\rho=0.5$** | 0.930 | 0.597 | 0.659 |
+| 随机抽点，不连续 | **0.966** | 0.534 | 0.680 |
+| 随机负例 | 0.911 | 0.508 | 0.622 |
+| 没有负例 | 0.124 | 0.477 | 0.492 |
+| $\rho=0.2$ | 0.686 | 0.490 | 0.554 |
+| $\rho=1.0$ | 0.981 | 0.779 | 0.708 |
+| 片段长 10 | 0.589 | 0.558 | 0.531 |
+| 片段长 60 | 0.987 | 0.573 | 0.682 |
+| 只取相邻片段 | 0.955 | 0.577 | 0.716 |
+| 不训练 | 0.361 | 0.624 | 0.599 |
+
+怎么读：
+
+- **没有负例就坍缩**。类型准确率 0.124，正好等于 8 选 1 乱猜，比不训练还差得多。
+- **连续切片留住了一些顺序信息**，黏性 0.597 高于随机抽点的 0.534，方向与论文一致。但类型这一项随机抽点更高，因为它覆盖整段历史，统计更准。论文在真实数据上是切片全面占优，这里的数据比真实流水简单。
+- **黏性一项，默认设置不如不训练**（0.597 对 0.624）。这就是上面推导的后果：对区分用户没有多大帮助的信息会被丢掉。
+- **这里 $\rho=1.0$ 最好**，与论文常用的 0.5 不同。间隔的合适取值取决于用户数、维度和相似程度，应当自己扫一遍。
+- 只取相邻片段，换口味一项从 0.659 升到 0.716，支持“改进思路”一节的设想。这只是合成数据上的证据。
+
 ## 实验结论
 
 冻结嵌入接 LightGBM（论文表 6）：
@@ -159,6 +246,55 @@ for n, f in (("随机编码器", rnd), ("对比学习", con), ("预测未来", g
 - 与精心设计的人工特征各有胜负，不是全面碾压。
 - 企业案例中，零售流失任务单用 CoLES 为 0.65，**不如**基线的 0.74；两者合用为 0.76。对比表示更适合作为补充。
 - MLEM 在多数数据集上最好或并列，PhysioNet 除外；在 ABank 上需要 47 小时 A100 训练，成本明显更高。
+
+### 论文的消融：哪一步真正重要
+
+下面都是 CoLES 论文的结果，每次只换一个部件，嵌入接 LightGBM。
+
+| 部件 | 选项 | Age | Churn | Assessment | Retail |
+| --- | --- | --- | --- | --- | --- |
+| 取片段 | 随机抽点 | 0.613 | 0.820 | 0.563 | 0.523 |
+| | 不重叠的连续段 | 0.619 | 0.819 | 0.563 | 0.505 |
+| | **随机切片** | **0.639** | **0.823** | **0.618** | **0.542** |
+| 编码器 | LSTM | 0.621 | **0.823** | **0.620** | 0.535 |
+| | **GRU** | **0.638** | 0.812 | 0.618 | **0.542** |
+| | Transformer | 0.622 | 0.780 | 0.542 | 0.499 |
+| 损失 | **对比损失** | **0.639** | **0.823** | **0.618** | **0.542** |
+| | 二项偏差 | 0.621 | 0.769 | 0.589 | 0.535 |
+| | 三元组 | 0.636 | 0.781 | 0.600 | 0.541 |
+| 负例 | 随机 | 0.626 | 0.815 | 0.593 | 0.530 |
+| | 按距离加权 | 0.629 | 0.821 | 0.603 | 0.536 |
+| | **难负例** | **0.639** | **0.823** | **0.618** | **0.542** |
+
+- **取片段的方式影响最大**，Assessment 上从 0.563 到 0.618。损失函数的影响次之。
+- **Transformer 在这里不占优**。序列不长、用户只有几万时，GRU 的归纳偏置更合适。
+- 与其他无监督任务比，“判断两段是否相邻”（NSP）在 Churn 上为 0.830，CoLES 为 0.843；Age 上 NSP 0.622，CoLES 0.638。领先都不大。
+
+**微调之后**。标签充足时，从零训练的监督模型为 0.628 / 0.817 / 0.602 / 0.542，CoLES 预训练再微调为 0.644 / 0.827 / 0.615 / 0.552，四项都有小幅提高。
+
+**论文各数据集的设置**，可以当作起点：
+
+| | Age | Churn | Assessment | Retail |
+| --- | --- | --- | --- | --- |
+| 嵌入宽度 | 800 | 1024 | 100 | 800 |
+| 学习率 | 0.001 | 0.004 | 0.002 | 0.002 |
+| 每批用户数 | 64 | 128 | 256 | 256 |
+| 片段最短 / 最长 | 25 / 200 | 15 / 150 | 100 / 500 | 30 / 180 |
+
+### MLEM 的完整结果
+
+线性探针（Pendulum 是均方误差，越低越好，其余越高越好）：
+
+| 方法 | ABank | Age | PhysioNet | Pendulum | TaoBao |
+| --- | --- | --- | --- | --- | --- |
+| 对比式 | 0.678 | 0.623 | **0.819** | **0.37** | 0.680 |
+| 生成式 | 0.753 | 0.610 | 0.759 | 0.74 | **0.689** |
+| 两个损失直接相加 | 0.703 | 0.602 | 0.733 | 0.59 | 0.680 |
+| **MLEM** | **0.757** | **0.627** | 0.762 | 0.41 | 0.683 |
+
+- **直接相加常常比单独一个还差**，分两步、用对齐损失连接才有效。
+- 微调后差距明显缩小：ABank 上从零训练 0.768，MLEM 0.790，生成式单独也有 0.788。若本来就要微调，MLEM 相对生成式的收益很小。
+- 作者打乱事件顺序后重新评测，除 Pendulum 和 PhysioNet 外结果几乎不变。这说明不少公开事件序列任务**主要靠统计构成就能做**，在这些数据上比较序列模型说服力有限。
 
 ## 改进思路
 

@@ -48,6 +48,24 @@ p(c_1,i_1,c_2,i_2,\dots)=\prod_k \underbrace{p(c_k\mid \text{过去})}_{\text{�
 
 LUM 只训练后一项，因此推理时可以**自己指定** $c_k$，去问还没有发生的场景。
 
+**不写条件会怎样**。没有条件 Token，模型只能给出按场景概率混合后的答案：
+
+```math
+p(i\mid\text{过去})=\sum_c p(c\mid\text{过去})\,p(i\mid c,\text{过去})
+```
+
+用户在四个场景各有所好，混合之后就成了一个哪里都不突出的平均兴趣。混合无法事后拆开，所以条件必须在预训练时写进序列。
+
+**打包省了多少**。用户历史长短悬殊，按上限 4096 填充会浪费大部分计算。LUM 把几位用户的短序列首尾相接放进同一行，用掩码隔开。
+
+[▶ 动图：填充与打包](../../demos/ub-packing.html)
+
+1. 典型长度是上限的 15%：36 位用户放进 7 行，有效位置 91%，省下 81% 的计算。
+2. 取消打包，要用 36 行，有效位置只有 18%。
+3. 典型长度提高到 50%，只能省 36%。先按长度从大到小排好再放，用 21 行，省 42%。
+
+论文中预训练时间从 151 小时降到 26 小时。实现时两处容易出错：位置编号要在每位用户开头重新从 0 开始，掩码要按用户分块。
+
 ### 2. 第二步：知识查询
 
 同一段历史后面接不同的条件，就得到不同的兴趣向量：“在首页会点什么”“搜索连衣裙时会点什么”。
@@ -134,17 +152,90 @@ with torch.no_grad():
     print("各场景偏好识别准确率", round((score.argmax(-1) == pref).float().mean().item(), 3), "（随机为 0.167）")
 ```
 
+## 关键参数实验
+
+6 种用户原型，每种在 4 个场景里各偏爱不同的一组物品，场景在序列中随机出现。预测最后一步的物品，指标是召回@5（共 40 个物品，乱猜为 0.125）。“错误条件”是查询时故意换成另一个场景。
+
+```python
+import torch, torch.nn as nn, torch.nn.functional as F
+G = torch.Generator().manual_seed(5); FAV = torch.stack([torch.randperm(8, generator=G)[:4] for _ in range(6)])
+def make(n, L=16):                                          # 6 种用户原型，每种在 4 个场景各偏爱一组物品（共 8 组，每组 5 个）；场景随机出现
+    a, s = torch.randint(0, 6, (n,)), torch.randint(0, 4, (n, L)); g = FAV[a[:, None], s]; it = g*5 + torch.randint(0, 5, (n, L)); return s, torch.where(torch.rand(n, L) < .3, torch.randint(0, 40, (n, L)), it)
+class LUM(nn.Module):
+    def __init__(s, cond=True, d=48): super().__init__(); s.cond = cond; s.i, s.c, s.p = nn.Embedding(40, d), nn.Embedding(5, d), nn.Embedding(60, d); s.enc = nn.TransformerEncoder(nn.TransformerEncoderLayer(d, 4, 96, 0., "gelu", batch_first=True, norm_first=True), 2, enable_nested_tensor=False)
+    def forward(s, sc, it):                                  # c1,i1,c2,i2,... 条件位置的输出预测紧随其后的物品
+        c = s.c(sc if s.cond else torch.full_like(sc, 4)); z = torch.stack([c, s.i(it)], 2).flatten(1, 2) + s.p(torch.arange(2*sc.shape[1])); L = z.shape[1]; return s.enc(z, mask=torch.triu(torch.ones(L, L, dtype=torch.bool), 1))[:, 0::2]
+def loss(m, sc, it, neg, cut):
+    o = m(sc, it)[:, cut:]; y = it[:, cut:]
+    if neg == 0: return F.cross_entropy((o @ m.i.weight.T).flatten(0, 1), y.flatten())
+    o, y = o.flatten(0, 1), y.flatten(); j = torch.randint(0, len(y), (len(y), neg)); cnt = y.bincount(minlength=40).float()/len(y); lq = torch.log(cnt.clamp_min(1e-6)); s = torch.cat([(o*m.i(y)).sum(1, keepdim=True), torch.einsum("bd,bnd->bn", o, m.i(y[j])) - lq[y[j]] + torch.log(torch.tensor(1./40))], 1)
+    s[:, 1:] = s[:, 1:].masked_fill(y[j] == y[:, None], -1e9); return F.cross_entropy(s, torch.zeros(len(y), dtype=torch.long))
+def run(seed, cond=True, neg=0, steps=600):
+    torch.manual_seed(seed); m = LUM(cond); opt = torch.optim.Adam(m.parameters(), 2e-3)
+    for _ in range(steps): l = loss(m, *make(64), neg, 0); opt.zero_grad(); l.backward(); opt.step()
+    torch.manual_seed(50); sc, it = make(2000)
+    with torch.no_grad(): o = m(sc, it)[:, -1] @ m.i.weight.T; r = (o.topk(5, 1).indices == it[:, -1:]).any(1).float().mean().item(); w = m((sc + torch.cat([torch.zeros(2000, 15, dtype=torch.long), torch.ones(2000, 1, dtype=torch.long)], 1)) % 4, it)[:, -1] @ m.i.weight.T
+    return r, (w.topk(5, 1).indices == it[:, -1:]).any(1).float().mean().item()
+for name, o in {"带条件": {}, "不带条件": dict(cond=False), "每个位置 4 个负样本": dict(neg=4)}.items(): print(name, [round(v, 3) for v in run(0, steps=400, **o)])   # 正确条件、错误条件
+```
+
+训练 600 步，3 个随机种子平均：
+
+| 设置 | 正确条件 | 错误条件 |
+| --- | --- | --- |
+| **带条件** | **0.522** | 0.119 |
+| 不带条件 | 0.204 | 0.204 |
+| 带条件，每个位置 4 个负样本 | 0.480 | 0.119 |
+| 带条件，16 个负样本 | 0.530 | 0.117 |
+| 带条件，128 个负样本 | 0.524 | 0.116 |
+
+怎么读：
+
+- **条件把召回从 0.204 提高到 0.522**，而 70% 的物品来自偏好组，上限约为 0.7，已经拿到大部分。
+- **条件填错，比不填更糟**，0.119 与乱猜相当。模型忠实地回答了另一个问题。上线前要核对查询用的场景编号与训练时的含义是否一致。
+- **负样本不必太多**。4 个略差，16 个就与全量 Softmax 打平。这里只有 40 个物品；物品上亿时需要更多，还要校正热门物品被抽中过多的问题，见 [PinnerFormer](pinnerformer.md)。
+
 ## 实验结论
 
 | 场景 | 结果 |
 | --- | --- |
 | 工业排序 AUC | 0.7514，线上模型 0.7338，提升 0.0176 |
-| 加到 DIN、DIEN、SIM、TWIN 上 | 提升 0.0053–0.0176 |
+| 加到 DIN、DIEN、SIM、TWIN 上 | Amazon Books 提升 0.0053–0.0176，另两个公开数据集最小的提升只有 0.0016 |
 | 公开数据 Amazon Books | 0.6727，HSTU 为 0.6712，差距很小 |
 | 线上 | 点击率 +2.9%，每千次展示收入 +1.2% |
 
 - 性能随模型规模增长到 70 亿参数仍在提升，线上延迟保持不变。
 - 公开小数据集上的优势不明显，它的长处在于大规模工业数据和丰富的条件信息。
+
+### 公开数据（AUC）
+
+| 模型 | ML-1M | ML-20M | Amazon Books |
+| --- | --- | --- | --- |
+| SASRec | 0.7295 | 0.7166 | 0.6699 |
+| HSTU | 0.7533 | 0.7463 | 0.6712 |
+| DIN | 0.7455 | 0.7299 | 0.6139 |
+| SIM | 0.7579 | 0.7341 | 0.6551 |
+| TWIN | 0.7539 | 0.7331 | 0.6538 |
+| **LUM** | **0.7615** | **0.7483** | **0.6727** |
+
+### 工业数据的消融（AUC）
+
+| 版本 | AUC |
+| --- | --- |
+| 线上排序模型 | 0.7338 |
+| HSTU 端到端 | 0.7334 |
+| 去掉条件 Token | 0.7416 |
+| 只用查询输出作特征，不算相似度 | 0.7402 |
+| **完整 LUM** | **0.7514** |
+| 每位用户多个条件一起查 | 0.7545 |
+
+- **相似度特征贡献了一多半**（0.7402 到 0.7514）。只把向量拼进去，排序模型要自己学会怎样与物品比较。
+- **条件贡献 0.0098**，与上面小实验的方向一致。
+- 端到端的 HSTU 与线上模型打平，说明丢掉已有特征的损失抵消了生成式的收益。
+
+**规模规律**。召回与参数量 $P$、序列长度 $L$ 近似满足 $R=0.0068\log P+0.1741$ 与 $R=0.0147\log L+0.2326$。加长序列比加大参数更划算。
+
+**代价**。端到端版本的推理比 LUM 慢 12 到 98 倍。分组查询把全量推理从 17 小时缩短到 3.6 小时。预训练时没有出现过的新场景怎样提问，论文没有解决。
 
 ## 迁移到用户预测任务
 

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>稀疏专家：为什么会有专家学不到东西</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, E = 8, T = 8;
+Demo.mount({
+  title: "固定选 K 个，还是让门自己决定",
+  lead: "每行是一个 Token，每列是一个专家，颜色越深表示这一步的门控权重越大。右侧的柱子是各专家累计收到的训练量。",
+  legend: [["a", "被激活的专家"], ["b", "累计训练量过低的专家"]],
+  controls: [{ id: "how", label: "路由", value: "topk", options: [["topk", "Softmax 后取前 K"], ["relu", "ReLU 门控加稀疏惩罚"], ["dtsi", "训练稠密、推理稀疏"]] }, { id: "k", label: "K（或目标激活数）", min: 1, max: 6, step: 1, value: 2 }], height: 385, hold: 300,
+  frames({ how, k }) {
+    const r = rng(11), H = Array.from({ length: T }, () => Array.from({ length: E }, () => r.n() * .35)), hard = Array.from({ length: T }, (_, i) => .3 + i / T * 1.4), load = new Array(E).fill(0), out = []; let lam = 0;
+    for (let t = 0; t <= 60; t++) {
+      const G = H.map((h, i) => { if (how === "topk") { const m = Math.max(...h), z = h.map(v => Math.exp((v - m) * 2)), id = [...h.keys()].sort((a, b) => h[b] - h[a]).slice(0, k), S = id.reduce((s, j) => s + z[j], 0); return h.map((_, j) => id.includes(j) ? z[j] / S : 0); } return h.map(v => Math.max(0, v + .5 * hard[i] - lam)); }), nAct = G.reduce((s, g) => s + g.filter(v => v > .001).length, 0) / T;
+      const train = how === "dtsi" ? H.map(h => { const z = h.map(v => Math.exp(v)), S = z.reduce((a, b) => a + b); return z.map(v => v / S); }) : G; train.forEach((g, i) => { const S = g.reduce((a, b) => a + b, 0) || 1; g.forEach((v, j) => { load[j] += v / S * hard[i]; H[i][j] += .12 * (v / S) * (how === "topk" ? 1.6 : .35) + (how === "topk" ? 0 : r.n() * .01); }); }); if (how !== "topk") lam += .06 * (nAct - k);
+      if (t % 3 === 0) { const s = load.reduce((a, b) => a + b, 0), L = load.map(v => v / s * E), dead = L.filter(v => v < .25).length; out.push({ G, L, nAct, hard, say: `第 ${t} 步：平均每个 Token 激活 <b>${fmt(nAct, 1)}</b> 个专家，训练量不足均值四分之一的专家有 <b>${dead}</b> 个。`, dead }); }
+    }
+    const e = out[out.length - 1], a0 = e.G[0].filter(v => v > .001).length, a1 = e.G[T - 1].filter(v => v > .001).length; out.push({ ...e, hold: 3200, say: how === "topk" ? `固定每个 Token 选 ${k} 个。先被选中的专家得到训练、变得更强，又更容易被选中。结果有 <b>${e.dead}</b> 个专家几乎没学到东西。` : `信息少的第 1 个 Token 激活 ${a0} 个专家，信息多的第 ${T} 个激活 <b>${a1}</b> 个，总量仍受惩罚项控制。${how === "dtsi" ? "训练时所有专家都收到梯度" : "训练只经过激活的专家"}，训练不足的专家有 <b>${e.dead}</b> 个。` }); return out;
+  },
+  draw(g, s) {
+    const wide = g.W > 560, c = Math.min(wide ? 36 : 30, (g.W - 90) / E), x = 74, y = 40; g.text("门控权重", x, 14, { bold: true }); const m = Math.max(...s.G.flat(), .01); s.G.forEach((G, i) => { g.text(`Token ${i + 1}`, x - 8, y + i * (wide ? c : 22) + 12, { size: 11, align: "right", c: "soft" }); G.forEach((v, j) => { const h = wide ? c : 22; g.rect(x + j * c, y + i * h, c - 2, h - 2, "shade", 1, 3); if (v > .001) g.rect(x + j * c, y + i * h, c - 2, h - 2, "a", .25 + .75 * v / m, 3); }); });
+    const X = wide ? x + E * c + 50 : x, Y = wide ? y : y + T * 22 + 34, W = wide ? g.W - X - 50 : E * c - 40, h = wide ? c : 16; g.text("累计训练量（1 为平均）", X, Y - 26 + (wide ? 0 : 8), { bold: true }); const M = Math.max(...s.L); s.L.forEach((v, j) => { g.text(j + 1, X, Y + j * h + h / 2, { size: 11, c: "soft" }); g.rect(X + 18, Y + j * h + 2, Math.max(2, (W - 20) * v / M), h - 6, v < .25 ? "b" : "a", 1, 3); g.text(fmt(v, 2), X + 24 + (W - 20) * v / M, Y + j * h + h / 2, { size: 11 }); });
+  }
+});
+</script>
+</body>
+</html>

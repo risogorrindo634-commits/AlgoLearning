@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>字段对强度：从数据里找出谁和谁有关</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, NM = ["用户画像", "最近点击", "候选物品", "时段", "设备", "价格"], F = 6;
+Demo.mount({
+  title: "每对字段一个标量，能不能找出真正的交互",
+  lead: "左边是造数据时用的真实强度（行看列），右边是训练中学到的强度。只有三对字段真的有关，其余都是 0。",
+  legend: [["b", "正向交互"], ["a", "反向交互"]],
+  controls: [{ id: "n", label: "样本数", min: 50, max: 1000, step: 50, value: 400 }, { id: "noise", label: "噪声", min: 0, max: 2, step: .25, value: .5 }, { id: "l2", label: "权重衰减", min: 0, max: .5, step: .05, value: .05 }], height: 370, hold: 200,
+  frames({ n, noise, l2 }) {
+    const r = rng(4), T = Array.from({ length: F }, () => new Array(F).fill(0)); T[2][1] = .97; T[1][0] = .24; T[2][5] = -.6; const d = 4, S = Array.from({ length: F }, (_, i) => Array.from({ length: d }, () => r.u() < .5 ? -1 : 1));
+    const make = m => Array.from({ length: m }, () => { const x = Array.from({ length: F }, () => Array.from({ length: d }, () => r.n())), f = []; for (let i = 0; i < F; i++) for (let j = 0; j < F; j++) if (i !== j) f.push(x[i].reduce((s, v, k) => s + v * S[i][k] * x[j][(k + 1) % d], 0) / 2); let y = 0, q = 0; for (let i = 0; i < F; i++) for (let j = 0; j < F; j++) if (i !== j) y += T[i][j] * f[q++]; return { f, y, o: y + noise * r.n() }; });
+    const D = make(n), V = make(300), w = new Float64Array(30), out = [], base = V.reduce((s, v) => s + v.y ** 2, 0);
+    for (let t = 0; t <= 60; t++) { if (t % 3 === 0) { const e = V.reduce((s, v) => s + (v.f.reduce((a, x, i) => a + x * w[i], 0) - v.y) ** 2, 0) / base, big = [...w].map((v, i) => [Math.abs(v), i]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(p => p[1]), P = []; let q = 0; for (let i = 0; i < F; i++) for (let j = 0; j < F; j++) if (i !== j) { P[q++] = [i, j]; } const hit = big.filter(i => T[P[i][0]][P[i][1]] !== 0).length; out.push({ T, w: [...w], t, e, say: `第 ${t} 步：能解释 <b>${fmt((1 - e) * 100, 0)}%</b> 的真实规律。强度最大的三对是 ${big.map(i => `${NM[P[i][0]]}→${NM[P[i][1]]}`).join("、")}，命中 ${t ? hit : 0} 对。`, hit }); } const g = new Float64Array(30); for (const s of D) { const e = s.f.reduce((a, x, i) => a + x * w[i], 0) - s.o; s.f.forEach((x, i) => g[i] += e * x / n); } for (let i = 0; i < 30; i++) w[i] -= .12 * (g[i] + l2 * w[i]); }
+    const e = out[out.length - 1], P = []; for (let i = 0; i < F; i++) for (let j = 0; j < F; j++) if (i !== j) P.push([i, j]); const fake = Math.max(...e.w.map((v, i) => T[P[i][0]][P[i][1]] ? 0 : Math.abs(v)));
+    out.push({ ...e, hold: 3000, say: `候选物品→最近点击学到 <b>${fmt(e.w[P.findIndex(p => p[0] === 2 && p[1] === 1)], 2)}</b>（真实 0.97），反方向 最近点击→候选物品 是 ${fmt(e.w[P.findIndex(p => p[0] === 1 && p[1] === 2)], 2)}（真实 0）。无关字段对里最大的假信号是 ${fmt(fake, 2)}。${fake > .2 ? "已经与较弱的真实交互同一量级，样本不够。" : "真假分得清。"}` }); return out;
+  },
+  draw(g, s) {
+    const wide = g.W > 560, c = wide ? Math.min(38, (g.W - 200) / 2 / F) : Math.min(24, (g.W - 90) / F), P = (x, y, f, t) => { g.text(t, x, y - 12, { bold: true }); for (let i = 0; i < F; i++) for (let j = 0; j < F; j++) { const v = i === j ? 0 : f(i, j); g.rect(x + j * c, y + i * c, c - 2, c - 2, "shade", 1, 3); if (i !== j) g.rect(x + j * c, y + i * c, c - 2, c - 2, v > 0 ? "b" : "a", Math.min(1, Math.abs(v)), 3); if (i !== j && Math.abs(v) > .08 && c > 20) g.text(fmt(v, 2), x + j * c + c / 2 - 1, y + i * c + c / 2, { size: 10, align: "center" }); } };
+    const W = (i, j) => s.w[i * (F - 1) + (j > i ? j - 1 : j)], x0 = 76, y0 = 40, x1 = wide ? x0 + F * c + 40 : x0, y1 = wide ? y0 : y0 + F * c + 40; for (const [x, y] of wide ? [[x0, y0]] : [[x0, y0], [x1, y1]]) NM.forEach((n, i) => g.text(n, x - 8, y + i * c + c / 2, { size: 11, align: "right" })); P(x0, y0, (i, j) => s.T[i][j], "真实强度"); P(x1, y1, W, "学到的强度");
+    if (wide) { NM.forEach((n, j) => [x0, x1].forEach(x => g.text(n.slice(-2), x + j * c + c / 2 - 1, y0 + F * c + 10, { size: 10, align: "center", c: "soft" }))); g.text("行是发起查询的字段，列是被查看的字段", x0, y0 + F * c + 40, { size: 11, c: "soft" }); }
+  }
+});
+</script>
+</body>
+</html>

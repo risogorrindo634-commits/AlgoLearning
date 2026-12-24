@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多条行为序列怎样合成一条</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, T = ["点击", "加购", "购买"], C = ["a", "c", "b"];
+Demo.mount({
+  title: "按时间交错，还是按意图排列",
+  lead: "上面三行是同一位用户的三条序列，横轴是时间。下面是合并后的一条输入。上下文装不下时，从左边开始丢弃。",
+  legend: [["a", "点击"], ["c", "加购"], ["b", "购买"], ["line", "被丢弃"]],
+  controls: [{ id: "how", label: "合并方式", value: "time", options: [["time", "按时间交错"], ["type", "按意图排列：点击、加购、购买"]] }, { id: "cap", label: "上下文长度", min: 10, max: 34, step: 2, value: 24 }, { id: "sep", label: "插入 [SEP]", value: true }], height: 330, hold: 140,
+  frames({ how, cap, sep }) {
+    const r = rng(12), E = []; [18, 7, 5].forEach((n, k) => { for (let i = 0; i < n; i++) E.push({ k, t: r.u() * 30 }); }); E.sort((a, b) => a.t - b.t); const S = how === "time" ? [...E] : [0, 1, 2].flatMap((k, i) => [...(i && sep ? [{ sep: 1 }] : []), ...E.filter(e => e.k === k)]), drop = Math.max(0, S.length - cap), kept = S.slice(drop).filter(e => !e.sep), out = [];
+    for (let i = 0; i <= S.length; i++) out.push({ E, S, n: i, drop, say: i ? S[i - 1].sep ? "放入分隔符，告诉模型后面换了一种行为。" : `放入 ${fmt(30 - S[i - 1].t, 0)} 天前的${T[S[i - 1].k]}。` : "三条序列等待合并。" });
+    const nb = E.filter((e, i) => e.k === 2 && i && E[i - 1].k !== 2).length, adj = S.filter((e, i) => i && !e.sep && !S[i - 1].sep && e.k !== S[i - 1].k).length, lost = [0, 1, 2].map(k => E.filter(e => e.k === k).length - kept.filter(e => e.k === k).length), rec = S.slice(drop).filter(e => !e.sep && e.t > 23).length, all7 = E.filter(e => e.t > 23).length;
+    out.push({ ...out[out.length - 1], hold: 3200, say: `${drop ? `丢掉左边 ${drop} 个：点击 ${lost[0]}、加购 ${lost[1]}、购买 ${lost[2]}。` : "全部装得下。"}最近 7 天的 ${all7} 个行为保留了 <b>${rec}</b> 个。相邻两个行为类型不同的地方有 <b>${adj}</b> 处，${how === "time" ? "“点击之后马上购买”这类先后关系直接可见。" : "跨类型的先后关系只能靠时间编码恢复。"}` }); return out;
+  },
+  draw(g, s) {
+    const w = g.W - 80, X = t => 62 + t / 30 * w; T.forEach((n, k) => { const y = 30 + k * 34; g.text(n, 20, y, { size: 12 }); g.line([[62, y], [62 + w, y]], "line", 1); }); s.E.forEach(e => { const on = s.S.slice(0, s.n).includes(e); g.dot(X(e.t), 30 + e.k * 34, C[e.k], on ? 4 : 6); }); g.text("30 天前", 62, 128, { size: 11, c: "soft" }); g.text("现在", 62 + w, 128, { size: 11, c: "soft", align: "right" });
+    g.text("合并后的输入", 20, 164, { bold: true }); const per = g.W > 560 ? 17 : 12, c = (g.W - 40) / per; s.S.slice(0, s.n).forEach((e, i) => { const x = 20 + (i % per) * c, y = 182 + Math.floor(i / per) * 40, d = i < s.drop; g.rect(x, y, c - 3, 32, e.sep ? "shade" : d ? "line" : C[e.k], 1, 4); g.text(e.sep ? "SEP" : fmt(30 - e.t, 0), x + c / 2 - 1.5, y + 16, { size: 11, align: "center", c: e.sep || d ? "soft" : "bg", bold: true }); }); g.text("格内数字是“几天前”", 20, 322, { size: 11, c: "soft" });
+  }
+});
+</script>
+</body>
+</html>

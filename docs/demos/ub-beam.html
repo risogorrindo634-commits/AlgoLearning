@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>束搜索：逐层生成语义编号</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo;
+Demo.mount({
+  title: "生成一个编号：贪心为什么会错过最好的",
+  lead: "每个内容是 3 位编号，树的每一层选一位。边上的数字是条件概率，叶子的得分是一路相乘。蓝色是束搜索保留的前缀。",
+  legend: [["a", "保留的前缀"], ["line", "被丢弃或未展开"], ["b", "真正概率最高的编号"], ["c", "不存在的编号"]],
+  controls: [{ id: "B", label: "束宽", min: 1, max: 9, step: 1, value: 1 }, { id: "seed", label: "换一位用户", min: 1, max: 20, step: 1, value: 1 }, { id: "bad", label: "有些编号没有对应内容", value: false }], height: 412, hold: 1500,
+  frames({ B, seed, bad }) {
+    const K = 3, r = rng(seed * 31 + 7), soft = () => { const v = Array.from({ length: K }, () => Math.exp(r.n() * .9)), s = v.reduce((a, b) => a + b); return v.map(x => x / s); }, nodes = [{ id: "", p: 1, l: 0 }], by = { "": nodes[0] };
+    for (let l = 0; l < 3; l++) for (const n of nodes.filter(n => n.l === l)) soft().forEach((q, k) => { const c = { id: n.id + (k + 1), q, p: n.p * q, l: l + 1, pa: n.id }; nodes.push(c); by[c.id] = c; });
+    const leaf = nodes.filter(n => n.l === 3); leaf.forEach(n => n.void = bad && r.u() < .4); const best = leaf.filter(n => !n.void).reduce((a, b) => b.p > a.p ? b : a), out = []; let keep = [nodes[0]]; const seen = new Set([""]), alive = new Set([""]);
+    out.push({ nodes, by, best, seen: new Set(seen), alive: new Set(alive), l: 0, say: `共有 27 种编号。全部算一遍要 27 个得分，真实系统是 8192³ 种，只能逐层挑。当前束宽 <b>${B}</b>。` });
+    for (let l = 1; l <= 3; l++) { const c = nodes.filter(n => n.l === l && keep.some(k => k.id === n.pa)); c.forEach(n => seen.add(n.id)); keep = c.sort((a, b) => b.p - a.p).slice(0, B); keep.forEach(n => alive.add(n.id)); const lost = !keep.some(n => best.id.startsWith(n.id)); out.push({ nodes, by, best, seen: new Set(seen), alive: new Set(alive), keep: new Set(keep.map(k => k.id)), l, say: `第 ${l} 位：展开 ${c.length} 个，留下 ${keep.length} 个：${keep.slice(0, 4).map(n => `${n.id.split("").join("-")}（${fmt(n.p, 3)}）`).join("、")}${keep.length > 4 ? "……" : ""}。${lost ? "<b>最优编号的前缀已经被丢掉，后面再也找不回来。</b>" : ""}` }); }
+    const v = keep.filter(n => !n.void), top = v[0], e = out[3]; out.push({ ...e, hold: 3000, say: `${top ? `束搜索给出 <b>${top.id.split("").join("-")}</b>（${fmt(top.p, 3)}）` : "留下的编号全都没有对应内容，<b>一个也推荐不出来</b>"}，真正最优是 ${best.id.split("").join("-")}（${fmt(best.p, 3)}）。${top && top.id === best.id ? "找到了。" : "没找到。加大束宽再试。"}${bad ? `留下的 ${keep.length} 个里有 ${keep.length - v.length} 个是无效编号，浪费了名额。` : ""}` }); return out;
+  },
+  draw(g, s) {
+    const w = g.W - 40, X = n => { if (!n.l) return 20 + w / 2; let x = 0, u = 1; for (const c of n.id) { u /= 3; x += (+c - 1) * u; } return 20 + (x + u / 2) * w; }, Y = l => 30 + l * 96;
+    s.nodes.forEach(n => { if (!n.l) return; const p = s.by[n.pa], on = s.alive.has(n.id); g.line([[X(p), Y(p.l) + 10], [X(n), Y(n.l) - 10]], on ? "a" : "line", on ? 2.4 : 1); if (n.l < 3 && s.seen.has(n.id)) g.text(fmt(n.q, 2), (X(p) + X(n)) / 2 + (+n.id[n.l - 1] - 2) * 12 + (n.id[n.l - 1] === "2" ? 0 : 0), (Y(p.l) + Y(n.l)) / 2, { size: 11, align: "center", c: "soft" }); });
+    s.nodes.forEach(n => { const on = s.alive.has(n.id), B = n.id === s.best.id, r = n.l === 3 ? Math.min(11, w / 60) : 12; g.dot(X(n), Y(n.l), n.void ? "c" : B ? "b" : on ? "a" : "line", r); if (n.l && n.l < 3) g.text(n.id[n.l - 1], X(n), Y(n.l), { size: 12, align: "center", bold: true, c: on ? "bg" : "ink" }); if (n.l === 3) { const h = Math.min(44, n.p * 170); g.rect(X(n) - 4, Y(3) + 62 - h, 8, h, s.seen.has(n.id) ? on ? "a" : "soft" : "line", 1, 2); } });
+    g.text("叶子下方的柱高是该编号的总概率", 20, Y(3) + 76, { size: 11, c: "soft" });
+  }
+});
+</script>
+</body>
+</html>

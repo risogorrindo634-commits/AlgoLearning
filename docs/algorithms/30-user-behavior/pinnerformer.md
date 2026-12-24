@@ -71,6 +71,21 @@ $Q(p)$ 是内容 $p$ 被抽为负样本的概率。批内负样本来自真实�
 
 所以把分数改成 $s_p-\log Q(p)$，抽样估计的分母就是无偏的。假设热门内容被抽中的概率是冷门的 100 倍，不校正时它作为负样本受到的压制也约为 100 倍。
 
+把模型训练到收敛时，它学到的分数满足（ $P$ 是真实分布， $Q$ 是抽样分布，省略只与用户有关的常数）：
+
+```math
+s^*(p)=\begin{cases}\log P(p\mid u) & \text{做校正}\\[2pt] \log P(p\mid u)-\log Q(p) & \text{不做校正}\end{cases}
+```
+
+不校正时学到的是“比平均热度高多少”，也就是互信息，而不是点击概率。它会系统地压低热门、抬高冷门。这未必一无是处：想多推冷门内容时，互信息本来就是合理的目标。问题在于很多人不知道自己选了哪一个。
+
+[▶ 动图：采样校正](../../demos/ub-logq.html)
+
+1. 默认不校正：最热门内容的分数比正确答案低 1.67，最冷门的高 0.82。
+2. 勾选校正，误差降到 0，前 3 名全部正确。
+3. 热度集中程度调到 2，不校正时最热门的低 3.35。热度越不均匀，偏差越大。
+4. 不校正，但混入 50% 均匀随机负样本，偏差缩小到 0.97；100% 时消失。所以混合负样本本身也在减轻这个问题。
+
 ### 4. 为什么要因果掩码
 
 训练时每个位置都要当作“当时的最新时刻”。没有掩码，中间位置就能直接看到未来行为，那正是它要预测的答案。
@@ -133,6 +148,51 @@ print("单步目标 (下一步命中率, 第 7-10 步命中率)", train(False))
 print("密集目标 (下一步命中率, 第 7-10 步命中率)", train(True))
 ```
 
+## 关键参数实验
+
+2000 个内容，热度近似反比于名次。点击概率正比于“热度乘以兴趣匹配”。用批内 256 个、均匀随机 256 个，或两者混合作负样本。“P90 覆盖”是占全部推荐量九成的内容数除以内容总数，越大越分散。
+
+```python
+import torch, torch.nn as nn, torch.nn.functional as F
+N, D = 2000, 16; torch.manual_seed(0); ITEM = F.normalize(torch.randn(N, D), dim=1); POP = (torch.arange(N).float() + 5)**-1.; POP = POP[torch.randperm(N)]; POP = POP/POP.sum()
+def data(n):                                                 # 点击概率 ∝ 热度 × exp(兴趣)；历史 8 个，目标 1 个
+    u = F.normalize(torch.randn(n, D), dim=1); p = POP*(9*u @ ITEM.T).exp(); s = torch.multinomial(p, 9); return s[:, :8], s[:, 8]
+class M(nn.Module):
+    def __init__(s): super().__init__(); s.f = nn.Sequential(nn.Linear(D, 64), nn.ReLU(), nn.Linear(64, 32)); s.g = nn.Embedding(N, 32); s.b = nn.Linear(D, 32); s.t = nn.Parameter(torch.tensor(2.5))
+    def items(s, i): return F.normalize(s.b(ITEM[i]) + s.g(i), dim=-1)
+    def user(s, h): return F.normalize(s.f(ITEM[h].mean(1)), dim=-1)
+def run(neg="mix", corr=True, seed=0, steps=1500, B=256, R=256):
+    torch.manual_seed(seed); m = M(); opt = torch.optim.Adam(m.parameters(), 3e-3); cnt = torch.zeros(N) + 1
+    for _ in range(steps):
+        h, y = data(B); cnt += y.bincount(minlength=N); q = cnt/cnt.sum(); rnd = torch.randint(0, N, (R,)); C = {"batch": y, "rand": rnd, "mix": torch.cat([y, rnd])}[neg]
+        lq = {"batch": B*q, "rand": torch.full((N,), R/N), "mix": B*q + R/N}[neg].log() if corr else torch.zeros(N); u, s = m.user(h), m.t.exp()
+        pos = (u*m.items(y)).sum(1, keepdim=True)*s - lq[y][:, None]*(neg != "rand"); S = u @ m.items(C).T*s - lq[C]; S = S.masked_fill(C[None] == y[:, None], -1e9); l = F.cross_entropy(torch.cat([pos, S], 1), torch.zeros(B, dtype=torch.long)); opt.zero_grad(); l.backward(); opt.step()
+    torch.manual_seed(7); h, y = data(4000)
+    with torch.no_grad(): top = (m.user(h) @ m.items(torch.arange(N)).T).scatter(1, h, -9.).topk(10, 1).indices
+    share = top.flatten().bincount(minlength=N).sort(descending=True)[0].cumsum(0)/top.numel(); cov = (share < .9).sum().item()/N; head = POP > POP.sort(descending=True)[0][100]
+    hit = (top == y[:, None]).any(1).float(); return hit.mean().item(), hit[~head[y]].mean().item(), cov
+print("负样本  校正  召回@10  冷门内容召回@10  P90 覆盖")
+for neg, c in (("batch", False), ("batch", True), ("mix", True)): print(neg, c, *[round(v, 3) for v in run(neg, c, 0, steps=700)])
+```
+
+训练 1500 步，3 个随机种子平均：
+
+| 负样本 | log Q 校正 | 召回@10 | 冷门内容召回@10 | P90 覆盖 |
+| --- | --- | --- | --- | --- |
+| 批内 | 否 | 0.053 | 0.072 | **0.741** |
+| 批内 | 是 | 0.204 | 0.035 | 0.073 |
+| 均匀随机 | 否 | 0.176 | 0.019 | 0.051 |
+| 均匀随机 | 是 | 0.176 | 0.018 | 0.049 |
+| 混合 | 否 | 0.111 | **0.092** | 0.454 |
+| **混合** | **是** | **0.205** | 0.035 | 0.073 |
+
+怎么读：
+
+- **校正让召回翻了近四倍**（批内 0.053 到 0.204），同时覆盖从 0.741 降到 0.073。两件事是同一件事的两面：校正之后，模型敢推热门了。
+- **均匀随机负样本不受校正影响**，因为 $Q$ 是常数，减去它什么也不改变。
+- 混合比单独用随机更好，因为批内负样本更难；加了校正后，混合与只用批内几乎相同。
+- **冷门召回最高的反而是没有校正的混合**。若业务目标包含内容多样性，不要只看总体召回来选方案。
+
 ## 实验结论
 
 Recall@10（论文表 2）：
@@ -144,6 +204,36 @@ Recall@10（论文表 2）：
 
 - PinnerFormer 每天更新一次（0.243），已经接近 SASRec 实时更新的水平（0.251）。
 - 正向行为的定义很讲究：保存、停留超过 10 秒的查看、超过 10 秒的跳转才算。只用隐藏、划过这类负反馈训练会带来噪声。
+
+### 论文的消融
+
+**训练目标**（召回@10 越高越好，P90 覆盖越大表示推荐越不集中）：
+
+| 目标 | 召回@10 | P90 覆盖 |
+| --- | --- | --- |
+| 下一行为 | 0.186 | 0.050 |
+| SASRec 式 | 0.198 | 0.048 |
+| 全部行为，28 天 | 0.224 | 0.028 |
+| 密集全部行为，14 天 | 0.223 | 0.043 |
+| **密集全部行为，28 天** | **0.229** | 0.042 |
+
+28 天的“全部行为”与“密集全部行为”，召回只差 0.005，覆盖却差了一半。密集目标的主要好处是**减少集中**。
+
+**负样本与校正**：
+
+| 负样本 | 不校正 | 校正 |
+| --- | --- | --- |
+| 随机 | 0.136 | 0.139 |
+| 批内 | 0.071 | 0.167 |
+| **混合** | 0.138 | **0.229** |
+
+表中是召回@10。次序与上面的小实验基本相同，但论文里混合的优势更大。真实内容库有上亿条，只用批内样本，绝大多数内容从未当过负样本。
+
+**特征**：去掉 PinSage 内容向量，召回从 0.229 掉到 0.142；去掉时间戳为 0.210；去掉页面、行为类型、停留时长或位置，都只掉 0.001 到 0.005。**内容表示决定了上限**，其他特征是补充。
+
+**按目标分别训练**得到的向量各有所长，合在一起训练的单一向量（0.23）在总体召回上高于任何一个单目标向量（0.12 到 0.17）。
+
+线上：首页使用时长 +1%，日活 +0.4%，保存 +7.5%；用作广告模型的特征，点击率 +7% 到 +10%。训练配置为批内 5000 个负样本、随机 8192 个，温度可学习但不低于 0.01。
 
 ## 对流失预测的启示
 

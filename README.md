@@ -2,6 +2,8 @@
 
 记录算法学习过程的仓库。主线是“如何从历史数据预测用户未来行为”，覆盖时间序列、表格学习、用户行为序列、自监督、世界模型和迁移优化，共 50 篇图解。
 
+**[打开学习网站](https://risogorrindo634-commits.github.io/AlgoLearning/)**：从算法地图进入每一篇讲解，可以搜索正文、放大图、记录学完的篇目。
+
 ## 谱系一览
 
 ```mermaid
@@ -120,7 +122,9 @@ flowchart LR
 
 ## 添加新算法
 
-复制 [模板](docs/template.md) 到对应家族的目录，填好后在上面的目录里加一行，并在[算法谱系](docs/genealogy.md)中补上它的来源。
+复制 [模板](docs/template.md) 到对应家族的目录，填好后在上面的目录里加一行，并在[算法谱系](docs/genealogy.md)中补上它的来源。最后运行 `python3 scripts/build_catalog.py`，让网站的目录和地图同步更新。
+
+网站直接读取 `docs` 下的 Markdown，只改正文不需要重新生成任何文件。本地预览：`python3 -m http.server -d docs 8000`，然后打开 http://localhost:8000 。
 
 ## 资料来源
 

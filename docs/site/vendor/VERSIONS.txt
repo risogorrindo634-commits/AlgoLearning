@@ -1,0 +1,9 @@
+第三方库，直接取自 npm 发布包，随站点一起托管，页面不依赖外部 CDN。
+
+- marked 18.4.0
+- mermaid 12.4.1
+- katex 0.19.1（仅 woff2 字体）
+- dompurify 3.5.1
+- @highlightjs/cdn-assets 11.12.0
+
+许可证见 licenses/。

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>算总额要校准，挑大客户要会排序</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, D = 10;
+Demo.mount({
+  title: "算总额要校准，挑大客户要会排序", lead: "把用户按预测消费从高到低分成十组，比较每组的预测平均与实际平均。调整预测的两种毛病，看哪个指标会变。",
+  legend: [["a", "实际平均消费"], ["b", "预测平均消费"]],
+  controls: [{ id: "k", label: "整体放大倍数", min: .2, max: 2, step: .1, value: 1 }, { id: "e", label: "排序的混乱程度", min: 0, max: 2, step: .1, value: .6 }], height: 300, hold: 420,
+  frames({ k, e }) {
+    const r = rng(8), N = 6000, U = [...Array(N)].map(() => { const v = Math.exp(2.6 + .9 * r.n()), n = r.n(); return { v, y: r.u() < .4 ? v / .4 * Math.exp(.7 * r.n() - .245) : 0, q: k * Math.exp((Math.log(v) - 2.6) * .81 / (.81 + e * e) + e * n * .81 / (.81 + e * e) + 2.6 + .5 * .81 * e * e / (.81 + e * e)) }; }), gi = f => { const S = U.slice().sort((a, b) => f(b) - f(a)), T = S.reduce((a, u) => a + u.y, 0); let c = 0, s = 0; S.forEach(u => { c += u.y; s += c / T; }); return 2 * (s / N - .5); }, G = gi(u => u.q) / gi(u => u.y), S = U.slice().sort((a, b) => b.q - a.q), bars = [...Array(D)].map((_, i) => { const p = S.slice(i * N / D, (i + 1) * N / D); return [p.reduce((a, u) => a + u.y, 0) / p.length, p.reduce((a, u) => a + u.q, 0) / p.length]; }), mape = bars.reduce((a, b) => a + Math.abs(b[1] - b[0]) / b[0], 0) / D;
+    return [...Array(D + 1)].map((_, n) => ({ bars, n, hold: n === D ? 3000 : undefined, say: n < D ? `第 ${n + 1} 组：实际 ${fmt(bars[n][0], 0)} 元，预测 ${fmt(bars[n][1], 0)} 元。` : `归一化基尼 <b>${fmt(G)}</b>（只看排序），各组平均偏差 <b>${fmt(mape * 100, 0)}%</b>（只看数值）。${Math.abs(k - 1) > .05 ? "整体放大只破坏第二个。" : e > 1 ? "排序混乱主要破坏第一个。" : ""}` }));
+  },
+  draw(g, s) { const mx = Math.max(...s.bars.flat()) * 1.1, A = g.axes({ x: 42, y: 26, w: g.W - 60, h: 220, xd: [0, D], yd: [0, mx], yt: [0, +(mx / 2).toPrecision(1)], title: "平均消费（元）" }), w = A.w / D; s.bars.forEach((b, i) => { const al = i <= s.n ? 1 : .2; g.rect(A.x + i * w + 3, A.Y(b[0]), w / 2 - 4, A.Y(0) - A.Y(b[0]), "a", .8 * al, 2); g.rect(A.x + (i + .5) * w, A.Y(b[1]), w / 2 - 4, A.Y(0) - A.Y(b[1]), "b", .8 * al, 2); g.text(i + 1, A.x + (i + .5) * w, A.Y(0) + 12, { size: 11, align: "center", c: "soft" }); }); }
+});
+</script>
+</body>
+</html>

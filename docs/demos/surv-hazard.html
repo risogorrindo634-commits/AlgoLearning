@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>每周一个小概率，连乘出整条曲线</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, K = 12;
+Demo.mount({
+  title: "每周一个小概率，连乘出整条曲线", lead: "上图是两类用户每一段的条件流失概率，下图是连乘得到的留存率。比例风险假设要求两组始终差同样的倍数。",
+  legend: [["b", "甲类：一开始就危险"], ["a", "乙类：越往后越危险"], ["soft", "按固定倍数近似"]],
+  controls: [{ id: "x", label: "两类走势的差别", min: 0, max: 1, step: .1, value: 1 }], height: 400, hold: 500,
+  frames({ x }) { const h1 = [...Array(K)].map((_, i) => .1 + x * (.16 * Math.exp(-i / 2.5) - .07)), h2 = [...Array(K)].map((_, i) => .06 + x * (.012 * Math.exp(i / 3.8) - .045)), cum = h => h.reduce((a, v) => (a.push(a.at(-1) * (1 - v)), a), [1]), S1 = cum(h1), S2 = cum(h2); let D1 = 0, D2 = 0, W1 = 0, W2 = 0; const base = h1.map((v, i) => { const e = S1[i] * v + S2[i] * h2[i]; D1 += S1[i] * v; D2 += S2[i] * h2[i]; return e; }); let th = 0; for (let it = 0; it < 60; it++) { let g = 0, H = 0; for (let i = 0; i < K; i++) { const a = S1[i] * Math.exp(th), b = S2[i], q = a / (a + b); g += S1[i] * h1[i] - base[i] * q; H += base[i] * q * (1 - q); } th += g / H; } const hb = base.map((e, i) => e / (S1[i] * Math.exp(th) + S2[i])), P1 = cum(hb.map(v => 1 - (1 - v) ** Math.exp(th))), P2 = cum(hb), cross = S1.findIndex((v, i) => i > 2 && v > S2[i]);
+    return [...Array(K + 1)].map((_, n) => { const err = Math.max(...S1.map((v, i) => Math.max(Math.abs(v - P1[i]), Math.abs(S2[i] - P2[i])))); return { h1, h2, S1, S2, P1, P2, n, hold: n === K ? 3500 : undefined, say: n === 0 ? "开始时两类用户都在，留存率为 1。" : n < K ? `第 ${n} 段：甲类有 ${fmt(h1[n - 1] * 100, 0)}% 的人离开，留存 ${fmt(S1[n - 1])} × ${fmt(1 - h1[n - 1])} = <b>${fmt(S1[n])}</b>；乙类留存 ${fmt(S2[n])}。` : `按固定倍数去近似，倍数是 ${fmt(Math.exp(th))}，留存率最多差 <b>${fmt(err)}</b>。${cross > 0 ? "两条曲线会交叉，固定倍数画不出来。" : x < .3 ? "走势相近时，固定倍数已经够用。" : ""}` }; }); },
+  draw(g, s) { const A = g.axes({ x: 42, y: 26, w: g.W - 60, h: 130, xd: [0, K], yd: [0, .32], yt: [0, .1, .2, .3], title: "每段的条件流失概率" }), w = A.w / K; for (let i = 0; i < K; i++) { const o = i < s.n ? .85 : .2; g.rect(A.X(i) + 2, A.Y(s.h1[i]), w / 2 - 3, A.Y(0) - A.Y(s.h1[i]), "b", o, 2); g.rect(A.X(i + .5), A.Y(s.h2[i]), w / 2 - 3, A.Y(0) - A.Y(s.h2[i]), "a", o, 2); } const B = g.axes({ x: 42, y: 208, w: g.W - 60, h: 150, xd: [0, K], yd: [0, 1], xt: [0, 3, 6, 9], yt: [0, .5, 1], title: "留存率", xl: "段" }), L = (v, c, d) => { const q = v.slice(0, s.n + 1); if (q.length > 1) g.line(q.map((y, i) => [B.X(i), B.Y(y)]), c, d ? 1.5 : 2.5, d ? [4, 4] : []); }; if (s.n === K) { L(s.P1, "soft", 1); L(s.P2, "soft", 1); } L(s.S1, "b"); L(s.S2, "a"); }
+});
+</script>
+</body>
+</html>

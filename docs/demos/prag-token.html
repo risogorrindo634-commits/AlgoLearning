@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一条流水怎样变成 Token</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, E = [["刷卡", "超市", 42.5, "3 小时前"], ["转账", "房东", 1200, "2 天前"], ["刷卡", "咖啡", 4.2, "2 天前"], ["借款", "应用内", 300, "6 天前"]], KEYS = ["类型", "对象", "金额", "时间"];
+Demo.mount({
+  title: "一条流水怎样变成 Token", lead: "每条流水有几个字段。字段名和字段值分别变成向量再相加，一条流水内部先汇总，然后各条流水之间再互相看。",
+  legend: [["a", "字段名"], ["b", "字段值"], ["c", "一条流水的向量"]],
+  controls: [{ id: "q", label: "金额分成几档", min: 2, max: 20, step: 1, value: 8 }], height: 330, hold: 1700,
+  frames({ q }) { const lo = Math.log(1), hi = Math.log(5000), bin = v => Math.min(q, Math.max(1, Math.ceil((Math.log(v) - lo) / (hi - lo) * q))), rng_ = b => [Math.exp(lo + (b - 1) / q * (hi - lo)), Math.exp(lo + b / q * (hi - lo))], V = E.map(e => [e[0], e[1], bin(e[2]) + " 档", e[3]]), b = rng_(bin(E[0][2]));
+    return [{ k: 0, V: E.map(e => [e[0], e[1], fmt(e[2], 1), e[3]]), say: "原始流水。各字段含义不同，金额从几元到几千元。" }, { k: 1, V, say: `数值按大小分档：42.5 元落在第 ${bin(42.5)} 档，约 ${fmt(b[0], 0)} 到 ${fmt(b[1], 0)} 元。${q < 5 ? "档数太少，4 元和 40 元可能分不开。" : q > 14 ? "档数很多，每档的样本就少了。" : "分档之后不怕极端值。"}` }, { k: 2, V, say: "字段名和字段值相加。这样“第 3 档”出现在金额里和出现在次数里，含义不同。" }, { k: 3, V, say: "第一级编码：一条流水内部的几个 Token 汇总成<b>一个向量</b>。4 条流水由 16 个 Token 变成 4 个。" }, { k: 4, V, hold: 3500, say: "第二级编码：流水之间双向互看，再与用户资料合并，得到用户向量。注意力的代价按流水条数算，而不是按 Token 数算。" }]; },
+  draw(g, s, p, t) { const w = (g.W - 24) / 5, h = 52; KEYS.forEach((k, j) => g.text(k, 12 + (j + .5) * w, 14, { size: 12, align: "center", c: s.k >= 2 ? "a" : "soft", bold: s.k >= 2 })); s.V.forEach((v, i) => { const y = 30 + i * h; v.forEach((x, j) => { const X = 12 + j * w; if (s.k >= 2) g.rect(X + 2, y, w - 4, 8, "a", .7, 3); g.rect(X + 2, y + (s.k >= 2 ? 10 : 4), w - 4, 30, s.k && j === 2 ? "b" : "b", s.k && j === 2 ? .45 : .18, 4); g.text(x, X + w / 2, y + (s.k >= 2 ? 25 : 19), { size: w < 62 ? 10 : 12, align: "center" }); }); if (s.k >= 3) { const X = 12 + 4 * w; g.arrow(X, y + 22, X + 14, y + 22); g.rect(X + 18, y + 6, w - 24, 32, "c", .7, 5); } }); if (s.k === 4) { const X = 12 + 4 * w + 18 + (w - 24) / 2; for (let i = 0; i < 3; i++) g.line([[X, 30 + i * h + 38], [X, 30 + (i + 1) * h + 6]], "ink", 2); g.text("用户向量", X, 262, { size: 12, align: "center", bold: true }); g.arrow(X, 238, X, 252, "ink", 2); } }
+});
+</script>
+</body>
+</html>

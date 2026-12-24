@@ -177,4 +177,4 @@ print("预训练后探针", probe(m), " 用到的码字数", len(code.unique()))
 
 ---
 
-上一篇：[用户模型的规模规律](../30-user-behavior/scaling-laws.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[TimeDART](timedart.md)
+上一篇：[TS2Vec 与 SCARF](ts2vec-scarf.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[TimeDART](timedart.md)

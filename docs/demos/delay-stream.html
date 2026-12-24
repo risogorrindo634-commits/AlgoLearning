@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>同一个人，先是负例，后来变成正例</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, P = [["甲", 1, .4], ["乙", 1.5, 3], ["丙", 2, null], ["丁", 3, 6], ["戊", 4.5, .2], ["己", 5, null]], T = 12;
+Demo.mount({
+  title: "同一个人，先是负例，后来变成正例", lead: "六位用户先后被触达，绿点是转化时刻。看不同的等待时间下，训练数据流里会进来什么。",
+  legend: [["soft", "等待中"], ["b", "以负例进入训练"], ["c", "以正例进入训练"]],
+  controls: [{ id: "w", label: "等多久再用（天）", min: 0, max: 5, step: .5, value: 1 }], height: 310, hold: 420,
+  frames({ w }) { const ev = []; P.forEach(([n, t, d], i) => { const now = d !== null && d <= w; ev.push([t + w, i, now ? 1 : 0, now ? `${n}已经转化，记为正例` : d === null ? `${n}没有转化，记为负例，这是对的` : `${n}还没转化，先记为负例，<b>这是假负例</b>`]); if (d !== null && d > w) ev.push([t + d, i, 1, `${n}转化了，<b>补一条正例</b>。之前的负例仍留在数据里`]); }); ev.sort((a, b) => a[0] - b[0]);
+    return [...Array(T * 2 + 1)].map((_, k) => { const t = k / 2, E = ev.filter(e => e[0] <= t), nw = ev.filter(e => e[0] <= t && e[0] > t - .5), neg = E.filter(e => !e[2]).length, pos = E.filter(e => e[2]).length, end = k === T * 2; return { t, w, E, hold: end ? 3500 : nw.length ? 1300 : undefined, say: end ? `数据流里共 ${pos} 正 ${neg} 负，正例占 ${fmt(pos / (pos + neg) * 100, 0)}%，真实是 ${fmt(4 / 6 * 100, 0)}%。${neg > 2 ? `多出 ${neg - 2} 条假负例，要靠权重纠正。` : "没有假负例，但数据来得最晚。"}` : `第 ${fmt(t, 1)} 天。${nw.map(e => e[3]).join("；") || "没有新数据进入训练"}。` }; }); },
+  draw(g, s, p, q) { const A = g.axes({ x: 34, y: 20, w: g.W - 52, h: 246, xd: [0, T], yd: [0, 6], xt: [0, 3, 6, 9], title: "", xl: "天" }), now = Demo.lerp(p.t, s.t, q); P.forEach(([n, t, d], i) => { const y = A.Y(5.5 - i); g.text(n, 12, y, { size: 13 }); if (s.t >= t) { g.line([[A.X(t), y], [A.X(Math.min(now, t + s.w)), y]], "soft", 4, [], .5); g.dot(A.X(t), y, "ink", 4); } if (d !== null && s.t >= t + d) { g.line([[A.X(t), y + 9], [A.X(t + d), y + 9]], "c", 1.5, [3, 3]); g.dot(A.X(t + d), y + 9, "c", 4); } }); s.E.forEach(e => { const x = A.X(e[0]), y = A.Y(5.5 - e[1]); g.rect(x - 7, y - 15, 14, 14, e[2] ? "c" : "b", .9, 3); g.text(e[2] ? "正" : "负", x, y - 8, { size: 10, align: "center", c: "bg" }); }); g.line([[A.X(now), A.y], [A.X(now), A.Y(0)]], "ink", 1.5); }
+});
+</script>
+</body>
+</html>

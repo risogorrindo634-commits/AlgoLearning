@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>选择性：无关的输入，直接跳过</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, N = 36, K = 6, V = .9;
+Demo.mount({
+  title: "选择性：无关的输入，直接跳过", lead: "第 6 步出现一个重要的数值，之后全是噪声，最后要把它说出来。比较固定步长与由输入决定的步长。",
+  legend: [["c", "重要输入"], ["soft", "噪声"], ["b", "固定步长"], ["a", "由输入决定步长"]],
+  controls: [{ id: "f", label: "固定步长", min: .02, max: 1.5, step: .02, value: .2 }, { id: "e", label: "识别重要输入的把握", min: 0, max: 1, step: .1, value: 1 }, { id: "z", label: "噪声大小", min: 0, max: 1, step: .1, value: .5 }], height: 400, hold: 190,
+  frames({ f, e, z }) { const r = rng(12), x = [...Array(N)].map((_, t) => t === K ? V : z * r.n()), hi = 3, lo = .001, D = x.map((_, t) => Math.exp(Math.log(f) * (1 - e) + Math.log(t === K ? hi : lo) * e)), run = d => { let h = 0; return x.map((v, t) => h = Math.exp(-d(t)) * h + (1 - Math.exp(-d(t))) * v); }, F = run(() => f), S = run(t => D[t]);
+    return x.map((v, t) => ({ x, F, S, D, f, t, hold: t === K ? 1600 : t === N - 1 ? 3500 : undefined, say: t === N - 1 ? `最后要说出 ${fmt(V)}。固定步长记成 <b>${fmt(F[t])}</b>，由输入决定步长记成 <b>${fmt(S[t])}</b>。${Math.abs(S[t] - V) < .12 ? "重要的一步大步长写入，其余几乎不更新，所以记住了。" : "模型认不出哪一步重要时，选择性就没有用处。"}` : t === K ? `第 ${t} 步是重要输入 ${fmt(v)}：选择性步长升到 ${fmt(D[t])}，几乎完全改写状态。` : `第 ${t} 步是噪声 ${fmt(v)}：选择性步长只有 ${fmt(D[t], 3)}。` })); },
+  draw(g, s) { const w = g.W - 60, A = g.axes({ x: 42, y: 24, w, h: 96, xd: [0, N], yd: [-1.5, 1.5], yt: [-1, 0, 1], title: "输入" }); s.x.forEach((v, t) => g.rect(A.X(t) + 1, A.Y(Math.max(-1.5, Math.min(1.5, v))), A.w / N - 2, A.Y(0) - A.Y(Math.max(-1.5, Math.min(1.5, v))), t === K ? "c" : "soft", t <= s.t ? .85 : .2)); const B = g.axes({ x: 42, y: 158, w, h: 70, xd: [0, N], yd: [0, 3.2], yt: [0, 3], title: "步长" }); s.D.forEach((v, t) => t <= s.t && g.rect(B.X(t) + 1, B.Y(v), B.w / N - 2, B.Y(0) - B.Y(v), "a", .8)); g.line([[B.X(0), B.Y(s.f)], [B.X(s.t + 1), B.Y(s.f)]], "b", 2); const C = g.axes({ x: 42, y: 266, w, h: 104, xd: [0, N], yd: [-1.2, 1.2], xt: [0, 10, 20, 30], yt: [-1, 0, 1], title: "状态", xl: "步" }); g.line([[C.X(0), C.Y(V)], [C.X(N), C.Y(V)]], "c", 1, [4, 4]); [["F", "b"], ["S", "a"]].forEach(([k, c]) => { const q = s[k].slice(0, s.t + 1); if (q.length > 1) g.line(q.map((v, t) => [C.X(t + .5), C.Y(v)]), c, 2.5); }); }
+});
+</script>
+</body>
+</html>

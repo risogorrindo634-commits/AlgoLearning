@@ -180,4 +180,4 @@ fit("正确处理删失", 1.)
 
 ---
 
-上一篇：[Local Redundancy](local-redundancy.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[Sample Age](sample-age.md)
+上一篇：[Local Redundancy](local-redundancy.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[生存分析](survival-analysis.md)

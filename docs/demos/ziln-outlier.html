@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一个大客户，能把均方误差带偏多远</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, Y = [12, 18, 25, 30, 22, 16, 40, 28];
+Demo.mount({
+  title: "一个大客户，能把均方误差带偏多远", lead: "同一类用户里有 8 位普通消费者，再加入一位大客户，金额逐步增大。看两种损失给出的预测怎样变化。",
+  legend: [["a", "普通消费者"], ["ink", "大客户"], ["b", "均方误差的预测"], ["c", "对数正态的预测"]],
+  controls: [{ id: "n", label: "普通消费者人数（×8）", min: 1, max: 10, step: 1, value: 1 }], height: 260, hold: 900,
+  frames({ n }) { return [30, 60, 120, 250, 500, 1000, 2000].map((b, i, A) => { const y = [...Array(n)].flatMap(() => Y).concat(b), m = y.reduce((a, v) => a + v) / y.length, l = y.map(Math.log), u = l.reduce((a, v) => a + v) / l.length, s2 = l.reduce((a, v) => a + (v - u) ** 2, 0) / l.length, q = Math.exp(u + s2 / 2), share = (b - m) ** 2 / y.reduce((a, v) => a + (v - m) ** 2, 0); return { b, m, q, hold: i === A.length - 1 ? 3000 : undefined, say: `大客户消费 ${b} 元。均方误差预测 <b>${fmt(m, 0)} 元</b>，对数正态预测 <b>${fmt(q, 0)} 元</b>。损失里有 ${fmt(share * 100, 0)}% 来自这一个人。${i === A.length - 1 ? "对数正态更稳，但它也<b>低估了这组人的真实平均</b>，这是稳健的代价。" : ""}` }; }); },
+  draw(g, s, p, t) { const L = v => Math.log10(v), A = g.axes({ x: 20, y: 40, w: g.W - 44, h: 150, xd: [1, 3.4], yd: [0, 1], xt: [], yt: [], title: "消费金额（对数刻度）" }); [10, 30, 100, 300, 1000].forEach(v => g.text(v + " 元", A.X(L(v)), A.Y(0) + 13, { size: 11, c: "soft", align: "center" })); Y.forEach((v, i) => g.dot(A.X(L(v)), A.Y(.2 + (i % 3) * .1), "a", 6)); g.dot(A.X(L(Demo.lerp(p.b, s.b, t))), A.Y(.3), "ink", 8); [["m", "b", .95, "均方误差"], ["q", "c", .72, "对数正态"]].forEach(([k, c, y, n]) => { const x = A.X(L(Demo.lerp(p[k], s[k], t))); g.line([[x, A.Y(0)], [x, A.Y(y)]], c, 2.5); g.text(n, x + 6, A.Y(y) + 6, { size: 12, c }); }); }
+});
+</script>
+</body>
+</html>

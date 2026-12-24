@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>新商品没有记录，也能借到旧商品的经验</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, C = ["跑鞋", "球鞋", "口红"], N = 12;
+Demo.mount({
+  title: "新商品没有记录，也能借到旧商品的经验", lead: "十二件商品，绿色的 4 号跑鞋刚上架。看用户买了多双其他鞋之后，两种编号方式分别学到什么。",
+  legend: [["a", "给每件商品的推荐概率"], ["c", "新上架的跑鞋"]],
+  controls: [{ id: "h", label: "编号方式", value: "s", options: [["s", "语义码：类别 + 款式"], ["i", "每件商品一个编号"]] }, { id: "l", label: "每次学习的力度", min: .1, max: 1, step: .1, value: .5 }], height: 280, hold: 900,
+  frames({ h, l }) {
+    const r = rng(2), cat = i => i < 4 ? 0 : i < 8 ? 1 : 2, a = [0, 0, 0], b = [...Array(3)].map(() => [0, 0, 0, 0]), z = Array(N).fill(0), soft = v => { const e = v.map(Math.exp), s = e.reduce((p, q) => p + q); return e.map(q => q / s); }, prob = () => h === "i" ? soft(z) : (() => { const A = soft(a); return [...Array(N)].map((_, i) => A[cat(i)] * soft(b[cat(i)])[i % 4]); })(), F = [{ P: prob(), n: 0, say: `开始时每件商品概率相同，都是 ${fmt(100 / 12, 1)}%。` }]; const seq = [0, 1, 0, 2, 1, 5, 0, 2, 1, 0];
+    seq.forEach((i, k) => { if (h === "i") { const p = soft(z); z.forEach((_, j) => z[j] += l * ((j === i) - p[j])); } else { const p = soft(a), c = cat(i), q = soft(b[c]); a.forEach((_, j) => a[j] += l * ((j === c) - p[j])); b[c].forEach((_, j) => b[c][j] += l * ((j === i % 4) - q[j])); } const P = prob(); F.push({ P, i, n: k + 1, hold: k === 9 ? 3500 : undefined, say: `第 ${k + 1} 次学习，用户买了 ${C[cat(i)]} ${i % 4 + 1} 号。新跑鞋的概率变成 <b>${fmt(P[3] * 100, 1)}%</b>。${k === 9 ? (h === "s" ? "它从没被买过，却因为与其他跑鞋<b>共用第一位码</b>而沾光。" : "它从没被买过，独立编号只会<b>一直被压低</b>。") : ""}` }); }); return F;
+  },
+  draw(g, s, p, t) { const A = g.axes({ x: 34, y: 26, w: g.W - 46, h: 190, xd: [0, N], yd: [0, .5], yt: [0, .2, .4], title: "推荐概率" }), w = A.w / N; s.P.forEach((v, i) => { const q = Math.min(.5, Demo.lerp(p.P[i], v, t)); g.rect(A.X(i) + 3, A.Y(q), w - 6, A.Y(0) - A.Y(q), i === 3 ? "c" : "a", i === s.i ? 1 : .6, 3); g.text(i === 3 ? "新" : i % 4 + 1, A.X(i + .5), A.Y(0) + 12, { size: 11, align: "center", c: i === 3 ? "c" : "soft", bold: i === 3 }); }); C.forEach((n, k) => g.text(n, A.X(k * 4 + 2), A.Y(0) + 32, { size: 12, align: "center" })); }
+});
+</script>
+</body>
+</html>

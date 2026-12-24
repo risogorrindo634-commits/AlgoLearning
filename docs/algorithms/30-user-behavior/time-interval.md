@@ -242,4 +242,4 @@ for name, o in {"位置与间隔都用": {}, "只用位置": dict(itv=False), "�
 
 ---
 
-上一篇：[LAIN](lain.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[OneRec 与 PinRec](generative-rec.md)
+上一篇：[LAIN](lain.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[TIGER](tiger.md)

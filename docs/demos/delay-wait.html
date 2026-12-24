@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>今天看昨天的转化率，总是偏低</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, D = 30;
+Demo.mount({
+  title: "今天看昨天的转化率，总是偏低", lead: "每一列是某一天触达的用户，真实转化率都相同。今天往回看，越近的日子，还没来得及转化的人越多。",
+  legend: [["a", "已经看到的转化"], ["b", "会转化，但还没发生"]],
+  controls: [{ id: "h", label: "平均延迟（天）", min: .5, max: 10, step: .5, value: 4 }, { id: "c", label: "真实转化率", min: .1, max: .5, step: .05, value: .3 }], height: 270, hold: 260,
+  frames({ h, c }) { return [...Array(D)].map((_, k) => { const day = k + 1, seen = d => 1 - Math.exp(-(day - d - .5) / h), tot = [...Array(day)].map((_, d) => seen(d)), avg = tot.reduce((a, b) => a + b) / day * c, w = Math.log(1 / .1) * h; return { day, S: tot, c, hold: k === D - 1 ? 3200 : undefined, say: `第 ${day} 天：昨天触达的人，看起来转化率只有 <b>${fmt(c * seen(day - 1) * 100, 1)}%</b>，实际是 ${fmt(c * 100, 0)}%。${k === D - 1 ? `要看到九成转化，得等 ${fmt(w, 0)} 天。把全部数据直接拿来训练，平均会低估到 ${fmt(avg * 100, 1)}%。` : ""}` }; }); },
+  draw(g, s) { const A = g.axes({ x: 38, y: 26, w: g.W - 56, h: 190, xd: [0, D], yd: [0, .55], xt: [0, 10, 20], yt: [0, .2, .4], title: "转化率", xl: "触达日期" }), w = A.w / D; s.S.forEach((v, d) => { g.rect(A.X(d) + 1, A.Y(s.c * v), w - 2, A.Y(0) - A.Y(s.c * v), "a", .8); g.rect(A.X(d) + 1, A.Y(s.c), w - 2, A.Y(s.c * v) - A.Y(s.c), "b", .5); }); }
+});
+</script>
+</body>
+</html>

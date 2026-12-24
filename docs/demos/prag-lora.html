@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>只改一小部分参数，也能换任务</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, D = 12;
+Demo.mount({
+  title: "只改一小部分参数，也能换任务", lead: "左边是预训练好的权重，冻结不动。右边是新任务需要的改动。用两个窄矩阵相乘去拟合这个改动。",
+  legend: [["a", "正"], ["b", "负"]],
+  controls: [{ id: "r", label: "窄矩阵的宽度", min: 1, max: 6, step: 1, value: 2 }, { id: "k", label: "新任务需要几个方向的改动", min: 1, max: 8, step: 1, value: 2 }], height: w => Math.min(190, (w - 40) / 3) + 70, hold: 500,
+  frames({ r, k }) { const g = rng(6), W = [...Array(D)].map(() => [...Array(D)].map(() => g.n() * .7)), T = [...Array(D)].map(() => Array(D).fill(0)); for (let q = 0; q < k; q++) { const u = [...Array(D)].map(() => g.n()), v = [...Array(D)].map(() => g.n()); T.forEach((x, i) => x.forEach((_, j) => x[j] += u[i] * v[j] * .7 / Math.sqrt(k))); } const A = [...Array(D)].map(() => [...Array(r)].map(() => g.n() * .3)), B = [...Array(r)].map(() => Array(D).fill(0)), tot = T.flat().reduce((s, x) => s + x * x, 0), F = [], mul = () => A.map(a => [...Array(D)].map((_, j) => a.reduce((s, x, q) => s + x * B[q][j], 0)));
+    for (let it = 0; it <= 600; it++) { const M = mul(), E = M.map((x, i) => x.map((v, j) => v - T[i][j])); if (it % 60 === 0) { const e = E.flat().reduce((s, x) => s + x * x, 0) / tot; F.push({ W, T, M, hold: it === 600 ? 3200 : undefined, say: `第 ${it} 步：还差 <b>${fmt(e * 100, 0)}%</b>。训练的参数 ${2 * D * r}，全部微调要 ${D * D}。${it === 0 ? "一个窄矩阵从 0 开始，所以起初与预训练模型完全相同。" : it === 600 ? (r >= k ? "宽度够用，改动能完全表达。" : "宽度不够，只能补上最重要的几个方向。") : ""}` }); } const gA = A.map((a, i) => a.map((_, q) => E[i].reduce((s, e, j) => s + e * B[q][j], 0))), gB = B.map((b, q) => b.map((_, j) => E.reduce((s, e, i) => s + e[j] * A[i][q], 0))); A.forEach((a, i) => a.forEach((_, q) => a[q] -= .03 * gA[i][q])); B.forEach((b, q) => b.forEach((_, j) => b[j] -= .03 * gB[q][j])); } return F; },
+  draw(g, s, p, t) { const S = Math.min(190, (g.W - 40) / 3), gap = (g.W - 8 - 3 * S) / 2; [["W", "预训练权重（冻结）"], ["M", "窄矩阵的乘积"], ["T", "需要的改动"]].forEach(([K, n], q) => { const x = 4 + q * (S + gap), c = S / D; g.text(S < 120 ? n.slice(0, 5) : n, x, 14, { size: 12, bold: true }); g.rect(x, 28, S, S, "shade", 1, 4); s[K].forEach((r, i) => r.forEach((v, j) => { const z = Demo.lerp(p[K][i][j], v, t); g.rect(x + j * c, 28 + i * c, c, c, z > 0 ? "a" : "b", Math.min(1, Math.abs(z) / 2)); })); }); }
+});
+</script>
+</body>
+</html>

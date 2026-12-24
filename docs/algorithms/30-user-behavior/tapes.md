@@ -280,4 +280,4 @@ AlfaBattle 上的消融：
 
 ---
 
-上一篇：[NuFormer](nuformer.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[RankMixer](rankmixer.md)
+上一篇：[PRAGMA](pragma.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[RankMixer](rankmixer.md)

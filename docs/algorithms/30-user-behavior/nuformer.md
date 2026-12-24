@@ -328,4 +328,4 @@ for name, v in run(0).items(): print(name, round(v, 3))
 
 ---
 
-上一篇：[Huawei GTS-LUM](gts-lum.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[TAPES](tapes.md)
+上一篇：[Huawei GTS-LUM](gts-lum.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[PRAGMA](pragma.md)

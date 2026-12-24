@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>矩阵记忆：用键写进去，用键读出来</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, D = 8;
+Demo.mount({
+  title: "矩阵记忆：用键写进去，用键读出来", lead: "每次把“值 × 键”加到一张表上，之后用同一个键去乘，就能取回对应的值。写得越多，互相干扰越大。",
+  legend: [["a", "正"], ["b", "负"]],
+  controls: [{ id: "n", label: "写入几对", min: 1, max: 16, step: 1, value: 5 }, { id: "o", label: "键之间尽量垂直", value: false }, { id: "f", label: "每次保留的比例", min: .5, max: 1, step: .05, value: 1 }], height: 300, hold: 900,
+  frames({ n, o, f }) { const r = rng(15), nm = v => { const q = Math.hypot(...v); return v.map(x => x / q); }, Ks = [], Vs = []; for (let i = 0; i < n; i++) { let k = [...Array(D)].map(() => r.n()); if (o) Ks.slice(Math.floor(i / D) * D).forEach(q => { const d = q.reduce((s, x, j) => s + x * k[j], 0); k = k.map((x, j) => x - d * q[j]); }); Ks.push(nm(k)); Vs.push([...Array(D)].map(() => r.u() < .5 ? -1 : 1)); } let C = [...Array(D)].map(() => Array(D).fill(0)); const read = k => C.map(q => q.reduce((s, x, j) => s + x * k[j], 0)), F = [{ C, n: 0, say: "空的记忆表，8 行 8 列。" }];
+    for (let i = 0; i < n; i++) { C = C.map((q, a) => q.map((x, b) => f * x + Vs[i][a] * Ks[i][b])); const R = read(Ks[0]), ok = R.filter((x, j) => Math.sign(x) === Vs[0][j]).length; F.push({ C, K: Ks[0], V: Vs[0], R, n: i + 1, say: `写入第 ${i + 1} 对。用第 1 个键去读：8 位里有 <b>${ok}</b> 位符号正确。` }); } const all = Ks.map((k, i) => read(k).filter((x, j) => Math.sign(x) === Vs[i][j]).length / D); F.push({ ...F.at(-1), hold: 3500, say: `依次读出全部 ${n} 对，平均正确 <b>${fmt(all.reduce((a, b) => a + b) / n * 100, 0)}%</b>。${o ? (n <= D ? "键互相垂直时，8 对以内没有干扰。" : "超过 8 对，就不可能全部垂直了。") : "键是随机的，彼此有重叠，就会互相干扰。"}${f < 1 ? "保留比例小于 1，早写入的会逐渐变淡。" : ""}` }); return F; },
+  draw(g, s) { const c = Math.min(28, (g.W - 130) / 8), x0 = 10, y0 = 30; g.text("记忆表", x0, 14, { bold: true }); s.C.forEach((q, i) => q.forEach((v, j) => g.cell(x0 + j * c, y0 + i * c, c, c, v, 2, "", 10))); if (!s.K) return; g.text("× 第 1 个键", x0, y0 + 8 * c + 16, { size: 12, c: "soft" }); s.K.forEach((v, j) => g.cell(x0 + j * c, y0 + 8 * c + 26, c, c * .8, v, .7, "")); const x1 = x0 + 8 * c + 26; g.text("读出", x1, 14, { size: 12, bold: true }); g.text("原值", x1 + 44, 14, { size: 12, bold: true }); s.R.forEach((v, i) => { g.cell(x1, y0 + i * c, 38, c, v, 1.5, fmt(v, 1), 11); g.cell(x1 + 44, y0 + i * c, 38, c, s.V[i], 1.5, fmt(s.V[i], 0), 11); }); }
+});
+</script>
+</body>
+</html>

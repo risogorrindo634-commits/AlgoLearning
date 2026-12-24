@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>行数增加时的注意力摊薄与计算量</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, Ns = [100, 300, 1000, 3000, 10000, 30000, 100000, 300000], big = v => v >= 1e12 ? fmt(v / 1e12, 1) + " 万亿" : v >= 1e8 ? fmt(v / 1e8, 1) + " 亿" : v >= 1e4 ? fmt(v / 1e4, 1) + " 万" : fmt(v, 0);
+Demo.mount({
+  title: "训练行变多时：注意力被摊薄，计算量也在涨",
+  lead: "几行关键样本得分高，其余行得 0 分。上图看关键行合计分到多少注意力，下图比较跨行注意力的配对数（对数刻度）。",
+  legend: [["a", "普通 Softmax"], ["b", "分数按 log n 放大"], ["c", "单元格级注意力 n²m"], ["ink", "先压成行 n²"]],
+  controls: [{ id: "sc", label: "关键行得分", min: 2, max: 10, step: .5, value: 5 }, { id: "k", label: "关键行数", min: 1, max: 20, step: 1, value: 1 }, { id: "m", label: "列数 m", min: 2, max: 500, step: 2, value: 100 }], height: 400, hold: 1200, tween: 350,
+  frames({ sc, k, m }) { const f = (n, c) => { const e = k * Math.exp(sc * c); return e / (e + n - k); }, A = Ns.map(n => f(n, 1)), B = Ns.map(n => f(n, Math.log(n) / Math.log(100))); return Ns.map((n, i) => ({ A, B, m, i, n, hold: i === Ns.length - 1 ? 4000 : undefined, say: `n = <b>${n.toLocaleString("en-US")}</b> 行。关键行合计权重：普通 Softmax <b>${fmt(A[i] * 100, A[i] < .01 ? 3 : 1)}%</b>，按 log n 放大后 <b>${fmt(B[i] * 100, 1)}%</b>。跨行配对数：单元格级 ${big(n * n * m)}，行级 ${big(n * n)}。${i === Ns.length - 1 ? `分数没变，只是数据变多，关键信息就被淹没。${sc * k > 0 && B[i] < B[0] * .7 ? "关键行得分不够高时，按 log n 放大也不能完全抵消。" : ""}先压成行把配对数减少到 1/${m}。` : ""}` })); },
+  draw(g, s) { const w = g.W - 60, X = Ns.map(Math.log10), xt = i => Ns[i] >= 1e4 ? Ns[i] / 1e4 + "万" : Ns[i], A = g.axes({ x: 44, y: 26, w, h: 140, xd: [2, X.at(-1)], yd: [0, 1], yt: [0, .5, 1], title: "关键行合计分到的注意力" }), B = g.axes({ x: 44, y: 226, w, h: 140, xd: [2, X.at(-1)], yd: [3, 14.5], title: "跨行注意力的配对数（对数刻度）" }); [4, 8, 12].forEach(v => { g.line([[44, B.Y(v)], [44 + w, B.Y(v)]], "line", 1); g.text({ 4: "万", 8: "亿", 12: "万亿" }[v], 38, B.Y(v) + 4, { size: 11, align: "right", c: "soft" }); }); Ns.forEach((_, i) => (g.W > 500 || i % 2 === 0) && [180, 380].forEach(y => g.text(xt(i), A.X(X[i]), y, { size: 11, align: "center", c: "soft" }))); const L = (P, S, c) => { const q = P.slice(0, s.i + 1).map((v, i) => [S.X(X[i]), S.Y(v)]); g.line(q, c, 2.6); q.forEach(z => g.dot(...z, c, 4)); }; L(s.A, A, "a"); L(s.B, A, "b"); L(Ns.map(n => Math.log10(n * n * s.m)), B, "c"); L(Ns.map(n => 2 * Math.log10(n)), B, "ink"); }
+});
+</script>
+</body>
+</html>

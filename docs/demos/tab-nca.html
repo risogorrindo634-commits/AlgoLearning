@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ModernNCA 学习距离</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, r = rng(12), N = 60, U = Array.from({ length: N }, (_, i) => [(i % 2 ? 1 : -1) * .9 + .55 * r.n(), r.n()]), L = U.map((_, i) => i % 2), Q = 7, marks = [0, 2, 5, 10, 20, 40, 80, 150], cache = {};
+function train(sc, self) { return cache[sc + "" + self] ??= (() => { const X = U.map(u => [u[0], u[1] * sc]); let A = [.6, 0, 0, .6]; const out = [], E = () => X.map(x => [A[0] * x[0] + A[1] * x[1], A[2] * x[0] + A[3] * x[1]]); const o = Array(4).fill(0), v = Array(4).fill(0); for (let t = 0; t <= 150; t++) { const Z = E(), g = [0, 0, 0, 0]; let loss = 0, ok = 0, wq; for (let i = 0; i < N; i++) { const d = Z.map(z => Math.hypot(z[0] - Z[i][0], z[1] - Z[i][1])), w = d.map((q, j) => Math.exp(-q)), wl = d.map((q, j) => j === i ? 0 : Math.exp(-q)), use = self ? w : wl, S = use.reduce((a, b) => a + b), p = use.map(q => q / S), pc = p.reduce((a, q, j) => a + (L[j] === L[i] ? q : 0), 0), Sl = wl.reduce((a, b) => a + b), pl = wl.reduce((a, q, j) => a + (L[j] === L[i] ? q : 0), 0) / Sl; if (i === Q) wq = wl.map(q => q / Sl); loss -= Math.log(pc) / N; ok += pl > .5; for (let j = 0; j < N; j++) { if (d[j] < 1e-9) continue; const c = -(((L[j] === L[i] ? p[j] / pc : 0)) - p[j]) * -1 / d[j] / N, dz = [Z[j][0] - Z[i][0], Z[j][1] - Z[i][1]], dx = [X[j][0] - X[i][0], X[j][1] - X[i][1]]; g[0] += c * dz[0] * dx[0]; g[1] += c * dz[0] * dx[1]; g[2] += c * dz[1] * dx[0]; g[3] += c * dz[1] * dx[1]; } } if (marks.includes(t)) out.push({ Z, w: wq, loss, ok: ok / N, A: [...A] }); A = A.map((a, k) => { o[k] = .9 * o[k] + .1 * g[k]; v[k] = .99 * v[k] + .01 * g[k] ** 2; return a - .05 * o[k] / (1 - .9 ** (t + 1)) / (Math.sqrt(v[k] / (1 - .99 ** (t + 1))) + 1e-8); }); } return { X, out }; })(); }
+Demo.mount({
+  title: "ModernNCA：把“怎么量距离”学出来",
+  lead: "两列特征：第 1 列有用，第 2 列是噪声但量纲很大。训练一个线性编码器，看样本在潜空间里怎样重新排布。连线粗细是各邻居对黑圈样本的投票权重。",
+  legend: [["a", "类别 0"], ["b", "类别 1"], ["ink", "查询样本"]],
+  controls: [{ id: "sc", label: "噪声列的放大倍数", min: 1, max: 10, step: 1, value: 5 }, { id: "self", label: "训练时不排除自己", value: false }], height: W => W < 560 ? 600 : 330, hold: 1100,
+  frames({ sc, self }) { const q = train(sc, self); return marks.map((t, i) => { const o = q.out[i], same = o.w.reduce((a, w, j) => a + (L[j] === L[Q] ? w : 0), 0); return { q, i, t, sc, hold: t === 150 ? 3500 : undefined, say: `第 ${t} 步。训练损失 ${fmt(o.loss, 3)}，留一法准确率 <b>${fmt(o.ok * 100, 0)}%</b>。黑圈样本得到同类邻居 <b>${fmt(same * 100, 0)}%</b> 的票。${t === 150 ? self ? `没有排除自己：每个样本到自己的距离是 0，只要把空间整体放大，就能靠“抄自己的标签”降低损失，编码器没有动力去区分两类。` : `编码器给第 1 列的系数约 ${fmt(Math.hypot(o.A[0], o.A[2]))}，给噪声列只有 ${fmt(Math.hypot(o.A[1], o.A[3]))}。` : ""}` }; }); },
+  draw(g, s, p, t) { const nar = g.W < 560, z = nar ? 250 : (g.W - 60) / 2, h = nar ? 240 : 280, bx = (x0, y0, P, title, w) => { const m = [0, 1].map(k => P.reduce((a, q) => a + q[k], 0) / N), R = Math.max(...P.map(q => Math.max(Math.abs(q[0] - m[0]) / z, Math.abs(q[1] - m[1]) / h))) * 2.1, C = q => [x0 + z / 2 + (q[0] - m[0]) / R, y0 + h / 2 - (q[1] - m[1]) / R]; g.text(title, x0, y0 - 12, { bold: true }); g.rect(x0, y0, z, h, "shade", .6, 4); w.forEach((v, j) => v > .004 && g.line([C(P[Q]), C(P[j])], "soft", Math.min(9, 40 * v), [], .55)); P.forEach((q, j) => g.dot(...C(q), L[j] ? "b" : "a", 4.5)); g.dot(...C(P[Q]), "ink", 7); g.dot(...C(P[Q]), L[Q] ? "b" : "a", 4); }; bx(8, 32, s.q.X, "原始特征（横为有用列，纵为噪声列）", s.q.out[0].w); const same = p.q === s.q, Z0 = same ? p.q.out[p.i].Z : s.q.out[s.i].Z; bx(nar ? 8 : z + 40, nar ? 326 : 32, s.q.out[s.i].Z.map((q, j) => [Demo.lerp(Z0[j][0], q[0], t), Demo.lerp(Z0[j][1], q[1], t)]), `潜空间（第 ${s.t} 步）`, s.q.out[s.i].w); }
+});
+</script>
+</body>
+</html>

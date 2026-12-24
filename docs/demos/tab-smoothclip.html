@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>稳健缩放与平滑截断</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, r = rng(6), base = Array.from({ length: 60 }, () => 10 + 3.7 * r.n()), J = base.map(() => r.u());
+Demo.mount({
+  title: "RealMLP 第一步：让极端值不再捣乱",
+  lead: "60 个正常值（中位数约 10）加上几个极端值。比较三种缩放之后，正常值还能不能互相区分。",
+  legend: [["a", "正常值"], ["b", "极端值"]],
+  controls: [{ id: "e", label: "极端值大小", min: 20, max: 1000, step: 20, value: 400 }, { id: "k", label: "极端值个数", min: 0, max: 6, step: 1, value: 3 }], height: 330, hold: 1800,
+  frames({ e, k }) { const x = [...base, ...Array.from({ length: k }, (_, i) => e * (1 + .15 * i))], s = [...x].sort((a, b) => a - b), q = p => { const t = p * (s.length - 1), i = Math.floor(t); return s[i] + (t - i) * ((s[i + 1] ?? s[i]) - s[i]); }, m = x.reduce((a, b) => a + b) / x.length, sd = Math.sqrt(x.reduce((a, b) => a + (b - m) ** 2, 0) / x.length), z1 = x.map(v => (v - m) / sd), z2 = x.map(v => (v - q(.5)) / (q(.75) - q(.25))), z3 = z2.map(z => z / Math.sqrt(1 + (z / 3) ** 2)), R = [["标准化", z1], ["稳健缩放", z2], ["再平滑截断", z3]], sp = v => { const a = v.slice(0, 60); return Math.max(...a) - Math.min(...a); }, mx = v => Math.max(...v.map(Math.abs)); return R.map((_, i) => ({ R, n: i + 1, k, hold: i === 2 ? 3500 : undefined, say: i === 0 ? `标准化用到的均值是 ${fmt(m, 1)}、标准差 ${fmt(sd, 1)}${k ? "，都被极端值带偏" : ""}。60 个正常值挤在宽度 <b>${fmt(sp(z1))}</b> 的范围里。` : i === 1 ? `稳健缩放用中位数 ${fmt(q(.5), 1)} 和四分位距 ${fmt(q(.75) - q(.25), 1)}，不受少数极端值影响。正常值展开到 <b>${fmt(sp(z2))}</b>，但最大值达到 ${fmt(mx(z2), 1)}，会让网络激活爆炸。` : `平滑截断：正常值宽度仍有 <b>${fmt(sp(z3))}</b>，最大值被压到 ${fmt(mx(z3))}，永远不超过 3。处处可导，极端值之间也还保留大小顺序。` })); },
+  draw(g, s) { const w = g.W - 30; s.R.slice(0, s.n).forEach(([t, v], i) => { const lo = -4, hi = i === 1 ? Math.max(10, Math.max(...v) * 1.05) : 9, A = g.axes({ x: 14, y: 28 + i * 104, w, h: 52, xd: [lo, hi], yd: [0, 1], xt: hi > 20 ? [0, Math.round(hi / 2), Math.round(hi)] : [-3, 0, 3, 6, 9].filter(q => q <= hi), title: t }); v.forEach((z, k) => g.dot(A.X(Math.max(lo, Math.min(hi, z))), 34 + i * 104 + 40 * (J[k] ?? .5), k < 60 ? "a" : "b", k < 60 ? 4 : 6)); if (i === 2) [-3, 3].forEach(q => g.line([[A.X(q), 28 + i * 104], [A.X(q), 80 + i * 104]], "ink", 1.3, [4, 3])); }); }
+});
+</script>
+</body>
+</html>

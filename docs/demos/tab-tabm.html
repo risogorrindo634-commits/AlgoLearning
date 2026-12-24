@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TabM 的成员数</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="nets.js"></script>
+<script>
+const { rng, fmt } = Demo, marks = [0, 10, 20, 40, 70, 110, 160, 220, 300], cache = {}, D = 6;
+const make = (n, r) => { const X = Array.from({ length: n }, () => Array.from({ length: D }, () => r.n())), y = X.map(x => +(r.u() < Nets.sig(3 * (x[0] > 0 ? x[1] : -.6) + 1.2 * x[0] * x[1]))); return [X, y]; }, [X, Y] = make(120, rng(3)), [Xt, Yt] = make(500, rng(77)), nll = (p, y) => -Math.log(Math.max(1e-6, y ? p : 1 - p)), G = 20;
+function train(k, mean) { return cache[k + "" + mean] ??= (() => { const m = Nets.mlp([D, 32, 32, 1], { k, lr: .005, loss: "log", seed: 9, mean }), r = rng(2), out = []; for (let t = 0; t <= 300; t++) { if (marks.includes(t)) { const Z = Xt.map(x => m.all(x).map(Nets.sig)), avg = Z.map(z => z.reduce((a, b) => a + b) / k); out.push({ te: avg.reduce((s, p, i) => s + nll(p, Yt[i]), 0) / Xt.length, one: Z.reduce((s, z, i) => s + z.reduce((a, p) => a + nll(p, Yt[i]), 0) / k, 0) / Xt.length, tr: X.reduce((s, x, i) => s + nll(m.predict(x), Y[i]), 0) / X.length, map: Array.from({ length: G * G }, (_, i) => m.predict([(i % G + .5) / G * 5 - 2.5, 2.5 - (Math.floor(i / G) + .5) / G * 5, 0, 0, 0, 0])) }); } if (t < 300) { const I = Array.from({ length: 64 }, () => Math.floor(r.u() * X.length)); m.step(I.map(i => X[i]), I.map(i => Y[i])); } } return { out, params: m.params }; })(); }
+Demo.mount({
+  title: "TabM：成员数 k 与算损失的方式",
+  lead: "120 个训练样本，6 列特征只有两列有用，标签带噪声。网络很容易过拟合，在浏览器里现场训练。",
+  legend: [["b", "平均后的测试损失"], ["a", "单个成员的测试损失"], ["c", "训练损失"]],
+  controls: [{ id: "k", label: "成员数 k", value: "8", options: [["1", "1（普通 MLP）"], ["4", "4"], ["8", "8"], ["16", "16"]] }, { id: "mean", label: "先平均再算损失", value: false }], height: W => W < 560 ? 470 : 290, hold: 900,
+  frames({ k, mean }) { const q = train(+k, mean), o = q.out, b = o.reduce((m, v, i) => v.te < o[m].te ? i : m, 0); return marks.map((t, i) => ({ q, i, t, b, hold: t === 300 ? 3500 : undefined, say: `第 ${t} 步。平均后测试损失 <b>${fmt(o[i].te, 3)}</b>，单个成员 ${fmt(o[i].one, 3)}，训练损失 ${fmt(o[i].tr, 3)}。${t === 300 ? `最低点在第 ${marks[b]} 步，为 <b>${fmt(o[b].te, 3)}</b>。参数共 ${q.params} 个。${+k === 1 ? "只有一份预测，过拟合全部体现在测试损失上。" : mean ? "成员之间缺少独立性，单看任何一个都很差。" : "单个成员照样过拟合，平均之后轻得多。"}` : ""}` })); },
+  draw(g, s) { const nar = g.W < 560, z = nar ? Math.min(g.W - 20, 200) : 240, e = k => Math.round(k * z / G); g.text("预测概率（横 x₁，纵 x₂）", 4, 12, { bold: true }); s.q.out[s.i].map.forEach((p, i) => { const c = i % G, r = Math.floor(i / G); g.rect(4 + e(c), 26 + e(r), e(c + 1) - e(c), e(r + 1) - e(r), p > .5 ? "a" : "b", Math.abs(p - .5) * 1.5); }); X.forEach((x, i) => Math.abs(x[0]) < 2.4 && Math.abs(x[1]) < 2.4 && g.dot(4 + (x[0] + 2.5) / 5 * z, 26 + (2.5 - x[1]) / 5 * z, Y[i] ? "ink" : "bg", 3)); const x0 = nar ? 38 : z + 64, y0 = nar ? 266 : 26, A = g.axes({ x: x0, y: y0, w: g.W - x0 - 12, h: nar ? 160 : 220, xd: [0, marks.length - 1], yd: [0, 1.6], yt: [0, .5, 1, 1.5], title: "损失" }); marks.forEach((v, i) => (!nar || i % 2 === 0) && g.text(v, A.X(i), A.y + A.h + 13, { size: 11, align: "center", c: "soft" })); [["tr", "c", [5, 4]], ["one", "a", []], ["te", "b", []]].forEach(([k, c, d]) => { const P = s.q.out.slice(0, s.i + 1).map((o, i) => [A.X(i), A.Y(Math.min(1.6, o[k]))]); g.line(P, c, 2.5, d); P.forEach(q => g.dot(...q, c, 3.5)); }); }
+});
+</script>
+</body>
+</html>

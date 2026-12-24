@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>可学习缩放层</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="nets.js"></script>
+<script>
+const { rng, fmt } = Demo, D = 12, N = 800, cache = {}, marks = [0, 10, 25, 50, 100, 200, 400];
+const make = (n, r) => { const X = Array.from({ length: n }, () => Array.from({ length: D }, () => r.n())); return [X, X.map(x => +((x[0] + Math.abs(x[1]) > .8) !== (r.u() < .1)))]; };
+function train(mul) { return cache[mul] ??= (() => { const [X, Y] = make(N, rng(4)), [Xt, Yt] = make(600, rng(91)), s = new Float64Array(D).fill(1), m = Nets.mlp([D, 16, 16, 1], { lr: .004, wd: .3, loss: "log", seed: 5 }), o = Nets.adam(D, { lr: .004 }), S = [], ev = [], rb = rng(8); const sc = x => x.map((v, i) => v * s[i]); for (let t = 0; t <= 400; t++) { if (marks.includes(t)) { S.push([...s]); ev.push([X, Y, Xt, Yt].reduce((a, _, i, q) => i % 2 ? a : [...a, q[i].reduce((c, x, j) => c + ((m.predict(sc(x)) > .5) === !!q[i + 1][j]), 0) / q[i].length], [])); } if (t === 400) break; { const J = Array.from({ length: 100 }, () => Math.floor(rb.u() * N)); const I = m.step(J.map(j => sc(X[j])), J.map(j => Y[j])); if (mul) o(s, Float64Array.from(s, (_, i) => I.reduce((a, q, n) => a + q[i] * X[J[n]][i], 0)), mul); } } return { S, ev }; })(); }
+Demo.mount({
+  title: "可学习缩放层：让网络自己关掉没用的列",
+  lead: "12 列特征只有前两列有用，另有 10% 的标签是错的。每列乘一个系数，系数和网络一起训练。",
+  legend: [["a", "有用列的系数"], ["soft", "无用列的系数"], ["b", "测试准确率"], ["c", "训练准确率"]],
+  controls: [{ id: "mul", label: "缩放层的学习率倍数", value: "6", options: [["0", "不用缩放层"], ["1", "1 倍"], ["6", "6 倍（论文设置）"], ["20", "20 倍"]] }], height: 370, hold: 1100,
+  frames({ mul }) { const q = train(+mul); return marks.map((t, i) => { const a = q.S[i].map(Math.abs), u = (a[0] + a[1]) / 2, v = a.slice(2).reduce((x, y) => x + y) / 10; return { q, i, t, hold: t === 400 ? 3500 : undefined, say: `第 ${t} 步。有用列平均系数 <b>${fmt(u)}</b>，无用列 <b>${fmt(v)}</b>。测试准确率 ${fmt(q.ev[i][1] * 100, 1)}%，训练 ${fmt(q.ev[i][0] * 100, 1)}%。${t === 400 ? +mul === 0 ? "没有缩放层，网络只能靠第一层的许多权重分别去压低无用列。" : `系数之比为 <b>${fmt(u / v, 1)}</b>，测试准确率最高出现在第 ${marks[q.ev.reduce((m, e, j) => e[1] > q.ev[m][1] ? j : m, 0)]} 步。训练准确率与测试准确率的差距来自背错误标签。` : ""}` }; }); },
+  draw(g, s, p, t) { const w = g.W - 46, M = Math.max(2, ...s.q.S.flat().map(Math.abs)), A = g.axes({ x: 36, y: 26, w, h: 150, xd: [0, D], yd: [0, M], yt: [0, 1, 2].filter(v => v <= M), title: `每列的系数（第 ${s.t} 步）` }), b = w / D; s.q.S[s.i].forEach((v, i) => { const q = Demo.lerp(Math.abs((p.q === s.q ? p.q.S[p.i] : s.q.S[s.i])[i]), Math.abs(v), t); g.rect(A.X(i) + b * .15, A.Y(q), b * .7, A.Y(0) - A.Y(q), i < 2 ? "a" : "soft", 1, 3); g.text(i + 1, A.X(i + .5), 190, { size: 11, align: "center", c: "soft" }); }); const B = g.axes({ x: 36, y: 236, w, h: 100, xd: [0, marks.length - 1], yd: [.4, 1], yt: [.5, .7, .9], title: "准确率（虚线为标签噪声决定的上限）" }); g.line([[36, B.Y(.9)], [36 + w, B.Y(.9)]], "ink", 1.3, [5, 4]); marks.forEach((v, i) => g.text(v, B.X(i), 350, { size: 11, align: i === marks.length - 1 ? "right" : "center", c: "soft" })); [[0, "c"], [1, "b"]].forEach(([k, c]) => { const P = s.q.ev.slice(0, s.i + 1).map((e, i) => [B.X(i), B.Y(Math.max(.4, e[k]))]); g.line(P, c, 2.5); P.forEach(z => g.dot(...z, c, 4)); }); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>年龄为 0 处最不准</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="age.js"></script>
+<script>
+const { rng, fmt } = Demo, { curve, sample, fit } = Age, AG = [-6, -4, -2, 0, 2, 4, 7, 10, 15, 20, 30, 40, 50];
+Demo.mount({
+  title: "年龄为 0 的地方，恰好最难学准",
+  lead: "同一条曲线用不同的数据重复拟合 40 次，每条细线是一次。看它们在哪里散开。年龄 0 是训练数据的边缘，只有一侧有数据。",
+  legend: [["c", "真实点击率"], ["b", "每次拟合"], ["a", "各年龄处的误差"]],
+  controls: [{ id: "k", label: "流行走势", value: "rise", options: [["rise", "最近走红"], ["fall", "已经冷却"], ["wave", "周期波动"], ["flat", "没有变化"]] }, { id: "n", label: "每天曝光数", value: "30", options: [["5", "5"], ["30", "30"], ["300", "300"]] }, { id: "g", label: "年龄曲线的段数", min: 1, max: 20, step: 1, value: 6 }], height: 390, hold: 130,
+  frames({ k, n, g: sg }) { const F = [], R = 40, ext = f => a => a >= 0 ? f(60 - a) : f(60) + (f(60) - f(60 - 60 / sg / 2)) / (60 / sg / 2) * -a; for (let s = 0; s < R; s++) { const f = ext(fit(sample(k, +n, rng(300 + s)), sg)); F.push(Array.from({ length: 67 }, (_, i) => f(i - 6))); } const tr = a => curve[k](60 - a), e = a => Math.sqrt(F.reduce((s, f) => s + (f[a + 6] - tr(a)) ** 2, 0) / R), E = Array.from({ length: 67 }, (_, i) => e(i - 6)), mid = E.slice(16, 57).reduce((a, b) => a + b) / 41, out = []; for (let i = 2; i <= R; i += 2) out.push({ F, E, k, m: i, say: `已经拟合 ${i} 次。` }); out.push({ F, E, k, m: R, hold: 4600, say: `填 0 的平均误差 <b>${fmt(E[6], 3)}</b>，年龄 10 到 50 天之间平均 ${fmt(mid, 3)}，相差 <b>${fmt(E[6] / mid, 1)}</b> 倍。填 −6（把曲线再外推 6 天）误差 ${fmt(E[0], 3)}，填 4 误差 ${fmt(E[10], 3)}。` }); return out; },
+  draw(g, s) { const w = g.W - 60, X = [60, -6], A = g.axes({ x: 40, y: 26, w, h: 190, xd: X, yd: [0, 1], xt: [60, 40, 20, 0], yt: [0, .5, 1], title: "点击率" }), c = v => Math.max(0, Math.min(1, v)); s.F.slice(0, s.m).forEach(f => g.line(f.map((v, i) => [A.X(i - 6), A.Y(c(v))]), "b", 1, [], .4)); g.line(s.E.map((_, i) => [A.X(i - 6), A.Y(c(curve[s.k](66 - i)))]), "c", 2.6); g.line([[A.X(0), 26], [A.X(0), 216]], "soft", 1.4, [4, 4]);
+    const M = Math.max(.05, ...s.E) * 1.1, B = g.axes({ x: 40, y: 266, w, h: 84, xd: X, yd: [0, M], xt: [60, 40, 20, 0], yt: [0, +(M / 1.1).toFixed(2)], title: "误差" }); g.line(s.E.map((v, i) => [B.X(i - 6), B.Y(v)]), "a", 2.6); g.line([[B.X(0), 266], [B.X(0), 350]], "soft", 1.4, [4, 4]); g.text("样本年龄（天）", g.W - 20, 384, { size: 11, align: "right", c: "soft" }); }
+});
+</script>
+</body>
+</html>

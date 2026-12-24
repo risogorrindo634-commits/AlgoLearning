@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>时间格切多细</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, BS = [2, 3, 4, 6, 8, 12, 24, 48], TM = 24;
+const haz = { late: t => .015 + .075 * t / TM, early: t => .10 * Math.exp(-t / 5) + .012, renew: t => .02 + (Math.abs(t % 12 - 11.5) < .75 ? .25 : 0) };
+const surv = k => { const S = [1]; for (let i = 1; i <= 480; i++) S.push(S[i - 1] * Math.exp(-haz[k]((i - .5) / 20) / 20)); return S; };
+const draw1 = (S, n, r) => Array.from({ length: n }, () => { const u = r.u(), c = r.u() * TM * 1.4; let i = S.findIndex(v => v <= u); const t = i < 0 ? 1e9 : i / 20; return t < c && t < TM ? [t, 1] : [Math.min(c, TM), 0]; });
+const est = (D, B) => { const w = TM / B, F = [1]; for (let b = 0; b < B; b++) { let at = 0, ev = 0; D.forEach(([t, e]) => { if (t >= b * w) { const end = (b + 1) * w; if (e && t < end) { ev++; at++; } else if (t >= end) at++; else at += .5; } }); F.push(F[b] * (1 - (at ? Math.min(1, ev / at) : 0))); } return F; };
+const at = (F, B, t) => { const u = Math.min(B - 1e-9, t / TM * B), b = Math.floor(u); return F[b] + (F[b + 1] - F[b]) * (u - b); };
+const err = (S, F, B) => { let e = 0; for (let i = 0; i < 480; i++) e += (at(F, B, i / 20) - S[i]) ** 2 / 480; return Math.sqrt(e); };
+const hz = (S, F, B) => { let e = 0; for (let m = 0; m < TM; m++) { const q = at(F, B, m), p = q > 0 ? 1 - at(F, B, m + 1) / q : 0; e += (p - (1 - S[(m + 1) * 20] / S[m * 20])) ** 2 / TM; } return Math.sqrt(e); };
+Demo.mount({
+  title: "时间格切多细",
+  lead: "观察 24 个月，部分用户中途离场。橙线是按格估计的留存率，格内按直线连接，虚线是真实曲线。格子粗，看不出哪个月出事；格子细，每格的人太少。",
+  legend: [["c", "真实留存率"], ["b", "按格估计"], ["a", "曲线误差"], ["soft", "月流失率的误差"]],
+  controls: [{ id: "k", label: "流失规律", value: "renew", options: [["renew", "每 12 个月续费时集中流失"], ["late", "越来越容易走"], ["early", "头几个月最危险"]] }, { id: "n", label: "用户数", value: "300", options: [["50", "50"], ["300", "300"], ["2000", "2000"]] }], height: 390, hold: 1200,
+  frames({ k, n }) { n = +n; const S = surv(k), R = 30, E = BS.map(() => [0, 0]); let D0; for (let s = 0; s < R; s++) { const D = draw1(S, n, rng(5 + s)); if (!s) D0 = D; BS.forEach((B, i) => { const F = est(D, B); E[i][0] += err(S, F, B) / R; E[i][1] += hz(S, F, B) / R; }); } const b = j => { const v = E.map(e => e[j]); return v.indexOf(Math.min(...v)); }, f = BS.map((B, i) => ({ S, F: est(D0, B), B, E, i, say: `${B} 格，每格 ${TM / B} 个月：曲线误差 <b>${fmt(E[i][0], 3)}</b>，月流失率误差 <b>${fmt(E[i][1], 3)}</b>。` })), c = b(0), h = b(1); f.push({ ...f[h], i: 7, hold: 4600, say: `累计曲线在 <b>${BS[c]}</b> 格时最准（${fmt(E[c][0], 3)}），月流失率在 <b>${BS[h]}</b> 格时最准（${fmt(E[h][1], 3)}）。${b(1) < b(0) ? "看单月风险时，每格要留够人数，不能切得像累计曲线那么细。" : "格子至少要细到能把流失集中的月份单独分出来。"}` }); return f; },
+  draw(g, s) { const w = g.W - 60, A = g.axes({ x: 40, y: 26, w, h: 170, xd: [0, 24], yd: [0, 1], xt: [0, 6, 12, 18, 24], yt: [0, .5, 1], title: "留存率" }), P = s.F.map((v, b) => [A.X(b * TM / s.B), A.Y(v)]); g.line(s.S.filter((_, i) => i % 5 === 0).map((v, i) => [A.X(i / 4), A.Y(v)]), "c", 2, [5, 4]); g.line(P, "b", 2.6);
+    const M = Math.max(...s.E.flat()) * 1.1, C = g.axes({ x: 40, y: 246, w, h: 90, xd: [0, 7], yd: [0, M], yt: [0, +(M / 1.1).toFixed(2)], title: "30 次重复的平均误差" }); [[1, "soft"], [0, "a"]].forEach(([j, c]) => { const Q = s.E.slice(0, s.i + 1).map((v, i) => [C.X(i), C.Y(v[j])]); g.line(Q, c, 2.4); Q.forEach(q => g.dot(...q, c, 4)); }); BS.forEach((B, i) => g.text(B, C.X(i), 352, { size: 12, align: "center", c: "soft" })); g.text("格数", 40 + w / 2, 374, { size: 12, align: "center", c: "soft" }); }
+});
+</script>
+</body>
+</html>

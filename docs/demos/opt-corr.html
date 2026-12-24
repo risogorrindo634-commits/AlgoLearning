@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>相关系数 0.09 有多大用处</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo;
+const pick = (rho, n, R = 3000) => { const r = rng(9), k = Math.sqrt(1 - rho * rho); let a = 0, b = 0, hit = 0; for (let i = 0; i < R; i++) { let ms = -9, v = 0, mv = -9; for (let j = 0; j < n; j++) { const s = r.n(), y = rho * s + k * r.n(); if (s > ms) { ms = s; v = y; } mv = Math.max(mv, y); } a += v / R; b += mv / R; if (v === mv) hit += 1 / R; } return { a, b, hit }; };
+Demo.mount({
+  title: "相关系数这么小，用来挑检查点有多大用处",
+  lead: "每个点是一个检查点，横轴是指标得分，纵轴是真实的下游表现，都以标准差为单位。每次挑得分最高的一个。",
+  legend: [["soft", "候选检查点"], ["b", "按得分挑中"], ["c", "真正最好"]],
+  controls: [{ id: "rho", label: "相关系数", min: 0, max: 1, step: .05, value: .1 }, { id: "n", label: "候选个数", value: "10", options: [["3", "3"], ["10", "10"], ["30", "30"], ["100", "100"]] }], height: 330, hold: 1000,
+  frames({ rho, n }) { n = +n; const P = pick(rho, n), out = [], k = Math.sqrt(1 - rho * rho); for (let q = 0; q < 6; q++) { const r = rng(20 + q), D = Array.from({ length: n }, () => { const s = r.n(); return [s, rho * s + k * r.n()]; }), i = D.reduce((a, v, j) => v[0] > D[a][0] ? j : a, 0), b = D.reduce((a, v, j) => v[1] > D[a][1] ? j : a, 0); out.push({ D, i, b, say: `第 ${q + 1} 次：挑中的下游表现 <b>${fmt(D[i][1], 2)}</b>，最好的是 ${fmt(D[b][1], 2)}。` }); } out.push({ ...out[5], hold: 4200, say: `重复 3000 次：按得分挑，平均比随机挑好 <b>${fmt(P.a, 2)}</b> 个标准差；全部试一遍能好 ${fmt(P.b, 2)}。挑中真正最好的机会是 ${fmt(P.hit * 100, 0)}%，乱猜是 ${fmt(100 / n, 0)}%。` }); return out; },
+  draw(g, s) { const A = g.axes({ x: 40, y: 26, w: g.W - 60, h: 250, xd: [-3.2, 3.2], yd: [-3.2, 3.2], xt: [-3, 0, 3], yt: [-3, 0, 3], title: "真实的下游表现" }), c = v => Math.max(-3.2, Math.min(3.2, v)); s.D.forEach(v => g.dot(A.X(c(v[0])), A.Y(c(v[1])), "soft", 4, .7)); const I = s.D[s.i], B = s.D[s.b]; g.dot(A.X(c(B[0])), A.Y(c(B[1])), "c", 8); g.dot(A.X(c(I[0])), A.Y(c(I[1])), "b", s.i === s.b ? 5 : 8); g.text("指标得分", g.W - 20, 316, { size: 11, align: "right", c: "soft" }); }
+});
+</script>
+</body>
+</html>

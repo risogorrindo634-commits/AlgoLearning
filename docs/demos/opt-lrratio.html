@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>主干学习率应该多小</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo;
+/* 两层线性：y = h·(w·x)，真实 y = x1。训练数据只有方向 (cos,sin) */
+const sim = (rho, h0, dev, how) => { const a = dev * Math.PI / 180, u = [Math.cos(.9), Math.sin(.9)], W0 = [Math.cos(a), Math.sin(a)], W = [...W0]; let h = h0; const T = [], lp = how ? 150 : 0; for (let t = 0; t <= 500; t++) { const f = W[0] * u[0] + W[1] * u[1], e = h * f - u[0]; const ood = ((h * W[0] - 1) ** 2 + (h * W[1]) ** 2) / 1; T.push({ id: (e / u[0]) ** 2, ood, mv: Math.hypot(W[0] - W0[0], W[1] - W0[1]), h }); const r = t < lp ? 0 : rho; const gh = e * f, g0 = h * e * u[0], g1 = h * e * u[1]; h -= .08 * gh; W[0] -= .08 * r * g0; W[1] -= .08 * r * g1; } return T; };
+Demo.mount({
+  title: "主干的学习率，应该是头的几分之一",
+  lead: "真实答案只依赖第一个特征，训练数据只覆盖一个方向。头从不合适的初值开始。看主干学习率不同时，训练误差、所有方向上的误差、特征移动量怎样变化。",
+  legend: [["a", "训练分布内误差"], ["b", "所有方向上的误差"], ["c", "特征移动量"]],
+  controls: [{ id: "r", label: "主干学习率 ÷ 头的学习率", value: "1", options: [["0", "0（只训头）"], ["0.01", "0.01"], ["0.1", "0.1"], ["0.3", "0.3"], ["1", "1"]] }, { id: "h", label: "头的初值", min: -2, max: 1, step: .5, value: -1 }, { id: "d", label: "预训练特征偏差（度）", min: 0, max: 60, step: 10, value: 10 }, { id: "lp", label: "先单独训头 150 步", value: false }], height: 330, hold: 150,
+  frames({ r, h, d, lp }) { const T = sim(+r, h, d, lp), out = []; for (let t = 0; t <= 500; t += 20) { const v = T[t]; out.push({ T, t, say: `第 ${t} 步：分布内误差 <b>${fmt(v.id, 3)}</b>，所有方向 <b>${fmt(v.ood, 3)}</b>，特征移动 ${fmt(v.mv, 2)}。` }); } const v = T[500]; out.push({ T, t: 500, hold: 3600, say: `主干学习率是头的 ${r} 倍${lp ? "，先单独训头" : ""}：分布内误差 <b>${fmt(v.id, 3)}</b>，所有方向上 <b>${fmt(v.ood, 3)}</b>，特征移动 <b>${fmt(v.mv, 2)}</b>。${v.id > .05 ? "头还没有训练到位。" : v.mv > .3 ? "头还错着的时候，主干已经被推歪了。" : "头先到位，误差变小，主干几乎不必再动。"}` }); return out; },
+  draw(g, s) { const A = g.axes({ x: 40, y: 26, w: g.W - 60, h: 256, xd: [0, 500], yd: [0, 3], xt: [0, 100, 200, 300, 400, 500], yt: [0, 1, 2, 3], title: "误差与移动量" }), L = (k, c) => g.line(s.T.slice(0, s.t + 1).filter((_, i) => i % 4 === 0).map((v, i) => [A.X(i * 4), A.Y(Math.min(3, v[k]))]), c, 2.6); L("mv", "c"); L("ood", "b"); L("id", "a"); g.text("训练步数", g.W - 20, 318, { size: 11, align: "right", c: "soft" }); }
+});
+</script>
+</body>
+</html>

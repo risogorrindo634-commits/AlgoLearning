@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三种数值输入的训练过程</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="nets.js"></script>
+<script>
+const { rng, fmt } = Demo, r = rng(8), N = 160, targets = { step: ["窄台阶", x => x > .2 && x < .55 ? 1.2 : x >= .55 ? .2 : -.6], wave: ["快速起伏", x => .9 * Math.sin(11 * x) + .3 * x], line: ["近似直线", x => 1.1 * x] }, X = Array.from({ length: N }, () => -1 + 2 * r.u()), Q = [...X].sort((a, b) => a - b), T = 12, b = Array.from({ length: T + 1 }, (_, i) => Q[Math.round(i / T * (N - 1))]), G = Array.from({ length: 121 }, (_, i) => -1 + i / 60), rf = rng(4), C = Array.from({ length: 6 }, () => rf.n() * .8);
+const enc = { raw: x => [x], ple: x => b.slice(1).map((e, t) => Math.max(t ? 0 : -9, Math.min(t === T - 1 ? 9 : 1, (x - b[t]) / (e - b[t])))), plr: x => C.flatMap(c => [Math.sin(6.283 * c * x), Math.cos(6.283 * c * x)]) }, names = { raw: "标量 x", ple: "PLE", plr: "PLR" }, cs = { raw: "c", ple: "a", plr: "b" }, marks = [0, 5, 10, 20, 40, 80, 150, 300], cache = {};
+Demo.mount({
+  title: "网络偏爱平滑：换一种输入，学得快得多",
+  lead: "同样的两层小网络（各 24 个单元）、同样的优化器，只换数值的输入方式，在浏览器里现场训练。",
+  legend: [["ink", "真实规律"], ["c", "标量 x"], ["a", "PLE"], ["b", "PLR"]],
+  controls: [{ id: "y", label: "真实规律", value: "step", options: Object.entries(targets).map(([k, v]) => [k, v[0]]) }], height: 380, hold: 900, tween: 350,
+  frames({ y }) {
+    const R = cache[y] ??= (() => { const f = targets[y][1], q = rng(6), Y = X.map(x => f(x) + .1 * q.n()), o = {}; for (const e of Object.keys(enc)) { const E = X.map(enc[e]), m = Nets.mlp([E[0].length, 24, 24, 1], { lr: .01, seed: 2 }), s = [], h = []; for (let t = 0; t <= 300; t++) { if (marks.includes(t)) { const g = G.map(x => m.predict(enc[e](x))); s.push(g); h.push(G.reduce((a, x, i) => a + (g[i] - f(x)) ** 2, 0) / G.length); } if (t < 300) m.step(E, Y); } o[e] = { s, h }; } return o; })();
+    return marks.map((t, i) => ({ R, i, t, y, hold: t === 300 ? 3500 : undefined, say: `第 ${t} 步。误差：${Object.keys(enc).map(e => `${names[e]} <b>${fmt(R[e].h[i], 3)}</b>`).join("，")}。${t === 20 ? "标量输入的网络先学会整体走势，尖锐的地方最后才学。" : t === 300 ? y === "line" ? "规律本来就平滑时，标量输入已经足够，嵌入没有带来好处。" : "嵌入把“在哪一段”直接写进了输入，后面的层不需要很大的权重就能拐弯。" : ""}` }));
+  },
+  draw(g, s, p, t) { const w = g.W - 46, f = targets[s.y][1], c = v => Math.max(-1.6, Math.min(1.8, v)), A = g.axes({ x: 36, y: 26, w, h: 190, xd: [-1, 1], yd: [-1.6, 1.8], yt: [-1, 0, 1], xt: [-1, -.5, 0, .5, 1], title: `第 ${s.t} 步的预测` }); g.line(G.map(x => [A.X(x), A.Y(f(x))]), "ink", 1.6, [5, 4]); const same = p.y === s.y; for (const e of Object.keys(enc)) g.line(G.map((x, i) => [A.X(x), A.Y(c(Demo.lerp(same ? p.R[e].s[p.i][i] : s.R[e].s[s.i][i], s.R[e].s[s.i][i], t)))]), cs[e], 2.5); const M = 1.2, B = g.axes({ x: 36, y: 268, w, h: 80, xd: [0, marks.length - 1], yd: [0, M], yt: [0, .5, 1], title: "误差" }); marks.forEach((v, i) => g.text(v, B.X(i), 362, { size: 11, align: i === marks.length - 1 ? "right" : "center", c: "soft" })); for (const e of Object.keys(enc)) { const P = s.R[e].h.slice(0, s.i + 1).map((v, i) => [B.X(i), B.Y(Math.min(M, v))]); g.line(P, cs[e], 2.4); P.forEach(q => g.dot(...q, cs[e], 3.5)); } }
+});
+</script>
+</body>
+</html>

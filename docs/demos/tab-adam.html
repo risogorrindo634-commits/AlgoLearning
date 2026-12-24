@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adam 的 β₂ 与多周期学习率</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, T = 400, K = 25;
+Demo.mount({
+  title: "β₂ 为什么要从 0.999 改成 0.95",
+  lead: "梯度的典型大小在第 150 步突然缩小到 1/10（例如模型越过了陡坡）。Adam 用最近梯度的平方均值来归一化步长，看它多久才反应过来。",
+  legend: [["ink", "学习率（4 个周期）"], ["a", "β₂=0.999"], ["b", "所选 β₂"]],
+  controls: [{ id: "b", label: "β₂", value: "0.95", options: [["0.9", "0.9"], ["0.95", "0.95"], ["0.99", "0.99"]] }, { id: "drop", label: "梯度缩小倍数", min: 2, max: 30, step: 1, value: 10 }], height: 420, hold: 450, tween: 200,
+  frames({ b, drop }) {
+    const r = rng(4), g = Array.from({ length: T }, (_, t) => (t < 150 ? 1 : 1 / drop) * (1 + .5 * r.n())), run = b2 => { let m = 0, v = 0; return g.map((x, t) => { m = .9 * m + .1 * x; v = b2 * v + (1 - b2) * x * x; return m / (1 - .9 ** (t + 1)) / Math.sqrt(v / (1 - b2 ** (t + 1)) + 1e-12); }); }, A = run(.999), B = run(+b), lr = g.map((_, t) => .5 * (1 - Math.cos(6.283 * Math.log2(1 + 15 * t / T)))), avg = (a, f, e) => a.slice(f, e).reduce((x, y) => x + y, 0) / (e - f);
+    return Array.from({ length: T / K }, (_, i) => { const t = (i + 1) * K; return { g, A, B, lr, t, b, hold: t === T ? 4000 : undefined, say: t <= 150 ? `第 ${t} 步。梯度方向稳定，两种设置的归一化步长都接近 ${fmt(avg(A, t - K, t))}。` : `第 ${t} 步。梯度变小后，β₂=0.999 的步长只有 <b>${fmt(avg(A, t - K, t))}</b>，β₂=${b} 为 <b>${fmt(avg(B, t - K, t))}</b>。${t === T ? `0.999 相当于记住约 1000 步，旧的大梯度一直压着步长；${b} 只记住约 ${Math.round(1 / (1 - b))} 步。多周期学习率每次重启都会改变梯度大小，因此需要更快的适应。` : ""}` }; });
+  },
+  draw(g, s) { const w = g.W - 46, L = (a, S, c, ww) => g.line(a.slice(0, s.t).map((v, i) => [S.X(i), S.Y(v)]), c, ww), o = (y, h, yd, yt, title, xt = []) => g.axes({ x: 36, y, w, h, xd: [0, T], yd, yt, xt, title }); const P = o(26, 74, [0, 1.05], [0, 1], "coslog4 学习率：周期越来越长"); L(s.lr, P, "ink", 2.4); const Q = o(146, 80, [0, 2.6], [0, 1, 2], "梯度大小"); s.g.slice(0, s.t).forEach((v, i) => i % 2 === 0 && g.line([[Q.X(i), Q.Y(0)], [Q.X(i), Q.Y(Math.max(0, v))]], "soft", 1.5, [], .6)); const R = o(276, 110, [0, 1.4], [0, .5, 1], "归一化后的步长 m/√v（未乘学习率）", [0, 100, 200, 300, 400]); L(s.A, R, "a", 2.4); L(s.B, R, "b", 2.4); }
+});
+</script>
+</body>
+</html>

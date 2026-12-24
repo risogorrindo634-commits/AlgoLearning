@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PFN 学会贝叶斯公式</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="nets.js"></script>
+<script>
+const { rng, fmt } = Demo, marks = [0, 50, 150, 400, 800, 1500], cache = {}, pri = { u: ["正面概率均匀分布", 1, 1], fair: ["大多接近公平", 8, 8], ext: ["大多极端偏向一面", .3, .3] };
+const beta = (r, a, b) => { if (a === 1) return r.u(); if (a > 1) { let x = 0, y = 0; for (let i = 0; i < a; i++) x -= Math.log(r.u() + 1e-12); for (let i = 0; i < b; i++) y -= Math.log(r.u() + 1e-12); return x / (x + y); } for (;;) { const x = r.u() ** (1 / a), y = r.u() ** (1 / b); if (x + y <= 1 && x + y > 0) return x / (x + y); } };
+const inp = (h, n) => [h / 10, (n - h) / 10, n / 10];
+function train(k) { return cache[k] ??= (() => { const [, a, b] = pri[k], r = rng(3), m = Nets.mlp([3, 32, 32, 1], { lr: .004, loss: "log", seed: 4 }), out = []; for (let t = 0; t <= 1500; t++) { if (marks.includes(t)) out.push(Array.from({ length: 11 }, (_, n) => Array.from({ length: n + 1 }, (_, h) => m.predict(inp(h, n))))); if (t === 1500) break; const X = [], Y = []; for (let i = 0; i < 96; i++) { const th = beta(r, a, b), n = Math.floor(r.u() * 11); let h = 0; for (let j = 0; j < n; j++) h += r.u() < th; X.push(inp(h, n)); Y.push(+(r.u() < th)); } m.step(X, Y, t > 900 ? .25 : 1); } return out; })(); }
+Demo.mount({
+  title: "网络自己学会了贝叶斯推断",
+  lead: "每一步都随机造一批硬币，每枚抛 n 次，让网络猜下一次是不是正面。它从没见过任何公式，只见过大量“数据集 + 答案”。",
+  legend: [["b", "网络的预测"], ["ink", "贝叶斯公式"], ["c", "直接用频率 h/n"]],
+  controls: [{ id: "k", label: "合成硬币的先验", value: "u", options: Object.entries(pri).map(([k, v]) => [k, v[0]]) }, { id: "n", label: "观察次数 n", min: 1, max: 10, step: 1, value: 3 }], height: 340, hold: 1300,
+  frames({ k, n }) { const q = train(k), [, a, b] = pri[k], f = h => (h + a) / (n + a + b); return marks.map((t, i) => { const e = q[i].reduce((s, v, m) => s + v.reduce((x, p, h) => x + Math.abs(p - (h + a) / (m + a + b)), 0), 0) / 66; return { q, i, t, n, a, b, hold: t === 1500 ? 4000 : undefined, say: `训练 ${t} 步。所有情况下与公式的平均差 <b>${fmt(e, 3)}</b>。${t === 1500 ? `抛 ${n} 次全是正面：频率说 100%，公式说 ${fmt(f(n) * 100, 0)}%，网络说 <b>${fmt(q[i][n][n] * 100, 0)}%</b>。换一个先验，同样的观察会得到不同的答案，这就是<b>先验被写进了权重</b>。` : t === 0 ? "还没训练，预测与观察无关。" : ""}` }; }); },
+  draw(g, s, p, t) { const w = g.W - 50, A = g.axes({ x: 40, y: 28, w, h: 250, xd: [-.4, s.n + .4], yd: [0, 1], yt: [0, .25, .5, .75, 1], title: `观察 ${s.n} 次后，预测下一次为正面的概率` }), H = Array.from({ length: s.n + 1 }, (_, h) => h), q0 = p.q === s.q && p.n === s.n ? p.q[p.i] : s.q[s.i]; g.line(H.map(h => [A.X(h), A.Y(h / s.n)]), "c", 2, [5, 4]); g.line(H.map(h => [A.X(h), A.Y((h + s.a) / (s.n + s.a + s.b))]), "ink", 1.8, [2, 3]); H.forEach(h => { const v = Demo.lerp(q0[s.n][h], s.q[s.i][s.n][h], t); g.dot(A.X(h), A.Y((h + s.a) / (s.n + s.a + s.b)), "ink", 7.5); g.dot(A.X(h), A.Y(v), "b", 5); g.text(h, A.X(h), 292, { size: 12, align: "center", c: "soft" }); }); g.text("正面次数 h", 40 + w, 314, { size: 12, align: "right", c: "soft" }); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>近邻投票的范围与漂移</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, r = rng(21), N = 150, X = Array.from({ length: N }, () => [-2 + 4 * r.u(), -2 + 4 * r.u()]), F = X.map(() => r.u()), K = X.map(() => r.u()), rule = (x, a) => { const c = Math.cos(a), s = Math.sin(a), u = c * x[0] + s * x[1], v = -s * x[0] + c * x[1]; return +(u > .6 * Math.sin(2.2 * v)); }, Y = X.map((x, i) => rule(x, 0) ^ (F[i] < .1)), G = 22, Ts = [.02, .05, .1, .2, .4, .8, 1.6, 3.2], cells = Array.from({ length: G * G }, (_, i) => [(i % G + .5) / G * 4 - 2, 2 - (Math.floor(i / G) + .5) / G * 4]);
+Demo.mount({
+  title: "投票范围、候选抽样与规律漂移",
+  lead: "底色是软投票的预测。权重为 exp(−距离/τ)，τ 相当于潜空间被放大还是缩小，训练时由编码器自动学到。10% 的训练标签是错的。",
+  legend: [["a", "预测类别 0"], ["b", "预测类别 1"], ["ink", "预测时点的真实分界"]],
+  controls: [{ id: "f", label: "候选抽样比例 %", min: 5, max: 100, step: 5, value: 100 }, { id: "d", label: "规律漂移角度", min: 0, max: 90, step: 10, value: 0 }], height: W => Math.min(W - 20, 300) + 150, hold: 1300, tween: 300,
+  frames({ f, d }) { const a = d * Math.PI / 180, I = X.map((_, i) => i).filter(i => K[i] < f / 100 || i === 0), R = Ts.map(T => { const p = cells.map(c => { let s = 0, w = 0; const D = I.map(i => Math.hypot(c[0] - X[i][0], c[1] - X[i][1])), m = Math.min(...D); I.forEach((i, k) => { const v = Math.exp(-(D[k] - m) / T); w += v; s += v * Y[i]; }); return s / w; }); return { p, acc: cells.reduce((s, c, i) => s + ((p[i] > .5) === !!rule(c, a)), 0) / cells.length }; }), b = R.reduce((m, q, i) => q.acc > R[m].acc ? i : m, 0); return Ts.map((T, i) => ({ R, i, T, a, I, hold: i === Ts.length - 1 ? 3500 : undefined, say: `τ = <b>${T}</b>，准确率 <b>${fmt(R[i].acc * 100, 1)}%</b>。${i < b - 1 ? "只听最近的一两个邻居，错误标签周围会出现孤岛。" : i > b + 1 ? "听得太远，全体投票，细节被抹平。" : d > 20 ? "" : "范围合适，错误标签被邻居纠正。"}${i === Ts.length - 1 ? `最好 ${fmt(R[b].acc * 100, 1)}%（τ=${Ts[b]}），候选 ${I.length} 个。${d ? `<b>规律转了 ${d}°，但邻居的标签停留在过去</b>，调 τ 救不回来。` : ""}` : ""}` })); },
+  draw(g, s) { const z = Math.min(g.W - 20, 300), x0 = 6, y0 = 26, e = k => Math.round(k * z / G), C = q => [x0 + (q[0] + 2) / 4 * z, y0 + (2 - q[1]) / 4 * z]; g.text(`τ = ${s.T} 时的预测`, x0, 12, { bold: true }); s.R[s.i].p.forEach((p, i) => { const c = i % G, r = Math.floor(i / G); g.rect(x0 + e(c), y0 + e(r), e(c + 1) - e(c), e(r + 1) - e(r), p > .5 ? "b" : "a", .15 + Math.abs(p - .5) * 1.3); }); s.I.forEach(i => { g.dot(...C(X[i]), "bg", 4.6); g.dot(...C(X[i]), Y[i] ? "b" : "a", 3.4); }); const B = []; for (let v = -3.2; v <= 3.2; v += .05) { const u = .6 * Math.sin(2.2 * v), c = Math.cos(s.a), q = Math.sin(s.a), P = [c * u - q * v, q * u + c * v]; if (Math.abs(P[0]) <= 2 && Math.abs(P[1]) <= 2) B.push(C(P)); } g.line(B, "ink", 2.4); const A = g.axes({ x: 36, y: z + 60, w: g.W - 52, h: 62, xd: [0, Ts.length - 1], yd: [.4, 1], yt: [.5, .75, 1], title: "准确率随 τ 的变化" }); Ts.forEach((v, i) => g.text(v, A.X(i), z + 136, { size: 11, align: i === Ts.length - 1 ? "right" : "center", c: "soft" })); const P = s.R.slice(0, s.i + 1).map((o, i) => [A.X(i), A.Y(o.acc)]); g.line(P, "b", 2.5); P.forEach(q => g.dot(...q, "b", 4)); }
+});
+</script>
+</body>
+</html>

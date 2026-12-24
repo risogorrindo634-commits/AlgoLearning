@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>两种损失的梯度</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, sig = z => 1 / (1 + Math.exp(-z));
+Demo.mount({
+  title: "先平均再算损失，还是各算各的",
+  lead: "两个成员对同一个正例给出对数几率 z₁ 和 z₂。横轴 z₁、纵轴 z₂，每个点是两个成员的状态。看梯度下降（学习率 2）把它们推向哪里。",
+  legend: [["a", "先平均再算损失"], ["b", "分别算损失"]],
+  controls: [{ id: "z1", label: "起点 z₁", min: -3, max: 3, step: .5, value: 3 }, { id: "z2", label: "起点 z₂", min: -3, max: 3, step: .5, value: -1 }], height: W => Math.min(W - 40, 360) + 66, hold: 350, tween: 220,
+  frames({ z1, z2 }) { let a = [z1, z2], b = [z1, z2]; const A = [a], B = [b], out = []; for (let k = 0; k <= 30; k++) { const ga = (sig((a[0] + a[1]) / 2) - 1) / 2, gb = b.map(z => (sig(z) - 1) / 2); out.push({ A: [...A], B: [...B], k, hold: k === 30 ? 3500 : k === 0 ? 1800 : undefined, say: k === 0 ? `起点。先平均：两个成员收到同样的梯度 <b>${fmt(ga, 3)}</b>。分别算：成员 1 收到 ${fmt(gb[0], 3)}，成员 2 收到 <b>${fmt(gb[1], 3)}</b>。` : k < 30 ? `第 ${k} 步。先平均：(${fmt(a[0])}, ${fmt(a[1])})，差距仍是 ${fmt(a[0] - a[1])}。分别算：(${fmt(b[0])}, ${fmt(b[1])})。` : `第 30 步。先平均只在 45° 方向移动，两人的差距从头到尾是 <b>${fmt(a[0] - a[1])}</b>${a[1] < 0 || a[0] < 0 ? "，答错的那个至今仍是错的，因为有人替它兜底" : ""}。分别算损失时，落后的成员被单独纠正，两人都有 <b>${fmt(Math.min(...b.map(sig)) * 100, 0)}%</b> 以上的把握。` }); a = a.map(z => z - 2 * ga); b = b.map((z, i) => z - 2 * gb[i]); A.push(a); B.push(b); } return out; },
+  draw(g, s, p, t) { const z = Math.min(g.W - 40, 360), S = g.axes({ x: 34, y: 24, w: z, h: z, xd: [-3.5, 8], yd: [-3.5, 8], xt: [-2, 0, 2, 4, 6, 8], yt: [-2, 0, 2, 4, 6, 8], title: "z₂ ↑" }); g.rect(S.X(0), 24, S.X(8) - S.X(0), S.Y(0) - 24, "shade", 1); g.text("两个成员都答对", S.X(4), S.Y(7.5), { size: 12, align: "center", c: "soft" }); g.line([[S.X(-3.5), S.Y(-3.5)], [S.X(8), S.Y(8)]], "line", 1.4, [5, 5]); for (const [k, c] of [["A", "a"], ["B", "b"]]) { g.line(s[k].map(q => [S.X(q[0]), S.Y(q[1])]), c, 2.8); const e = s[k].at(-1), f = p[k].at(-1); g.dot(S.X(Demo.lerp(f[0], e[0], t)), S.Y(Demo.lerp(f[1], e[1], t)), c, 7); } g.dot(S.X(s.A[0][0]), S.Y(s.A[0][1]), "ink", 5); g.text("z₁ →", 34 + z, z + 54, { size: 12, align: "right", c: "soft" }); }
+});
+</script>
+</body>
+</html>

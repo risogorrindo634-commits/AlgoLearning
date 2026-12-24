@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PLR 的频率尺度</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="series.js"></script>
+<script>
+const { rng, fmt } = Demo, r0 = rng(5), N = 60, f = x => Math.sin(2.2 * x) + (x > .4 ? .8 : -.2), X = Array.from({ length: N }, () => -2 + 4 * r0.u()).sort((a, b) => a - b), Y = X.map(x => f(x) + .25 * r0.n()), G = Array.from({ length: 201 }, (_, i) => -2 + i / 50), Ss = [.02, .05, .1, .2, .4, .8, 1.6, 3.2, 6.4];
+const feat = (c, x) => [...c.flatMap(q => [Math.sin(6.283 * q * x), Math.cos(6.283 * q * x)]), 1], run = (s, k) => { const r = rng(11), c = Array.from({ length: k }, () => r.n() * s), W = Series.ridge(X.map(x => feat(c, x)), Y.map(y => [y]), .001 * k), p = x => Series.apply(W, feat(c, x))[0]; return { c, g: G.map(p), tr: X.reduce((a, x, i) => a + (p(x) - Y[i]) ** 2, 0) / N, te: G.reduce((a, x) => a + (p(x) - f(x)) ** 2, 0) / G.length }; };
+Demo.mount({
+  title: "PLR 最关键的旋钮：频率尺度 σ",
+  lead: "先随机抽 k 个频率，把 x 变成正弦和余弦，再接线性层。训练点 60 个，带噪声。",
+  legend: [["a", "训练点"], ["b", "拟合结果"], ["ink", "真实规律"], ["c", "训练误差"]],
+  controls: [{ id: "k", label: "频率个数 k", min: 4, max: 48, step: 4, value: 40 }], height: 400, hold: 1300, tween: 350,
+  frames({ k }) { const R = Ss.map(s => run(s, k)), b = R.reduce((m, q, i) => q.te < R[m].te ? i : m, 0); return Ss.map((s, i) => ({ R, i, s, hold: i === Ss.length - 1 ? 3500 : undefined, say: `σ = <b>${s}</b>，典型周期约 ${fmt(1 / s, 1)}。训练误差 ${fmt(R[i].tr, 3)}，与真实规律的误差 <b>${fmt(R[i].te, 3)}</b>。${i < b - 1 ? "频率太低，函数过于平滑，拐不出台阶。" : i > b + 1 ? `频率太高，相邻的 x 编码几乎无关，曲线在训练点之间乱跳${R[i].tr < .05 ? "。训练误差仍然很低，等于在背答案" : ""}。` : "平滑程度与规律匹配。"}${i === Ss.length - 1 ? `最好的是 σ=${Ss[b]}${k > 8 ? `，训练误差最低的却是 σ=${Ss[R.reduce((m, q, j) => q.tr < R[m].tr ? j : m, 0)]}，所以<b>要用验证集来选 σ</b>` : "。频率太少时，σ 选得再好也不够用"}。` : ""}` })); },
+  draw(g, s, p, t) { const w = g.W - 46, c = v => Math.max(-2.4, Math.min(2.8, v)), A = g.axes({ x: 36, y: 26, w, h: 180, xd: [-2, 2], yd: [-2.4, 2.8], yt: [-2, 0, 2], xt: [-2, -1, 0, 1, 2], title: `拟合（σ = ${s.s}）` }); g.line(G.map(x => [A.X(x), A.Y(f(x))]), "ink", 1.6, [5, 4]); X.forEach((x, i) => g.dot(A.X(x), A.Y(Y[i]), "a", 3.6)); g.line(G.map((x, i) => [A.X(x), A.Y(c(Demo.lerp(p.R[p.i].g[i], s.R[s.i].g[i], t)))]), "b", 2.6); const B = g.axes({ x: 36, y: 262, w, h: 100, xd: [0, Ss.length - 1], yd: [0, .8], yt: [0, .4, .8], title: "误差随 σ 的变化" }); Ss.forEach((v, i) => g.text(v, B.X(i), 376, { size: 11, align: i === Ss.length - 1 ? "right" : "center", c: "soft" })); [["tr", "c"], ["te", "b"]].forEach(([q, col]) => { const P = s.R.slice(0, s.i + 1).map((o, i) => [B.X(i), B.Y(Math.min(.8, o[q]))]); g.line(P, col, 2.5, q === "tr" ? [5, 4] : []); P.forEach(z => g.dot(...z, col, 4)); }); }
+});
+</script>
+</body>
+</html>

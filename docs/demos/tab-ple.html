@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PLE 分段线性编码</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="series.js"></script>
+<script>
+const { rng, fmt } = Demo, r = rng(3), raw = { cont: ["连续分布", Array.from({ length: 300 }, () => Math.min(20, Math.max(0, 7 + 4 * r.n())))], zero: ["90% 为 0", Array.from({ length: 300 }, () => r.u() < .9 ? 0 : 1 + 19 * r.u())] }, f = x => x > 10 ? 1 : x > 0 ? .15 : 0;
+Demo.mount({
+  title: "PLE：把一个数展开成一串“走了多少”",
+  lead: "目标是一个台阶：使用超过 10 次后才明显上升。看 x 从小到大移动时编码怎样变化，以及用它拟合出的折线。",
+  legend: [["a", "编码的各分量"], ["b", "PLE + 线性层"], ["c", "直接用 x 的直线"], ["ink", "真实规律"]],
+  controls: [{ id: "T", label: "箱数", min: 2, max: 16, step: 1, value: 6 }, { id: "data", label: "数据", value: "cont", options: Object.entries(raw).map(([k, v]) => [k, v[0]]) }, { id: "cut", label: "切箱方式", value: "q", options: [["q", "按分位点"], ["nz", "零单独一位，非零值按分位点"], ["w", "等宽"]] }], height: 400, hold: 700,
+  frames({ T, data, cut }) {
+    const X = raw[data][1], src = [...(cut === "nz" ? X.filter(v => v > 0) : X)].sort((a, b) => a - b), q = Array.from({ length: T + 1 }, (_, i) => cut === "w" ? 20 * i / T : src[Math.round(i / T * (src.length - 1))]), b = q.filter((v, i) => !i || v > q[i - 1] + 1e-9), n = b.length - 1, enc = x => [...Array.from({ length: n }, (_, t) => { const v = (x - b[t]) / (b[t + 1] - b[t]); return Math.max(t ? 0 : cut === "nz" ? 0 : -9, Math.min(t === n - 1 ? 9 : 1, v)); }), ...(cut === "nz" ? [x > 0 ? 1 : 0] : [])], Y = X.map(x => [f(x)]), add = v => [...v, 1], W = Series.ridge(X.map(x => add(enc(x))), Y, 1e-3), V = Series.ridge(X.map(x => [x, 1]), Y, 1e-3), P = Array.from({ length: 201 }, (_, i) => i / 10), fit = P.map(x => Series.apply(W, add(enc(x)))[0]), lin = P.map(x => Series.apply(V, [x, 1])[0]), er = g => Math.sqrt(P.reduce((s, x, i) => s + (g[i] - f(x)) ** 2, 0) / P.length), base = { b, n, fit, lin, X, nz: cut === "nz" };
+    return [0, 1, 3, 5, 7, 9, 10, 11, 13, 16, 20].map((x, i, a) => { const e = enc(x); return { ...base, x, e, hold: i === a.length - 1 ? 3500 : undefined, say: `x = <b>${x}</b> 编码为 [${e.map(v => fmt(v, v % 1 ? 2 : 0)).join(", ")}]。已走完的箱为 1，正在走的箱是比例，没到的箱是 0。${i === a.length - 1 ? `在 0 到 20 上与真实规律的均方根差：直线 ${fmt(er(lin), 3)}，PLE <b>${fmt(er(fit), 3)}</b>。${n < T ? `<b>要求 ${T} 箱，去重后只剩 ${n} 箱</b>，因为太多分位点都落在 0 上。` : ""}` : ""}` }; });
+  },
+  draw(g, s, p, t) {
+    const w = g.W - 46, A = g.axes({ x: 36, y: 26, w, h: 160, xd: [0, 20], yd: [-.3, 1.4], yt: [0, 1], xt: [0, 5, 10, 15, 20], title: "拟合结果（竖虚线为箱边界）" }), P = Array.from({ length: 201 }, (_, i) => i / 10), c = v => A.Y(Math.max(-.3, Math.min(1.4, v))), x = Demo.lerp(p.x, s.x, t); s.b.forEach(v => g.line([[A.X(v), 26], [A.X(v), 186]], "soft", 1, [4, 4], .6)); s.X.forEach(v => g.line([[A.X(v), 186], [A.X(v), 180]], "a", 1, [], .3)); g.line(P.map(v => [A.X(v), c(f(v))]), "ink", 1.6, [5, 4]); g.line(P.map((v, i) => [A.X(v), c(s.lin[i])]), "c", 2); g.line(P.map((v, i) => [A.X(v), c(s.fit[i])]), "b", 2.8); g.line([[A.X(x), 26], [A.X(x), 186]], "a", 2); g.dot(A.X(x), c(s.fit[Math.round(x * 10)]), "b", 6);
+    const B = g.axes({ x: 36, y: 248, w, h: 110, xd: [0, s.e.length], yd: [0, 1.2], yt: [0, 1], title: `x = ${fmt(x, 1)} 的编码` }), k = w / s.e.length; s.e.forEach((v, i) => { const q = Demo.lerp(p.e.length === s.e.length ? p.e[i] : v, v, t); g.rect(B.X(i) + k * .15, B.Y(0) - 92, k * .7, 92, "shade", 1, 3); g.rect(B.X(i) + k * .15, B.Y(Math.max(0, Math.min(1.2, q))), k * .7, B.Y(0) - B.Y(Math.max(0, Math.min(1.2, q))), "a", .85, 3); g.text(i < s.n ? s.e.length > 9 || g.W < 500 ? `≤${fmt(s.b[i + 1], 0)}` : `${fmt(s.b[i], 1)}–${fmt(s.b[i + 1], 1)}` : "非零", B.X(i + .5), 372, { size: 11, align: "center", c: "soft" }); });
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,225 @@
+# 算法谱系
+
+这份谱系整理自 [panel-lab 的算法调研地图](https://github.com/risogorrindo634-commits/panel-lab/blob/main/doc/algorithms/research-map.md)（v1.1，2026-12-23）。原文按“知识源 × 研究维度”组织，服务于一个具体项目；这里改按**思想来源**组织，方便学习。
+
+读图约定：**实线**表示后者直接采用、改造或延续了前者，**虚线**表示思路相近或互为对照，不代表论文之间有直接继承。
+
+## 一、总图：七个家族从哪里来
+
+```mermaid
+flowchart LR
+    ROOT["用历史数据<br/>预测未来行为"]
+    ROOT --> F0["基础构件<br/>树、注意力、集成、自监督"]
+    F0 --> F1["时间序列<br/>怎么读懂随时间的变化"]
+    F0 --> F2["表格学习<br/>怎么读懂一行特征"]
+    F0 --> F3["用户行为<br/>怎么读懂一个人的事件流"]
+    F0 --> F4["自监督<br/>没有标签学什么"]
+    F4 --> F5["世界模型与分布目标<br/>怎么推演、怎么表达数值"]
+    F1 --> F6["优化、漂移与迁移<br/>怎么用到新任务上"]
+    F2 --> F6
+    F3 --> F6
+    F4 --> F6
+    F5 --> F6
+```
+
+## 二、主干图：关键算法的传承
+
+```mermaid
+flowchart LR
+    subgraph B["基础"]
+        GBDT["GBDT"]
+        TR["Transformer"]
+        BE["BatchEnsemble"]
+        LA["线性注意力<br/>DeltaNet"]
+        SSL["自监督三范式"]
+    end
+    subgraph T["时间序列"]
+        PT["PatchTST"]
+        IT["iTransformer"]
+        FM["TimesFM / Moirai<br/>Chronos / Toto"]
+        TX["TiRex"]
+    end
+    subgraph TB["表格"]
+        NE["PLE / PLR"]
+        TM["TabM"]
+        PF["TabPFN"]
+        TI["TabICL"]
+    end
+    subgraph U["用户行为"]
+        HS["HSTU"]
+        NU["NuFormer"]
+        PN["PinnerFormer"]
+        TP["TAPES"]
+        CO["CoLES / MLEM"]
+    end
+    subgraph S["自监督与世界模型"]
+        TJ["T-JEPA"]
+        LJ["LeJEPA / SIGReg"]
+        LW["LeWorldModel"]
+        DR["DreamerV3 / TD-MPC2"]
+    end
+    TR --> PT & IT & PF & HS & PN
+    PT --> FM
+    LA -.-> TX
+    LA --> NU
+    BE --> TM
+    NE --> TM & NU
+    GBDT -.->|"多模型相加"| TM
+    GBDT -.->|"阈值切分"| NE
+    PF --> TI
+    SSL --> CO & TJ
+    PN -.->|"预测一段未来"| TP
+    TJ -.->|"换一种防坍塌"| LJ
+    LJ --> LW
+    DR -.->|"潜空间推演"| LW
+```
+
+## 三、七个家族的分图
+
+### 1. 基础构件
+
+```mermaid
+flowchart LR
+    G["GBDT 2001"] -.-> C1["表格任务的对手"]
+    T["Transformer 2017"] --> C2["注意力家族"]
+    T --> L["线性注意力 2020"] --> D["Gated DeltaNet 2024"]
+    B["BatchEnsemble 2020"] --> C3["单网隐式集成"]
+    S["自监督"] --> S1["对比"] & S2["掩码重建"] & S3["潜空间预测 JEPA"]
+```
+
+### 2. 时间序列：分歧在于“什么是一个 Token”和“怎么输出未来”
+
+```mermaid
+flowchart TB
+    Q1{"Token 是什么"}
+    Q1 -->|"时间段"| PT["PatchTST 2023"]
+    Q1 -->|"整个变量"| IT["iTransformer 2024"]
+    PT --> TX["TimeXer 2024<br/>两者兼用"]
+    IT --> TX
+    Q1 -->|"不用注意力"| ML["TimeMixer 2024<br/>TTM 2024"]
+    PT --> Q2{"怎么输出未来"}
+    Q2 -->|"逐段续写"| TF["TimesFM 2024"]
+    Q2 -->|"混合分布"| MO["Moirai 2024"]
+    Q2 -->|"占位 + 分位数"| CH["Chronos-2"]
+    Q2 -->|"连续块掩码 + 分位数"| TO["TiRex 2025<br/>Toto 2.0 2026"]
+```
+
+### 3. 表格学习：三条追赶提升树的路
+
+```mermaid
+flowchart TB
+    G["对手：GBDT"] --> A["补输入<br/>让网络看得见阈值"]
+    G --> B["补集成<br/>让单网有多份意见"]
+    G --> C["补参照<br/>让模型参考其他样本"]
+    A --> A1["PLE / PLR 2022"] --> A2["RealMLP 2024"]
+    B --> B1["BatchEnsemble 2020"] --> B2["TabM 2025"]
+    A1 --> B2
+    C --> C1["ModernNCA 2025<br/>每个数据集训练"]
+    C --> C2["TabPFN 2022–2026<br/>合成先验，免训练"] --> C3["TabICL 2025<br/>先压行，再比较"]
+```
+
+### 4. 用户行为：改结构、改目标、改条件
+
+```mermaid
+flowchart LR
+    U["用户事件流"] --> S["改结构"]
+    U --> O["改目标"]
+    U --> C["改条件"]
+    U --> P["改范式与规模"]
+    S --> S1["HSTU 2024 → ULTRA-HSTU 2026"]
+    S --> S2["RankMixer 2025"]
+    S --> S3["OneTrans 2025"]
+    S --> S4["FAT 2025"]
+    S --> S5["NuFormer 2.0 2026"]
+    O --> O1["CoLES 2022 → MLEM 2024<br/>区分用户"]
+    O --> O2["PinnerFormer 2022<br/>未来一段时间"]
+    O --> O3["TAPES 2026<br/>先挑目标再联合预测"]
+    C --> C1["LAIN 2026<br/>历史长度"]
+    C --> C2["TIN / TdPE 2025<br/>时间间隔"]
+    C --> C3["GTS-LUM 2025<br/>时间片语义"]
+    P --> P1["LUM 2025<br/>三步式"]
+    P --> P2["OneRec / PinRec 2025<br/>生成式"]
+    P --> P3["SUM → LLaTTE → Densing Law<br/>规模规律"]
+```
+
+### 5. 自监督：防坍塌方式的演变
+
+```mermaid
+flowchart LR
+    M["掩码重建<br/>不会坍塌<br/>但学噪声"] --> TM["TimeMAE 2023<br/>编码器解耦"]
+    M --> TD["TimeDART 2025<br/>因果 + 扩散"]
+    M -.->|"不再还原原值"| J["JEPA<br/>预测潜表示"]
+    J --> T["T-JEPA 2025<br/>EMA + REG"]
+    J --> MT["MTS-JEPA 2026<br/>EMA + 码本 + 重建"]
+    J --> L["LeJEPA 2025<br/>SIGReg，不需要 EMA"]
+```
+
+### 6. 世界模型与分布目标
+
+```mermaid
+flowchart LR
+    D["DreamerV3 2023<br/>重建观测"] -.->|"去掉重建"| T["TD-MPC2 2024<br/>靠奖励与价值塑形"]
+    T -.->|"去掉奖励"| W["LeWorldModel 2026<br/>靠 SIGReg 塑形"]
+    L["LeJEPA 2025"] --> W
+    TH["Two-hot 分类损失"] --> D & T
+    TH -.-> H["HL-Gauss 2024<br/>高斯软标签"]
+```
+
+### 7. 优化、漂移与迁移：按症状找方法
+
+```mermaid
+flowchart TB
+    Q{"出了什么问题"}
+    Q -->|"数值水平漂移"| R["RevIN → SAN"]
+    Q -->|"规律随时间变化"| A["Sample Age"]
+    Q -->|"微调冲坏好特征"| L["LP-FT"]
+    Q -->|"微调改不动"| P["Shrink-and-Perturb"]
+    P -.->|"先诊断"| LR["Local Redundancy"]
+    Q -->|"二分类丢了时间信息"| D["DeepHit"]
+```
+
+## 四、年表
+
+```mermaid
+timeline
+    title 从通用构件到用户行为基础模型
+    2017 – 2020 : Transformer : DeepHit : BatchEnsemble
+    2022 : PinnerFormer : CoLES : PLE 与 PLR : TabPFN v1 : LP-FT : RevIN
+    2023 : PatchTST : TimeMAE : DreamerV3 : SAN
+    2024 : iTransformer : TimesFM : Moirai : HSTU : TD-MPC2 : HL-Gauss : RealMLP
+    2025 : TabM : TabICL : T-JEPA : LUM : RankMixer : OneTrans : LeJEPA
+    2026 : LeWorldModel : Toto 2.0 : LAIN : TAPES : NuFormer 2.0
+```
+
+## 五、与 panel-lab 八个假设的对应
+
+原文提出了 8 个待验证的假设。它们是研究设想，不是已有算法，所以不单独图解，只列出学懂每个假设需要的前置知识。
+
+| 假设 | 想解决的问题 | 先学这些 |
+| --- | --- | --- |
+| H-A1 可塑性恢复 | 预训练后微调反而更差 | [可塑性丧失与 Shrink-and-Perturb](algorithms/60-optimization-transfer/plasticity.md)、[LP-FT](algorithms/60-optimization-transfer/lp-ft.md)、[Local Redundancy](algorithms/60-optimization-transfer/local-redundancy.md) |
+| H-A2 Panel-LeJEPA | 重建全部列让模型学噪声 | [自监督三大范式](algorithms/00-foundations/ssl-paradigms.md)、[TimeMAE](algorithms/40-self-supervised/timemae.md)、[T-JEPA](algorithms/40-self-supervised/t-jepa.md)、[LeJEPA 与 SIGReg](algorithms/40-self-supervised/lejepa.md)、[LeWorldModel](algorithms/50-world-models/leworldmodel.md) |
+| H-B1 Panel-TabM | 单网方差大，不如提升树 | [GBDT](algorithms/00-foundations/gbdt.md)、[BatchEnsemble](algorithms/00-foundations/batchensemble.md)、[TabM](algorithms/20-tabular/tabm.md) |
+| H-B2 General TAPES-CPM | 预训练目标与下游错位 | [TAPES](algorithms/30-user-behavior/tapes.md)、[Toto 2.0](algorithms/10-time-series/toto.md)、[PinnerFormer](algorithms/30-user-behavior/pinnerformer.md) |
+| H-B3 ZI-PLE + PLR | 零值太多，分箱浪费 | [PLE 与 PLR](algorithms/20-tabular/numerical-embeddings.md)、[DreamerV3](algorithms/50-world-models/dreamerv3.md) |
+| H-C1 混合骨干 | Softmax 丢失行为强度 | [HSTU 与 ULTRA-HSTU](algorithms/30-user-behavior/hstu.md)、[线性注意力与 Gated DeltaNet](algorithms/00-foundations/linear-attention-deltanet.md)、[NuFormer](algorithms/30-user-behavior/nuformer.md)、[RankMixer](algorithms/30-user-behavior/rankmixer.md) |
+| H-C2 多窗与条件校准 | 跨期漂移、短历史用户受损 | [LAIN](algorithms/30-user-behavior/lain.md)、[Sample Age](algorithms/60-optimization-transfer/sample-age.md)、[RevIN 与 SAN](algorithms/60-optimization-transfer/revin-san.md) |
+| H-D1 双流模型 | 周聚合丢掉事件细节 | [NuFormer](algorithms/30-user-behavior/nuformer.md)、[Alibaba LUM](algorithms/30-user-behavior/lum.md)、[Huawei GTS-LUM](algorithms/30-user-behavior/gts-lum.md)、[OneTrans](algorithms/30-user-behavior/onetrans.md) |
+
+## 六、核对原文时发现的出入
+
+整理时对照了部分论文，以下几处与调研地图的写法不同，本仓库以论文为准：
+
+| 调研地图的写法 | 论文实际内容 |
+| --- | --- |
+| Chronos-3 引用 arXiv:2610.41956 | 该论文是 **Chronos-2**。Chronos-3 已于 2026 年 12 月发布，但未找到对应论文 |
+| NuFormer 2.0 “相对强表格基线 +0.65 至 +4.36” | 这是把 NuFormer 特征**加入表格模型后**的增益，不能当作序列单网胜过提升树的证据 |
+| 腾讯时间衰减“线上 pCVR +0.79%” | 是转化率模型带来的 **GMV** 提升 0.79% |
+| Temporal T-JEPA（arXiv:2610.05731）归入表格/行为时序 | 实际是**遥感影像**论文，与表格 T-JEPA 同名但无关 |
+| CoLES / EBES 的 R² 引用 arXiv:2603.15713 | 该论文研究的是事件序列的嵌入感知特征发现，其中测得 CoLES 时间动态 R² 约 0.33；读到的部分未提及 EBES |
+
+**核对范围**：Chronos-2、Toto 2.0、TiRex、TabM、TabICL、PinnerFormer、ULTRA-HSTU、LUM、GTS-LUM、NuFormer、TAPES、RankMixer、OneTrans、FAT、LAIN、TIN/TdPE、Densing Law、TimeMAE、TimeDART、T-JEPA、MTS-JEPA、LeWorldModel、Local Redundancy 对照过论文正文（少数长文只读到前面大部分）。LeJEPA、LLaTTE、SUM、OneRec、PinRec 只对照过摘要，TimesFM 3.0 只对照过模型页。其余算法依据通行认识和调研地图撰写，附有原文链接，尚未逐条核对。
+
+**未单独成篇**：Sundial、Time-MoE、ContiFormer、Neural Hawkes 等在调研地图中只被简要提及；TabReD、TabArena、EBES 是评测基准而不是算法。
+
+[返回目录](../README.md)

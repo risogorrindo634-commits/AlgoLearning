@@ -1,3 +1,127 @@
 # AlgoLearning
 
-记录算法学习过程的仓库。
+记录算法学习过程的仓库。主线是“如何从历史数据预测用户未来行为”，覆盖时间序列、表格学习、用户行为序列、自监督、世界模型和迁移优化，共 50 篇图解。
+
+## 谱系一览
+
+```mermaid
+flowchart LR
+    ROOT["用历史数据<br/>预测未来行为"] --> F0["基础构件<br/>5 篇"]
+    F0 --> F1["时间序列<br/>10 篇"]
+    F0 --> F2["表格学习<br/>6 篇"]
+    F0 --> F3["用户行为<br/>14 篇"]
+    F0 --> F4["自监督<br/>5 篇"]
+    F4 --> F5["世界模型与<br/>分布目标 4 篇"]
+    F1 & F2 & F3 & F4 & F5 --> F6["优化、漂移<br/>与迁移 6 篇"]
+```
+
+完整的传承关系、各家族分图和年表见 **[算法谱系](docs/genealogy.md)**。
+
+## 怎么学
+
+每篇结构相同：一句话、要解决的问题、mermaid 图、看图讲解、关键公式、注意事项、谱系位置、自测题。建议先看图，自己讲一遍，再读讲解，最后做自测。
+
+时间有限时，先走这条最短路线：
+
+1. [GBDT](docs/algorithms/00-foundations/gbdt.md) → [PLE 与 PLR](docs/algorithms/20-tabular/numerical-embeddings.md) → [TabM](docs/algorithms/20-tabular/tabm.md)：弄懂表格任务为什么难胜过提升树。
+2. [Transformer 与自注意力](docs/algorithms/00-foundations/transformer.md) → [PatchTST](docs/algorithms/10-time-series/patchtst.md) → [iTransformer](docs/algorithms/10-time-series/itransformer.md)：弄懂 Token 的选择如何决定模型能看到什么。
+3. [自监督三大范式](docs/algorithms/00-foundations/ssl-paradigms.md) → [T-JEPA](docs/algorithms/40-self-supervised/t-jepa.md) → [LeJEPA 与 SIGReg](docs/algorithms/40-self-supervised/lejepa.md) → [LeWorldModel](docs/algorithms/50-world-models/leworldmodel.md)：弄懂潜空间预测和防坍塌。
+4. [HSTU 与 ULTRA-HSTU](docs/algorithms/30-user-behavior/hstu.md) → [PinnerFormer](docs/algorithms/30-user-behavior/pinnerformer.md) → [TAPES](docs/algorithms/30-user-behavior/tapes.md) → [NuFormer](docs/algorithms/30-user-behavior/nuformer.md)：弄懂用户行为建模的结构和目标。
+5. [LP-FT](docs/algorithms/60-optimization-transfer/lp-ft.md) → [可塑性丧失与 Shrink-and-Perturb](docs/algorithms/60-optimization-transfer/plasticity.md)：弄懂预训练为什么有时帮倒忙。
+
+## 目录与进度
+
+学完一篇就把 ☐ 改成 ☑。
+
+### 基础构件
+
+| 学完 | 算法 | 一句话 |
+| :---: | --- | --- |
+| ☐ | [GBDT：梯度提升树](docs/algorithms/00-foundations/gbdt.md) | 一棵接一棵地种小树，每棵新树只负责修正前面所有树加起来还剩下的误差。 |
+| ☐ | [Transformer 与自注意力](docs/algorithms/00-foundations/transformer.md) | 让序列里的每个位置都去“查询”其他位置，按相关程度把信息加权取回来。 |
+| ☐ | [线性注意力与 Gated DeltaNet](docs/algorithms/00-foundations/linear-attention-deltanet.md) | 不保存全部历史，只维护一张固定大小的“记忆表”，每来一个 Token 就改写其中对应的一条。 |
+| ☐ | [BatchEnsemble：共享权重的集成](docs/algorithms/00-foundations/batchensemble.md) | 多个模型共用一个大权重矩阵，每个成员只多带两根小向量，就能得到近似集成的效果。 |
+| ☐ | [自监督三大范式：对比、重建、潜空间预测](docs/algorithms/00-foundations/ssl-paradigms.md) | 没有标签时，用数据自己出题。三种范式的区别在于“题目的答案是什么”。 |
+
+### 时间序列
+
+| 学完 | 算法 | 一句话 |
+| :---: | --- | --- |
+| ☐ | [PatchTST：把时间序列切成“词”](docs/algorithms/10-time-series/patchtst.md) | 把相邻的若干时间点打包成一个 Token，并让每个变量各走各的。 |
+| ☐ | [iTransformer：把变量当成 Token](docs/algorithms/10-time-series/itransformer.md) | 把坐标轴倒过来，一个变量的整段历史是一个 Token，注意力用来看变量之间的关系。 |
+| ☐ | [TimeMixer：多尺度分解再混合](docs/algorithms/10-time-series/timemixer.md) | 把同一条序列看成粗细不同的几个版本，季节从细到粗传，趋势从粗到细传。 |
+| ☐ | [TimeXer：区分主变量与外部变量](docs/algorithms/10-time-series/timexer.md) | 要预测的变量看得细，辅助变量看得粗，再用一个全局 Token 把两边接起来。 |
+| ☐ | [TTM：轻量级预训练混合器](docs/algorithms/10-time-series/ttm.md) | 不用注意力，只用小型 MLP 混合器，百万级参数也能做零样本和少样本预测。 |
+| ☐ | [Moirai：任意变量数的通用预测](docs/algorithms/10-time-series/moirai.md) | 把“多少个变量、什么频率”都变成可变输入，一个模型吃下所有数据集。 |
+| ☐ | [TimesFM：时序版 GPT](docs/algorithms/10-time-series/timesfm.md) | 用只有解码器的 Transformer 逐段续写时间序列，一次写出比输入段更长的一段。 |
+| ☐ | [Chronos 系列：从“数值当词”到分组注意力](docs/algorithms/10-time-series/chronos.md) | 第一代把数值离散成词表交给语言模型，第二代改成 Patch，并用分组注意力统一单变量、多变量和协变量。 |
+| ☐ | [Toto 2.0：连续块掩码加分位数头](docs/algorithms/10-time-series/toto.md) | 训练时遮住连续的一整块，让模型学会一次性补全整段未来。 |
+| ☐ | [TiRex：循环网络的回归](docs/algorithms/10-time-series/tirex.md) | 用 xLSTM 代替注意力，把未来当成“缺测值”，让记忆自己往前滚。 |
+
+### 表格学习
+
+| 学完 | 算法 | 一句话 |
+| :---: | --- | --- |
+| ☐ | [PLE 与 PLR：给数字做嵌入](docs/algorithms/20-tabular/numerical-embeddings.md) | 不要把一个数直接乘权重，先把它展开成一个向量，网络才容易学会阈值和突变。 |
+| ☐ | [RealMLP：把细节做对的 MLP](docs/algorithms/20-tabular/realmlp.md) | 结构仍是普通 MLP，靠一整套预处理、初始化和训练细节追近提升树。 |
+| ☐ | [TabM：一个网络里的 32 个 MLP](docs/algorithms/20-tabular/tabm.md) | 一次前向给出 k 份预测，各自算损失，推理时取平均。 |
+| ☐ | [ModernNCA：可学习的近邻投票](docs/algorithms/20-tabular/modernnca.md) | 学一个空间，让标签相同的样本靠在一起，然后按距离加权投票。 |
+| ☐ | [TabPFN：不训练就能预测的表格模型](docs/algorithms/20-tabular/tabpfn.md) | 在海量合成表格上学会“看训练集猜测试集”，遇到新表直接前向一次。 |
+| ☐ | [TabICL：先压成行，再看上下文](docs/algorithms/20-tabular/tabicl.md) | 把每行先压成一个固定长度的向量，再在行与行之间做上下文学习，规模因此能上到 50 万行。 |
+
+### 用户行为
+
+| 学完 | 算法 | 一句话 |
+| :---: | --- | --- |
+| ☐ | [PinnerFormer：预测未来 28 天而非下一步](docs/algorithms/30-user-behavior/pinnerformer.md) | 训练目标从“下一次点什么”换成“未来一段时间里会喜欢什么”，表示因此不容易过期。 |
+| ☐ | [HSTU 与 ULTRA-HSTU：生成式序列转导](docs/algorithms/30-user-behavior/hstu.md) | 去掉注意力里的 Softmax，保留“匹配了多少次”的强度，再用门控做特征交叉。 |
+| ☐ | [Alibaba LUM：三步式大用户模型](docs/algorithms/30-user-behavior/lum.md) | 先生成式预训练，再用“条件提问”取出用户兴趣，最后作为特征喂给原有排序模型。 |
+| ☐ | [Huawei GTS-LUM：电信大用户模型](docs/algorithms/30-user-behavior/gts-lum.md) | 把行为文本、关系图和资费表格先对齐融合，再交给小型语言模型建模用户序列。 |
+| ☐ | [NuFormer：金融行为基础模型](docs/algorithms/30-user-behavior/nuformer.md) | 把交易流水当作语言来预训练，再和表格模型融合，提升信用风险判断。 |
+| ☐ | [TAPES：先挑目标，再联合预测](docs/algorithms/30-user-behavior/tapes.md) | 不盲目预测所有原始字段，先试出对下游有用的预测目标，再让这些目标一起学。 |
+| ☐ | [RankMixer：不用注意力的特征混合](docs/algorithms/30-user-behavior/rankmixer.md) | 用一次无参数的“换座位”代替注意力，再给每个 Token 配自己的 FFN。 |
+| ☐ | [OneTrans：序列与特征交叉合一](docs/algorithms/30-user-behavior/onetrans.md) | 把行为序列和普通特征排成一条队，用同一个因果 Transformer 一起处理。 |
+| ☐ | [FAT：字段感知 Transformer](docs/algorithms/30-user-behavior/fat.md) | 让注意力知道“这是谁和谁在交互”，每对字段有自己的强度系数。 |
+| ☐ | [LAIN：照顾短历史用户](docs/algorithms/30-user-behavior/lain.md) | 把“历史有多长”作为条件告诉模型，让长短用户各得其所。 |
+| ☐ | [时间间隔编码与目标解耦（TIN / TdPE）](docs/algorithms/30-user-behavior/time-interval.md) | 用“距今多久”而不只是“倒数第几个”来衡量旧行为的影响，并让每类目标有自己的衰减曲线。 |
+| ☐ | [OneRec 与 PinRec：生成式推荐](docs/algorithms/30-user-behavior/generative-rec.md) | 不再一层层筛选，直接由模型生成推荐结果，还能指定想要的效果。 |
+| ☐ | [CoLES 与 MLEM：事件序列的对比学习](docs/algorithms/30-user-behavior/coles-mlem.md) | 从同一个用户身上截两段流水，让它们的表示相近，和别人的远离。 |
+| ☐ | [用户模型的规模规律：LLaTTE、Densing Law 与 SUM](docs/algorithms/30-user-behavior/scaling-laws.md) | 用户模型也能靠规模变强，前提是输入信息够丰富，并且系统扛得住。 |
+
+### 自监督
+
+| 学完 | 算法 | 一句话 |
+| :---: | --- | --- |
+| ☐ | [TimeMAE：可见与遮蔽分开编码](docs/algorithms/40-self-supervised/timemae.md) | 主编码器永远只看真实数据，“填空”交给另一个模块。 |
+| ☐ | [TimeDART：自回归加扩散](docs/algorithms/40-self-supervised/timedart.md) | 因果编码器记住过去，扩散解码器负责把加了噪声的下一段还原出来。 |
+| ☐ | [T-JEPA：表格上的潜空间预测](docs/algorithms/40-self-supervised/t-jepa.md) | 遮住一行里的一些列，用其余列去猜这些列的“含义”，而不是数值。 |
+| ☐ | [MTS-JEPA 与按间隔条件化的 T-JEPA](docs/algorithms/40-self-supervised/mts-jepa.md) | 在潜空间里预测“下一段时间”，一个同时看粗细两种粒度，一个可以指定跳过多长时间。 |
+| ☐ | [LeJEPA 与 SIGReg：有理论保证的防坍塌](docs/algorithms/40-self-supervised/lejepa.md) | 直接要求表示服从标准高斯分布，坍塌自然不可能发生，也就不需要 EMA 和停止梯度。 |
+
+### 世界模型与分布目标
+
+| 学完 | 算法 | 一句话 |
+| :---: | --- | --- |
+| ☐ | [HL-Gauss：把回归改成分类](docs/algorithms/50-world-models/hl-gauss.md) | 不直接预测一个数，而是预测它落在各个区间的概率，标签用小高斯抹开。 |
+| ☐ | [DreamerV3：在想象中学习](docs/algorithms/50-world-models/dreamerv3.md) | 先学一个能预测世界如何变化的模型，再在模型的“梦境”里训练策略。 |
+| ☐ | [TD-MPC2：不重建观测的世界模型](docs/algorithms/50-world-models/td-mpc2.md) | 只学对决策有用的潜状态，规划时在潜空间里试走几步再行动。 |
+| ☐ | [LeWorldModel：JEPA 式世界模型](docs/algorithms/50-world-models/leworldmodel.md) | 两个损失就能从像素端到端学会世界模型：预测下一潜状态，加上 SIGReg 防坍塌。 |
+
+### 优化、漂移与迁移
+
+| 学完 | 算法 | 一句话 |
+| :---: | --- | --- |
+| ☐ | [RevIN 与 SAN：先归一化，再还原](docs/algorithms/60-optimization-transfer/revin-san.md) | 把每条序列自己的均值和波动先拿走，让模型只学形状，最后再加回来。 |
+| ☐ | [LP-FT：先训头，再微调全身](docs/algorithms/60-optimization-transfer/lp-ft.md) | 新加的分类头是随机的，先单独把它训好，再解冻主干，避免一开始就把好特征冲坏。 |
+| ☐ | [可塑性丧失与 Shrink-and-Perturb](docs/algorithms/60-optimization-transfer/plasticity.md) | 网络训练久了会“学不动”新东西，把权重缩小一点、掺一点新随机数，可以恢复活力。 |
+| ☐ | [Local Redundancy：不用标签测可塑性](docs/algorithms/60-optimization-transfer/local-redundancy.md) | 给模型一批合成数据，看它“一步之内能改变多少”，以此估计还剩多少学习能力。 |
+| ☐ | [DeepHit：预测“什么时候发生”](docs/algorithms/60-optimization-transfer/deephit.md) | 直接输出事件在每个时间格发生的概率，并正确利用“到观察结束还没发生”的样本。 |
+| ☐ | [Sample Age：把样本新旧当作输入](docs/algorithms/60-optimization-transfer/sample-age.md) | 训练时告诉模型这条样本有多旧，预测时统一填 0，表示“就按现在来”。 |
+
+## 添加新算法
+
+复制 [模板](docs/template.md) 到对应家族的目录，填好后在上面的目录里加一行，并在[算法谱系](docs/genealogy.md)中补上它的来源。
+
+## 资料来源
+
+选题来自 [panel-lab 的算法调研地图](https://github.com/risogorrindo634-commits/panel-lab/blob/main/doc/algorithms/research-map.md)。哪些内容核对过原文、哪些还没有，见[谱系文档第六节](docs/genealogy.md#六核对原文时发现的出入)。

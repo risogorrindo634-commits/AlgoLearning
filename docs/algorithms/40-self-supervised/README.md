@@ -53,6 +53,6 @@ flowchart TB
 - **人工特征加提升树**。自监督的收益应在这之上计算。
 - 预训练数据同样要遵守时间切分，不能包含测试期。
 
-基础概念见 [自监督学习](../00-foundations/self-supervised.md)。
+基础概念见 [自监督学习](../00-foundations/ssl-paradigms.md)。
 
 [返回目录](../../../README.md)

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一层交叉里发生了什么</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, NM = ["活跃", "消费", "投诉"];
+Demo.mount({
+  title: "一层交叉里发生了什么", lead: "三个特征走过两层交叉。每层先用 W 把当前向量混合，再与最初的输入逐位相乘，最后加回自己。",
+  legend: [["a", "正"], ["b", "负"]],
+  controls: [{ id: "a", label: "活跃", min: -2, max: 2, step: .5, value: 1 }, { id: "b", label: "消费", min: -2, max: 2, step: .5, value: 2 }, { id: "c", label: "投诉", min: -2, max: 2, step: .5, value: -1 }, { id: "w", label: "W 里“活跃看消费”的权重", min: -1, max: 1, step: .25, value: .5 }], height: 330, hold: 1500,
+  frames({ a, b, c, w }) {
+    const x0 = [a, b, c], W1 = [[0, w, 0], [0, 0, 0], [-.5, 0, 0]], W2 = [[0, 0, .5], [0, 0, 0], [0, 0, 0]], mul = (W, x) => W.map(r => r.reduce((s, v, i) => s + v * x[i], 0)), h1 = mul(W1, x0), p1 = h1.map((v, i) => v * x0[i]), x1 = p1.map((v, i) => v + x0[i]), h2 = mul(W2, x1), p2 = h2.map((v, i) => v * x0[i]), x2 = p2.map((v, i) => v + x1[i]);
+    const S = (n, W, say) => ({ cols: [[x0, "输入 x0"], [h1, "W x"], [p1, "× x0"], [x1, "加回，x1"], [h2, "W x1"], [p2, "× x0"], [x2, "加回，x2"]].map((q, i) => i <= n ? q : [null, q[1]]), W, n, say });
+    return [S(0, W1, "三个特征的数值。W 的第一行第二列表示“活跃”这一位要看“消费”多少。"), S(1, W1, `第一层：用 W 混合。活跃这一位得到 ${fmt(w)} × ${fmt(b, 1)} = <b>${fmt(h1[0])}</b>。`), S(2, W1, `与最初的输入逐位相乘：${fmt(h1[0])} × ${fmt(a, 1)} = <b>${fmt(p1[0])}</b>。这一项就是 ${fmt(w)} × 活跃 × 消费，<b>二阶交叉</b>。`), S(3, W1, `加回自己，得到 <b>${fmt(x1[0])}</b>。一阶信息没有丢。`), S(4, W2, `第二层换了一个 W，活跃这一位改看投诉。投诉这一位里已经含有“投诉 × 活跃”。`), S(5, W2, `再乘一次 x0：<b>${fmt(p2[0])}</b>。其中包含 活跃 × 活跃 × 投诉，<b>三阶交叉</b>。`), S(6, W2, `最终活跃这一位是 <b>${fmt(x2[0])}</b>。每多一层，最高阶数加 1；每层始终乘最初的 x0，而不是乘自己。`)];
+  },
+  draw(g, s) { const w = Math.min(64, (g.W - 46) / 7), x0 = 44, y0 = 46, h = 40; NM.forEach((n, i) => g.text(n, 6, y0 + i * h + h / 2 - 1, { size: 12 })); s.cols.forEach(([v, n], j) => { g.text(n, x0 + j * w + w / 2, 28, { size: w < 50 ? 9 : 11, align: "center", c: j === s.n ? "ink" : "soft", bold: j === s.n }); NM.forEach((_, i) => v ? g.cell(x0 + j * w, y0 + i * h, w, h, v[i], 4, fmt(v[i], 1), 12) : g.rect(x0 + j * w, y0 + i * h, w - 2, h - 2, "shade", .5, 3)); if (j === s.n) g.box(x0 + j * w - 1, y0 - 2, w, 3 * h + 2, "ink", 1.5, 4); });
+    const y1 = 206, c = 34; g.text(s.n > 3 ? "第二层的 W" : "第一层的 W", x0, y1 - 14, { bold: true }); s.W.forEach((r, i) => { g.text(NM[i], 6, y1 + i * c + c / 2, { size: 12 }); r.forEach((v, j) => g.cell(x0 + j * 52, y1 + i * c, 52, c, v, 1, fmt(v), 12)); }); NM.forEach((n, j) => g.text(n, x0 + j * 52 + 25, y1 + 3 * c + 10, { size: 11, c: "soft", align: "center" })); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>每来一个事件，强度就跳一下</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, T = 20, EV = [1.5, 2.2, 2.6, 6.8, 11, 11.4, 11.7, 12.1, 16.5];
+Demo.mount({
+  title: "每来一个事件，强度就跳一下", lead: "强度可以理解为“此刻每天平均会来几次”。蓝点是已经发生的浏览。每发生一次，强度立刻改变，再随时间恢复。",
+  legend: [["b", "强度"], ["a", "已发生的事件"], ["soft", "基础强度"]],
+  controls: [{ id: "a", label: "一次事件的影响", min: -1, max: 1.5, step: .1, value: .8 }, { id: "d", label: "消退速度", min: .2, max: 3, step: .1, value: 1 }, { id: "m", label: "基础强度", min: .1, max: 1, step: .1, value: .3 }], height: 300, hold: 900,
+  frames({ a, d, m }) {
+    const raw = (t, n) => m + EV.slice(0, n).reduce((s, e) => s + (e <= t ? a * Math.exp(-d * (t - e)) : 0), 0), lam = (t, n) => Math.max(0, raw(t, n)), F = [], br = a / d;
+    for (let n = 0; n <= EV.length; n++) { const t = n ? EV[n - 1] : 0, pts = []; for (let i = 0; i <= 400; i++) pts.push([i / 400 * T, lam(i / 400 * T, n)]);
+      const now = lam(t + 1e-6, n), end = n === EV.length;
+      F.push({ n, pts, m, t, hold: end ? 3000 : undefined, say: n === 0 ? `还没有事件，强度停在基础值 <b>${fmt(m, 1)}</b>。` : `第 ${n} 次发生在第 ${fmt(t, 1)} 天，强度变为 <b>${fmt(now)}</b>。` + (end ? (a > 0 ? (br >= 1 ? `一次事件平均直接引出 ${fmt(br, 1)} 次后续，<b>不小于 1，事件会越滚越多</b>。` : `一次事件平均直接引出 ${fmt(br, 1)} 次后续，小于 1，过程是稳定的。`) : a < 0 ? "影响为负，来过之后反而安静一阵。直接相加会低于 0，这里只能硬截断，所以神经版本改用 softplus。" : "影响为 0，就是普通的泊松过程。") : "") }); }
+    return F;
+  },
+  draw(g, s) { const mx = Math.max(1, ...s.pts.map(p => p[1])) * 1.1, A = g.axes({ x: 38, y: 26, w: g.W - 56, h: 220, xd: [0, T], yd: [0, mx], xt: [0, 5, 10, 15], yt: [0, +(mx / 2).toPrecision(2)], title: "强度（次/天）", xl: "天" });
+    g.line([[A.X(0), A.Y(s.m)], [A.X(T), A.Y(s.m)]], "soft", 1.5, [5, 4]); const c = s.pts.filter(p => p[0] <= s.t + .01), r = s.pts.filter(p => p[0] >= s.t);
+    if (c.length > 1) g.line(c.map(p => [A.X(p[0]), A.Y(p[1])]), "b", 2.5); g.line(r.map(p => [A.X(p[0]), A.Y(p[1])]), "b", 2, [4, 4], .7); EV.forEach((e, i) => i < s.n && g.dot(A.X(e), A.Y(0), "a", i === s.n - 1 ? 7 : 5)); }
+});
+</script>
+</body>
+</html>

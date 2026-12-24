@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>交叉矩阵能压缩多少</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, F = 5, K = 4, D = F * K, NM = ["活跃", "消费", "城市", "机型", "投诉"];
+Demo.mount({
+  title: "交叉矩阵能压缩多少", lead: "W 按特征分块，颜色越深表示这两个特征的交叉越强。左边是完整矩阵，右边只用前几个方向近似。",
+  legend: [["a", "正"], ["b", "负"]],
+  controls: [{ id: "r", label: "真正有交叉的特征对数", min: 1, max: 8, step: 1, value: 3 }, { id: "z", label: "杂乱成分", min: 0, max: .5, step: .05, value: .15 }], height: w => Math.min(260, (w - 60) / 2) + 130, hold: 700,
+  frames({ r, z }) {
+    const g = rng(4), W = [...Array(D)].map(() => [...Array(D)].map(() => z * g.n() * .5)), pr = [[0, 1], [0, 4], [1, 2], [3, 4], [2, 3], [1, 4], [0, 3], [2, 4]].slice(0, r); pr.forEach(([i, j]) => { const u = [...Array(K)].map(() => g.n()), v = [...Array(K)].map(() => g.n()); for (let a = 0; a < K; a++) for (let b = 0; b < K; b++) W[i * K + a][j * K + b] += u[a] * v[b]; });
+    let R = W.map(q => q.slice()); const A = W.map(q => q.map(() => 0)), tot = W.flat().reduce((s, v) => s + v * v, 0), out = [], E = [1], snap = k => out.push({ W, A: A.map(q => q.slice()), k, E: E.slice() }); snap(0);
+    for (let k = 1; k <= 12; k++) { let v = [...Array(D)].map(() => g.n()), u; for (let i = 0; i < 80; i++) { u = R.map(q => q.reduce((s, x, j) => s + x * v[j], 0)); const n = Math.hypot(...u) || 1; u = u.map(x => x / n); v = v.map((_, j) => R.reduce((s, q, i) => s + q[j] * u[i], 0)); if (i < 79) { const m = Math.hypot(...v) || 1; v = v.map(x => x / m); } } R.forEach((q, i) => q.forEach((_, j) => { const d = u[i] * v[j]; A[i][j] += d; R[i][j] -= d; })); E.push(R.flat().reduce((s, x) => s + x * x, 0) / tot); snap(k); }
+    const ok = E.findIndex(e => e < .1); return out.map((o, i) => ({ ...o, ok, hold: i === 12 ? 3000 : undefined, say: `秩 <b>${o.k}</b>：参数 ${2 * D * o.k}（完整是 ${D * D}），丢失 <b>${fmt(o.E.at(-1) * 100, 0)}%</b> 的能量。${o.k === ok ? "到这里已保留九成以上。" : ""}${2 * D * o.k >= D * D ? "参数已不比完整矩阵少，再压缩就没有意义。" : ""}` }));
+  },
+  draw(g, s) { const S = Math.min(260, (g.W - 60) / 2), mx = 2; [["W", "完整的 W"], ["A", `秩 ${s.k} 的近似`]].forEach(([Q, n], q) => { const x0 = 34 + q * (S + 22), c = S / D; g.text(n, x0, 14, { bold: true }); g.rect(x0, 28, S, S, "shade", 1, 3); s[Q].forEach((r, i) => r.forEach((v, j) => Math.abs(v) > .02 && g.rect(x0 + j * c, 28 + i * c, c, c, v > 0 ? "a" : "b", Math.min(1, Math.abs(v) / mx)))); for (let i = 1; i < F; i++) { g.line([[x0, 28 + i * S / F], [x0 + S, 28 + i * S / F]], "line", 1); g.line([[x0 + i * S / F, 28], [x0 + i * S / F, 28 + S]], "line", 1); } if (!q) NM.forEach((n, i) => g.text(n, x0 - 4, 28 + (i + .5) * S / F, { size: 11, align: "right", c: "soft" })); });
+    const A = g.axes({ x: 34, y: S + 58, w: g.W - 52, h: 44, xd: [0, 12], yd: [0, 1], xt: [0, 4, 8], yt: [], title: "丢失的比例", xl: "秩" }); g.line(s.E.map((e, i) => [A.X(i), A.Y(e)]).concat(s.E.length < 2 ? [[A.X(0), A.Y(1)]] : []), "c", 2.5); g.dot(A.X(s.k), A.Y(s.E.at(-1)), "c", 5); }
+});
+</script>
+</body>
+</html>

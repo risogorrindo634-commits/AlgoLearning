@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeepHit 的似然怎样记账</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, T = 8, sm = z => { const m = Math.max(...z), e = z.map(v => Math.exp(v - m)), s = e.reduce((a, b) => a + b); return e.map(v => v / s); }, MK = [0, 3, 10, 30, 100, 300];
+Demo.mount({
+  title: "流失的人记一格，没流失的人记一片",
+  lead: "10 位特征相同的用户，共用一条“流失发生在第几个月”的分布，最后一格表示 8 个月之后。已流失的人要求命中那一格，被删失的人只要求发生在观察结束之后。删失者一半中途离场，一半观察满 8 个月。",
+  legend: [["b", "已流失"], ["c", "删失：只知道此时还没流失"], ["a", "模型给出的概率"]],
+  controls: [{ id: "n", label: "其中已流失人数", min: 0, max: 10, step: 1, value: 5 }, { id: "c", label: "一半删失者的离场月份", min: 1, max: 8, step: 1, value: 3 }, { id: "m", label: "删失样本", value: "ok", options: [["ok", "记剩余概率（正确）"], ["drop", "直接删掉"], ["never", "当作永不流失"]] }], height: 350, hold: 1300,
+  frames({ n, c, m }) { const ev = [2, 5, 3, 6, 4, 2, 7, 3, 5, 4].slice(0, n), ce = Array.from({ length: 10 - n }, (_, i) => i < (10 - n) / 2 ? c : 8); let z = Array(T + 1).fill(0); const F = []; for (let t = 0; t <= 300; t++) { const p = sm(z), g = Array(T + 1).fill(0); let L = 0, N = 0; ev.forEach(k => { L -= Math.log(p[k - 1]); N++; for (let i = 0; i <= T; i++) g[i] += p[i] - (i === k - 1 ? 1 : 0); }); if (m !== "drop") ce.forEach(k => { const a = m === "never" ? T : k, S = p.slice(a).reduce((x, y) => x + y, 0); L -= Math.log(S + 1e-12); N++; for (let i = 0; i <= T; i++) g[i] += p[i] - (i >= a ? p[i] / S : 0); }); if (MK.includes(t)) { const cum = 1 - p[T]; F.push({ p, ev, ce, m, t, hold: t === 300 ? 4800 : undefined, say: `第 ${t} 步。平均损失 ${fmt(N ? L / N : 0, 3)}，8 个月内流失的概率 <b>${fmt(cum * 100, 0)}%</b>。${t === 300 ? N === 0 ? "没有可用的样本。" : m === "drop" ? "删掉删失样本后，模型以为所有人都会流失，风险严重偏高。" : m === "never" ? "把“还没看到”当成“不会发生”，流失概率正好等于已流失人数的比例，偏低。" : `中途离场的人只说明“那时还没流失”，之后的风险由仍在观察的人来估计。已流失的占全部 10 人的 ${n * 10}%，估计值不低于它，因为离场者之后也可能流失。` : ""}` }); } if (N) z = z.map((v, i) => v - 1.5 * g[i] / N); } return F; },
+  draw(g, s, p, t) { const w = (g.W - 56) / (T + 1), X = i => 44 + i * w, A = g.axes({ x: 44, y: 28, w: g.W - 56, h: 150, xd: [0, T + 1], yd: [0, 1], yt: [0, .5, 1], title: `模型的分布（第 ${s.t} 步）` }); s.p.forEach((v, i) => { const q = Demo.lerp(p.p[i], v, t); g.rect(X(i) + 2, A.Y(q), w - 4, A.Y(0) - A.Y(q), "a", i === T ? .45 : .9, 2); g.text(fmt(q), X(i) + w / 2, A.Y(q) - 8, { size: 11, align: "center" }); g.text(i === T ? (w > 50 ? "8 月后" : "之后") : i + 1, X(i) + w / 2, 194, { size: 12, align: "center", c: "soft" }); }); g.text("用户", 6, 218, { size: 12, c: "soft" }); [...s.ev.map(k => [k, 1]), ...s.ce.map(k => [k, 0])].forEach(([k, e], i) => { const y = 218 + i * 12.5, off = !e && s.m === "drop"; g.line([[X(0), y], [X(k), y]], "line", 2); if (e) g.dot(X(k - 1) + w / 2, y, "b", 5); else if (s.m === "never") g.rect(X(T) + 2, y - 4, w - 4, 8, "c", .9, 2); else { g.rect(X(k) + 2, y - 4, X(T + 1) - X(k) - 4, 8, "c", off ? .12 : .75, 2); } }); }
+});
+</script>
+</body>
+</html>

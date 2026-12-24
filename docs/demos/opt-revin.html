@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RevIN 与 SAN 怎样还原</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, L = 96, H = 48, S = 24, T0 = 144;
+const mean = v => v.reduce((a, b) => a + b, 0) / v.length, sd = v => { const m = mean(v); return Math.sqrt(mean(v.map(q => (q - m) ** 2))) + 1e-6; }, ext = v => { const n = v.length, mx = (n - 1) / 2, m = mean(v), b = v.reduce((s, q, i) => s + (i - mx) * (q - m), 0) / v.reduce((s, _, i) => s + (i - mx) ** 2, 0); return k => m + b * (n - 1 + k - mx); };
+Demo.mount({
+  title: "拿走水平和波动，预测形状，再加回来",
+  lead: "历史 96 步，预测未来 48 步。形状预测一律用“照搬 24 步前”，三种做法只在归一化上不同，方便看清还原这一步。SAN 的统计量用各片的线性外推代替小网络。",
+  legend: [["ink", "真实"], ["b", "RevIN：沿用历史统计量"], ["a", "SAN：先预测未来统计量"]],
+  controls: [{ id: "tr", label: "趋势强度", min: 0, max: 2, step: .25, value: 1 }, { id: "am", label: "波动增长", min: 0, max: 2, step: .25, value: .5 }, { id: "nz", label: "随机起伏", min: 0, max: 1, step: .1, value: .1 }], height: 350, hold: 1900,
+  frames({ tr, am, nz }) { const mk = s => { const r = rng(s); let w = 0; return Array.from({ length: T0 }, (_, t) => { w += nz * .35 * r.n(); return tr * .03 * t + (1 + am * t / 96) * Math.sin(6.283 * t / 24) + w + .1 * r.n(); }); }, go = x => { const h = x.slice(0, L), m = mean(h), s = sd(h), z = h.map(v => (v - m) / s), rev = Array.from({ length: H }, (_, k) => z[L - S + k % S] * s + m), sl = [0, 1, 2, 3].map(i => h.slice(i * S, i * S + S)), ms = sl.map(mean), ss = sl.map(sd), em = ext(ms), es = ext(ss), q = sl[3].map(v => (v - ms[3]) / ss[3]), san = Array.from({ length: H }, (_, k) => { const j = 1 + Math.floor(k / S); return q[k % S] * Math.max(.05, es(j)) + em(j); }), er = p => mean(p.map((v, k) => (v - x[L + k]) ** 2)); return { m, s, z, rev, q, ms, ss, em, es, san, e: [er(rev), er(san)] }; }, x = mk(3), R = go(x), A = Array.from({ length: 200 }, (_, i) => go(mk(50 + i)).e), av = [0, 1].map(i => mean(A.map(a => a[i]))), B = { x, R }; return [{ ...B, n: 0, say: `RevIN 对整段历史算出均值 ${fmt(R.m)}、标准差 ${fmt(R.s)}。` }, { ...B, n: 1, say: "归一化之后，模型只看到形状。水平是 100 还是 200，对它没有区别。" }, { ...B, n: 2, say: `RevIN 用<b>历史</b>的均值和标准差还原。误差 ${fmt(R.e[0])}。${tr > 0 ? "未来的水平已经升高，它却回到了历史中心。" : ""}` }, { ...B, n: 3, say: `SAN 每 24 步算一组统计量：均值 ${R.ms.map(v => fmt(v, 1)).join("、")}，标准差 ${R.ss.map(v => fmt(v, 1)).join("、")}。再预测未来两片。` }, { ...B, n: 4, hold: 4600, say: `SAN 误差 ${fmt(R.e[1])}。200 条序列平均：RevIN <b>${fmt(av[0])}</b>，SAN <b>${fmt(av[1])}</b>。${av[1] < av[0] * .95 ? "水平和波动有规律地变化时，预测统计量更好。" : av[1] > av[0] * 1.05 ? "统计量的变化没有规律，外推反而放大误差。沿用历史更稳。" : "两者相当。"}` }]; },
+  draw(g, s) { const { x, R } = s, w = g.W - 46; if (s.n === 1) { const A = g.axes({ x: 36, y: 28, w, h: 280, xd: [0, T0], yd: [-3, 3], yt: [-2, 0, 2], xt: [0, 24, 48, 72, 96, 120, 144], title: "归一化后的历史" }); g.line(R.z.map((v, t) => [A.X(t), A.Y(v)]), "c", 2.4); return; } const all = [...x, ...R.rev, ...R.san], lo = Math.min(...all) - .4, hi = Math.max(...all) + .4, st = (hi - lo) > 12 ? 5 : 2, A = g.axes({ x: 36, y: 28, w, h: 280, xd: [0, T0], yd: [lo, hi], yt: Array.from({ length: 12 }, (_, i) => (Math.ceil(lo / st) + i) * st).filter(v => v < hi), xt: [0, 24, 48, 72, 96, 120, 144], title: "序列" }); g.rect(A.X(L), 28, A.X(T0) - A.X(L), 280, "shade", .7); g.text("要预测的部分", A.X(120), 40, { size: 12, align: "center", c: "soft" }); g.line(x.map((v, t) => [A.X(t), A.Y(v)]), "ink", 1.8); const bd = (a, b, m, q, c) => { const y1 = A.Y(m + q), y2 = A.Y(m - q); g.rect(A.X(a), y1, A.X(b) - A.X(a), y2 - y1, c, .18); g.line([[A.X(a), A.Y(m)], [A.X(b), A.Y(m)]], c, 2); }; if (s.n === 0 || s.n === 2) bd(0, L, R.m, R.s, "b"); if (s.n === 2) bd(L, T0, R.m, R.s, "b"); if (s.n >= 3) { [0, 1, 2, 3].forEach(i => bd(i * S, i * S + S, R.ms[i], R.ss[i], "a")); [1, 2].forEach(j => bd(L + (j - 1) * S, L + j * S, R.em(j), Math.max(.05, R.es(j)), "a")); } if (s.n >= 2) g.line(R.rev.map((v, k) => [A.X(L + k), A.Y(v)]), "b", 2.6); if (s.n >= 4) g.line(R.san.map((v, k) => [A.X(L + k), A.Y(v)]), "a", 2.6); }
+});
+</script>
+</body>
+</html>

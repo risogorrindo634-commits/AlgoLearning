@@ -219,7 +219,7 @@ timeline
 | TabArena 证实了按时间切分的结论 | 按时间切分的结论来自 **TabReD**（arXiv:2406.19380）。TabArena（arXiv:2506.16791）明确排除了带时间依赖的数据 |
 | CoLES / EBES 的 R² 引用 arXiv:2603.15713 | 该论文研究的是事件序列的嵌入感知特征发现，其中测得 CoLES 时间动态 R² 约 0.33；读到的部分未提及 EBES |
 
-**核对范围**：基础构件一族的 XGBoost、LightGBM、CatBoost、Transformer、Gated DeltaNet、BatchEnsemble、MAE、I-JEPA 均对照过论文，其中 XGBoost、LightGBM 与 scikit-learn 提升树的手写实现和官方库逐点比对过。时间序列一族的 PatchTST、iTransformer、TimeMixer、TimeXer、TTM、Moirai、TimesFM、Chronos 的结构与消融数字也对照过论文。Chronos-2、Toto 2.0、TiRex、TabM、TabICL、PinnerFormer、ULTRA-HSTU、LUM、GTS-LUM、NuFormer、TAPES、RankMixer、OneTrans、FAT、LAIN、TIN/TdPE、Densing Law、TimeMAE、TimeDART、T-JEPA、MTS-JEPA、LeWorldModel、Local Redundancy 对照过论文正文（少数长文只读到前面大部分）。LeJEPA、LLaTTE、SUM、OneRec、PinRec 只对照过摘要，TimesFM 3.0 只对照过模型页。其余算法依据通行认识和调研地图撰写，附有原文链接，尚未逐条核对。
+**核对范围**：基础构件一族的 XGBoost、LightGBM、CatBoost、Transformer、Gated DeltaNet、BatchEnsemble、MAE、I-JEPA 均对照过论文，其中 XGBoost、LightGBM 与 scikit-learn 提升树的手写实现和官方库逐点比对过。时间序列一族的 PatchTST、iTransformer、TimeMixer、TimeXer、TTM、Moirai、TimesFM、Chronos 的结构与消融数字也对照过论文。Chronos-2、Toto 2.0、TiRex、TabM、TabICL、PinnerFormer、ULTRA-HSTU、LUM、GTS-LUM、NuFormer、TAPES、RankMixer、OneTrans、FAT、LAIN、TIN/TdPE、Densing Law、TimeMAE、TimeDART、T-JEPA、MTS-JEPA、LeWorldModel、Local Redundancy、SAN、LP-FT、Shrink-and-Perturb 对照过论文正文（少数长文只读到前面大部分）。LeJEPA、LLaTTE、SUM、OneRec、PinRec 只对照过摘要，TimesFM 3.0 只对照过模型页。其余算法依据通行认识和调研地图撰写，附有原文链接，尚未逐条核对。
 
 **未单独成篇**：Sundial、Time-MoE、ContiFormer、Neural Hawkes 等在调研地图中只被简要提及；TabReD、TabArena、EBES 是评测基准而不是算法。
 

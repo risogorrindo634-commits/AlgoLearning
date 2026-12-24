@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自采样梯度量的是什么</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, K = 5, H = 16, Z = [1.4, .3, -.2, -.6, -.9], h0 = (() => { const r = rng(5); return Array.from({ length: H }, () => Math.abs(r.n())); })();
+Demo.mount({
+  title: "拆开梯度范数：不确定性乘以特征",
+  lead: "只看最后一层：p 是输出概率，h 是 16 个神经元的激活。标签 y 按 p 自己抽，梯度的平方范数是 ‖p − e_y‖² · ‖h‖²。",
+  legend: [["a", "输出概率 p"], ["b", "神经元激活 h"], ["c", "单次抽样的梯度范数"], ["ink", "期望"]],
+  controls: [{ id: "c", label: "自信程度（logit 倍数）", min: 0, max: 6, step: .5, value: 1 }, { id: "d", label: "死神经元 %", min: 0, max: 100, step: 10, value: 0 }, { id: "f", label: "特征的大小", min: .25, max: 3, step: .25, value: 1 }], height: 340, hold: 1100,
+  frames({ c, d, f }) { const e = Z.map(z => Math.exp(c * z)), S = e.reduce((a, b) => a + b), p = e.map(v => v / S), al = Math.round(H * (1 - d / 100)), h = h0.map((v, i) => i < al ? v * f : 0), hh = h.reduce((s, v) => s + v * v, 0), gy = Array.from({ length: K }, (_, y) => p.reduce((s, v, k) => s + (v - (k === y ? 1 : 0)) ** 2, 0)), un = 1 - p.reduce((s, v) => s + v * v, 0), E = un * hh, U = gy.reduce((a, b) => a + b) / K * hh, r = rng(9), F = []; let sum = 0; const G = []; [1, 2, 3, 5, 10, 25, 60, 200].forEach((n, i) => { while (G.length < n) { let u = r.u(), y = 0; while (y < K - 1 && (u -= p[y]) > 0) y++; const v = gy[y] * hh; G.push(v); sum += v; } F.push({ p, h, G: G.slice(), E, U, n, hold: i === 7 ? 4800 : undefined, say: `抽 ${n} 次标签，平均 ${fmt(sum / n)}。${i === 7 ? `理论期望 (1 − Σp²)·‖h‖² = ${fmt(un)} × ${fmt(hh, 1)} = <b>${fmt(E)}</b>。如果改用均匀随机标签，则是 ${fmt(U)}。${hh === 0 ? "神经元全部死亡，最后一层没有任何可调之处。" : un < .2 ? "模型过分自信，自己抽的标签几乎总是它已经相信的答案，梯度很小；随机标签的梯度反而很大，反映的是标签有多离谱。" : d >= 50 ? "死神经元不贡献梯度，可调的余地变小。" : f > 1.5 ? "特征变大，梯度也按平方变大，但这未必代表学习能力更强。" : "输出还不确定、特征还活跃，一步能带来较大改变。"}` : ""}` }); }); return F; },
+  draw(g, s) { const w = g.W * .3 - 16, y = 30, h = 120; g.text("p", 10, 14, { bold: true }); s.p.forEach((v, k) => { const b = w / K; g.rect(10 + k * b, y, b - 4, h, "shade", .7, 3); g.rect(10 + k * b, y + h * (1 - v), b - 4, h * v, "a", .9, 3); }); const x = g.W * .3 + 10, W = g.W * .7 - 20, b = W / H; g.text("h（16 个神经元）", x, 14, { bold: true, size: 13 }); s.h.forEach((v, k) => { g.rect(x + k * b, y, b - 3, h, "shade", .7, 2); const q = Math.min(1, v / 4); g.rect(x + k * b, y + h * (1 - q), b - 3, h * q, "b", .9, 2); }); const M = Math.max(1, ...s.G, s.E) * 1.15, A = g.axes({ x: 46, y: 196, w: g.W - 62, h: 110, xd: [0, 200], yd: [0, M], yt: [0, Math.round(M / 1.15)], xt: [0, 50, 100, 150, 200], title: "每次抽样的 ‖∇‖²" }); s.G.forEach((v, i) => g.dot(A.X(i + .5), A.Y(v), "c", 2.6)); g.line([[A.X(0), A.Y(s.E)], [A.X(200), A.Y(s.E)]], "ink", 2, [5, 4]); }
+});
+</script>
+</body>
+</html>

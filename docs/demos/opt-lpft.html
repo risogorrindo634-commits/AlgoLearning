@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LP-FT：随机头怎样推歪特征</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, MK = [0, 5, 20, 60, 150, 400, 1200];
+Demo.mount({
+  title: "随机头怎样把好特征推歪",
+  lead: "二维输入，真实答案只取决于方向 b。预训练特征 w 已经接近 b。训练数据只落在一条斜线上（灰带），所以沿这条线上的误差可以靠“改头”消除，也可以靠“改特征”消除。",
+  legend: [["ink", "真实方向 b"], ["a", "特征方向 w"], ["b", "整体预测 h·w"]],
+  controls: [{ id: "m", label: "训练方式", value: "ft", options: [["ft", "直接全量微调"], ["lpft", "先训头再微调"], ["lp", "只训头"]] }, { id: "h0", label: "随机头的初值", min: -2, max: 2, step: .25, value: -1 }, { id: "dev", label: "预训练特征的偏差（度）", min: 0, max: 60, step: 5, value: 10 }, { id: "q", label: "特征学习率 / 头学习率", min: 0, max: 2, step: .1, value: 1 }], height: W => W < 560 ? 520 : 310, hold: 1100,
+  frames({ m, h0, dev, q }) { const u = [Math.cos(.55), Math.sin(.55)], b = [1, 0], a0 = dev * Math.PI / 180; let w = [Math.cos(a0), Math.sin(a0)], h = m === "ft" ? h0 : (u[0] * b[0]) / (u[0] * w[0] + u[1] * w[1]); const w0 = w.slice(), F = []; for (let t = 0; t <= 1200; t++) { if (MK.includes(t)) { const d = [h * w[0] - b[0], h * w[1] - b[1]], id = (d[0] * u[0] + d[1] * u[1]) ** 2 / (u[0] ** 2), ood = (d[0] ** 2 + d[1] ** 2); F.push({ w: w.slice(), h, id, ood, t, u, w0 }); } const e = h * (w[0] * u[0] + w[1] * u[1]) - u[0], gh = e * (w[0] * u[0] + w[1] * u[1]), gw = [e * h * u[0], e * h * u[1]]; if (m === "lp") continue; h -= .05 * gh; w = [w[0] - .05 * q * gw[0], w[1] - .05 * q * gw[1]]; } return F.map((f, k) => ({ ...f, F, k, hold: k === 6 ? 4600 : undefined, say: `第 ${f.t} 步。训练分布内误差 <b>${fmt(f.id, 3)}</b>，所有方向上的误差 <b>${fmt(f.ood, 3)}</b>，头 ${fmt(f.h)}，特征移动 ${fmt(Math.hypot(f.w[0] - w0[0], f.w[1] - w0[1]))}。${k === 6 ? f.id > .01 && m !== "lp" ? "还没有收敛。" : f.ood > .3 ? "分布内完全正确，但整体预测偏离了真实方向。训练数据看不到的那个方向上，错误没有任何信号去纠正。" : m === "lpft" ? "头一开始就合适，误差很小，梯度也很小，特征几乎没动。" : m === "lp" ? "特征完全不动，好坏取决于预训练特征的偏差。" : "这一组设置下，最终方向恰好接近真实方向，伤害不大。换一个头的初值再看。" : ""}` })); },
+  draw(g, s, p, t) { const nar = g.W < 560, z = 260, k = z / 4.6, C = q => [10 + z / 2 + q[0] * k, 28 + z / 2 - q[1] * k], L = i => Demo.lerp(p.w[i], s.w[i], t), w = [L(0), L(1)], h = Demo.lerp(p.h, s.h, t); g.text(`输入空间（第 ${s.t} 步）`, 10, 12, { bold: true }); g.rect(10, 28, z, z, "shade", .5, 4); g.line([C([-2.2 * s.u[0], -2.2 * s.u[1]]), C([2.2 * s.u[0], 2.2 * s.u[1]])], "soft", 12, [], .3); const O = C([0, 0]), ar = (v, c, l) => { const q = C(v.map(a => Math.max(-2.2, Math.min(2.2, a)))); g.arrow(...O, ...q, c, l); }; ar([1, 0], "ink", 4); ar(s.w0, "soft", 2); ar(w, "a", 3); ar([w[0] * h, w[1] * h], "b", 3); g.text("训练数据所在的线", ...C([.35, 1.75]), { size: 12, c: "soft" }); const x = nar ? 40 : z + 60, y = nar ? 326 : 28, W = g.W - x - 14, M = Math.max(.2, ...s.F.map(f => Math.max(f.ood, f.id))) * 1.08, A = g.axes({ x, y, w: W, h: nar ? 150 : 230, xd: [0, 6], yd: [0, M], yt: [0, Math.round(M * 5) / 10], title: "误差：蓝为分布内，橙为所有方向" }); MK.forEach((v, i) => g.text(v, A.X(i), A.y + A.h + 14, { size: 11, align: "center", c: "soft" })); [["id", "a"], ["ood", "b"]].forEach(([n, c]) => { const P = s.F.slice(0, s.k + 1).map((f, i) => [A.X(i), A.Y(f[n])]); g.line(P, c, 2.6); P.forEach(q => g.dot(...q, c, 4)); }); }
+});
+</script>
+</body>
+</html>

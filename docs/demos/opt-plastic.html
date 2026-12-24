@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>连续学很多任务</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="plastic.js"></script>
+<script>
+const { rng, fmt } = Demo, { init, task, adam, norm, fit } = Plastic, TK = 40, cache = {}, nm = { none: "什么都不做", l2: "L2 正则", sp: "收缩扰动", reset: "每次重置" };
+const run = (k, lr) => cache[[k, lr]] ??= (() => { const r = rng(3); let p = init(r), o = adam(lr); const F = []; for (let t = 0; t < TK; t++) { if (t && (k === "sp" || k === "reset")) { const q = init(r), a = k === "sp" ? .6 : 0; p = p.map((v, i) => a * v + (1 - a) * q[i]); o = adam(lr); } const e = fit(p, task(500 + t), 120, o, k === "l2" ? 1e-3 : 0, r); F.push({ acc: e.acc, dead: e.dead, w: norm(p) }); } return F; })();
+Demo.mount({
+  title: "一个网络连续学 40 个任务",
+  lead: "每个任务都是 48 个新样本配随机标签，只能靠记忆，难度始终相同。每个任务训练 120 步。如果网络一直有学习能力，准确率应当保持不变。",
+  legend: [["b", "什么都不做"], ["a", "所选的补救办法"]],
+  controls: [{ id: "k", label: "补救办法", value: "sp", options: [["l2", "L2 正则"], ["sp", "收缩扰动（λ=0.6）"], ["reset", "每次重置"]] }, { id: "lr", label: "学习率", value: "0.02", options: [["0.005", "0.005"], ["0.02", "0.02"], ["0.05", "0.05"]] }], height: W => W < 560 ? 560 : 330, hold: 900,
+  frames({ k, lr }) { const A = run("none", +lr), B = run(k, +lr), av = (F, a, b, q) => F.slice(a, b).reduce((s, f) => s + f[q], 0) / (b - a); return [5, 10, 15, 20, 25, 30, 35, 40].map(n => ({ A, B, n, k, hold: n === 40 ? 4800 : undefined, say: `学完 ${n} 个任务。最近 5 个的准确率：什么都不做 <b>${fmt(av(A, n - 5, n, "acc") * 100, 0)}%</b>，${nm[k]} <b>${fmt(av(B, n - 5, n, "acc") * 100, 0)}%</b>。死神经元 ${fmt(av(A, n - 5, n, "dead") * 100, 0)}% 对 ${fmt(av(B, n - 5, n, "dead") * 100, 0)}%。${n === 40 ? av(A, 0, 5, "acc") - av(A, 35, 40, "acc") > .1 ? "任务难度没有变，变的是网络自己。" : "这个学习率下，可塑性没有明显下降。" : ""}` })); },
+  draw(g, s) { const nar = g.W < 560, Q = [["acc", "任务末准确率", 1, [0, .5, 1]], ["dead", "死神经元比例", null, null], ["w", "权重范数", null, null]], w = nar ? g.W - 50 : (g.W - 130) / 3, h = nar ? 130 : 240; Q.forEach(([q, n, M, yt], i) => { const x = nar ? 40 : 34 + i * (w + 42), y = nar ? 28 + i * 180 : 28, mx = M ?? Math.max(.1, ...s.A.map(f => f[q]), ...s.B.map(f => f[q])) * 1.1, R = v => mx > 5 ? Math.round(v) : Math.round(v * 10) / 10, A = g.axes({ x, y, w, h, xd: [1, 40], yd: [0, mx * (M ? 1.03 : 1)], yt: yt ?? [0, R(mx / 2), R(mx * .95)], xt: [1, 20, 40], title: n }); [["A", "b"], ["B", "a"]].forEach(([k, c]) => g.line(s[k].slice(0, s.n).map((f, t) => [A.X(t + 1), A.Y(f[q])]), c, 2.2)); }); }
+});
+</script>
+</body>
+</html>

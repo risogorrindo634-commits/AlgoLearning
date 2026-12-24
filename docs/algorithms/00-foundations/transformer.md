@@ -39,7 +39,7 @@
 
 ### 3. 为什么除以 $\sqrt{d_k}$
 
-设 $q,k$ 的各维独立、均值 0、方差 1，则 $\mathrm{Var}(q^\top k)=\sum_i\mathrm{Var}(q_ik_i)=d_k$。维度越高，分数的波动越大，Softmax 越接近只选一个。Softmax 的雅可比矩阵是 $\mathrm{diag}(p)-pp^\top$，$p$ 接近 one-hot 时它趋近于 0，梯度传不回来。除以 $\sqrt{d_k}$ 使方差恒为 1。
+设 $q,k$ 的各维独立、均值 0、方差 1，则 $\mathrm{Var}(q^\top k)=\sum_i\mathrm{Var}(q_ik_i)=d_k$。维度越高，分数的波动越大，Softmax 越接近只选一个。Softmax 的雅可比矩阵是 $\mathrm{diag}(p)-pp^\top$， $p$ 接近 one-hot 时它趋近于 0，梯度传不回来。除以 $\sqrt{d_k}$ 使方差恒为 1。
 
 直接测量：
 
@@ -104,11 +104,11 @@ flowchart TB
 
 ## 手算例子
 
-两个 Token，$d_k=1$，$Q=[1,2]^\top$，$K=[1,0]^\top$，$V=[10,20]^\top$，不加掩码。
+两个 Token， $d_k=1$， $Q=[1,2]^\top$， $K=[1,0]^\top$， $V=[10,20]^\top$，不加掩码。
 
 - 分数 $QK^\top=\begin{bmatrix}1&0\\2&0\end{bmatrix}$。
-- 第一行 Softmax：$[0.731,0.269]$，输出 $0.731\times10+0.269\times20=12.69$。
-- 第二行 Softmax：$[0.881,0.119]$，输出 $11.19$。
+- 第一行 Softmax： $[0.731,0.269]$，输出 $0.731\times10+0.269\times20=12.69$。
+- 第二行 Softmax： $[0.881,0.119]$，输出 $11.19$。
 - 加因果掩码后，第一个 Token 只能看自己，输出变为 10，第二个不变。
 
 ## 多头注意力
@@ -118,7 +118,7 @@ flowchart TB
 | 步骤 | 形状 | 含义 |
 | --- | --- | --- |
 | 输入 $X$ | $n\times d$ | 每行一个 Token |
-| $Q,K,V$ | $h\times n\times d_k$，$d_k=d/h$ | 每个头各有一套投影 |
+| $Q,K,V$ | $h\times n\times d_k$， $d_k=d/h$ | 每个头各有一套投影 |
 | $QK^\top$ | $h\times n\times n$ | 第 $i$ 行是位置 $i$ 对所有位置的打分 |
 | 权重乘 $V$ | $h\times n\times d_k$ | 每个头取回的信息 |
 | 拼接后投影 | $n\times d$ | 混合各头，回到原宽度 |

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LAIN 的长度温度</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, r = rng(9), S = Array.from({ length: 40 }, () => r.u() < .25 ? 3 + r.n() * .6 : r.n() * .8), gini = w => { const s = [...w].sort((a, b) => a - b), n = s.length; return s.reduce((a, v, i) => a + (2 * (i + 1) - n - 1) * v, 0) / n; };
+Demo.mount({
+  title: "历史越短，注意力越应该放平",
+  lead: "同一套分数，用户的历史从 3 条增加到 40 条。温度 τ 由历史长度决定，长历史时回到 1，与标准注意力相同。",
+  legend: [["a", "标准注意力"], ["b", "长度调制后"]],
+  controls: [{ id: "g", label: "调制幅度 γ", min: 0, max: 8, step: .5, value: 3 }, { id: "L0", label: "平均长度 L₀", min: 5, max: 35, step: 1, value: 15 }, { id: "b", label: "过渡快慢 β", min: .05, max: 1, step: .05, value: .3 }], height: 380, hold: 1100,
+  frames({ g, L0, b }) { const tau = L => 1 + g / (1 + Math.exp(b * (L - L0))), Ls = [3, 5, 8, 12, 16, 20, 30, 40]; return Ls.map((L, i) => { const f = t => { const e = S.slice(0, L).map(v => Math.exp(v / Math.sqrt(t))), q = e.reduce((x, y) => x + y); return e.map(v => v / q); }, A = f(1), B = f(tau(L)); return { A, B, L, t: tau(L), curve: Array.from({ length: 41 }, (_, k) => tau(k)), g, hold: i === Ls.length - 1 ? 3800 : undefined, say: `历史 ${L} 条，τ = <b>${fmt(tau(L))}</b>。最大一条的权重从 ${fmt(Math.max(...A) * 100, 0)}% 变为 <b>${fmt(Math.max(...B) * 100, 0)}%</b>，基尼系数从 ${fmt(gini(A))} 变为 ${fmt(gini(B))}。${L <= 5 ? "只有几条行为时，不再把判断押在一条上。" : tau(L) < 1.1 ? "历史足够长，几乎不做调整。" : ""}` }; }); },
+  draw(g, s) { const w = g.W - 46, M = Math.max(...s.A, ...s.B), A = g.axes({ x: 36, y: 26, w, h: 160, xd: [0, 40], yd: [0, M * 1.05], yt: [0, +(M / 2).toFixed(2), +M.toFixed(2)], xt: [0, 10, 20, 30, 40], title: "每条行为分到的权重" }), c = w / 40; s.A.forEach((v, i) => { g.rect(A.X(i) + c * .08, A.Y(v), c * .4, A.Y(0) - A.Y(v), "a", 1, 1); g.rect(A.X(i) + c * .5, A.Y(s.B[i]), c * .4, A.Y(0) - A.Y(s.B[i]), "b", 1, 1); }); const B = g.axes({ x: 36, y: 248, w, h: 90, xd: [0, 40], yd: [0, 1.15 * (1 + Math.max(1, s.g))], yt: [0, 1, 1 + s.g].filter((v, i, a) => a.indexOf(v) === i), xt: [0, 10, 20, 30, 40], title: "温度 τ 随历史长度的变化" }); g.line(s.curve.map((v, k) => [B.X(k), B.Y(v)]), "soft", 2.4); g.dot(B.X(s.L), B.Y(s.t), "b", 7); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LUM 的分组查询掩码</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, D = 6;
+Demo.mount({
+  title: "一次前向，回答好几个问题",
+  lead: "历史 Token 后面并排放多个查询。动图里真的算了一层注意力，用来检查：并排提问与单独提问，答案是否相同。",
+  legend: [["a", "可见"], ["b", "查询之间的可见格"]],
+  controls: [{ id: "H", label: "历史 Token 数", min: 4, max: 14, step: 1, value: 8 }, { id: "Q", label: "查询个数", min: 2, max: 6, step: 1, value: 4 }, { id: "leak", label: "改用普通因果掩码", value: false }], height: W => Math.min(W - 60, 330) + 96, hold: 1500,
+  frames({ H, Q, leak }) { const r = rng(4), n = H + Q, V = (m) => Array.from({ length: n }, () => Array.from({ length: m }, () => r.n())), q = V(D), k = V(D), v = V(D), see = (i, j) => j <= i && (i < H || j < H || i === j || leak), out = (i, vis) => { const s = k.map((x, j) => vis(j) ? Math.exp(x.reduce((a, b, d) => a + b * q[i][d], 0) / Math.sqrt(D)) : 0), S = s.reduce((a, b) => a + b); return v[0].map((_, d) => s.reduce((a, w, j) => a + w * v[j][d], 0) / S); }, F = [{ H, Q, n, see, row: -1, d: [], say: `历史 ${H} 个 Token 用普通因果掩码。它们看不到任何查询，所以只需编码一次。` }], d = []; for (let a = 0; a < Q; a++) { const i = H + a, X = out(i, j => see(i, j)), Y = out(i, j => j < H || j === i); d.push(Math.max(...X.map((x, t) => Math.abs(x - Y[t])))); F.push({ H, Q, n, see, row: i, d: [...d], say: `第 ${a + 1} 个查询能看到全部历史和自己${leak && a ? `，还看到了前面 ${a} 个查询` : ""}。与单独提问的最大差别：<b>${fmt(d[a], 3)}</b>。` }); } const one = Q * (H + 1) * (H + 2) / 2, all = H * (H + 1) / 2 + Q * (H + 1); F.push({ H, Q, n, see, row: -1, d, hold: 3500, say: `${leak ? "<b>掩码用错了</b>：答案取决于同时问了哪些问题、按什么顺序问。" : "所有查询的答案与单独提问完全一致。"}需要的注意力格数：分开问 ${one}，并排问 <b>${all}</b>，为原来的 ${fmt(all / one * 100, 0)}%。` }); return F; },
+  draw(g, s) { const z = Math.min(g.W - 60, 330), c = z / s.n, lab = i => i < s.H ? `h${i + 1}` : `q${i - s.H + 1}`; g.text("掩码矩阵（行看列）", 40, 12, { bold: true }); for (let i = 0; i < s.n; i++) { const dim = s.row >= 0 && s.row !== i; if (c > 15) { g.text(lab(i), 32, 40 + (i + .5) * c, { size: 11, align: "right", bold: i === s.row }); g.text(lab(i), 40 + (i + .5) * c, 30, { size: 11, align: "center", c: "soft" }); } for (let j = 0; j < s.n; j++) { const v = s.see(i, j), qq = i >= s.H && j >= s.H && i !== j; g.rect(40 + j * c, 40 + i * c, c - 1.5, c - 1.5, v ? qq ? "b" : "a" : "shade", v ? dim ? .3 : .9 : 1, 2); } } g.line([[40, 39 + s.H * c], [40 + z, 39 + s.H * c]], "ink", 1.4); g.line([[39 + s.H * c, 40], [39 + s.H * c, 40 + z]], "ink", 1.4); s.d.forEach((v, i) => g.text(`q${i + 1}: ${fmt(v, 2)}`, 40 + i * Math.min(84, (g.W - 44) / 6), z + 76, { size: g.W < 420 ? 11 : 12, c: v > 1e-6 ? "b" : "soft", bold: v > 1e-6 })); g.text("与单独提问的差别", 40, z + 56, { size: 12, c: "soft" }); }
+});
+</script>
+</body>
+</html>

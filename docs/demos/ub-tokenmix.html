@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多头 Token 混合</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo;
+Demo.mount({
+  title: "RankMixer：没有参数的混合",
+  lead: "每行是一个 Token，每种底纹深浅代表原来属于哪个 Token。每个 Token 切成 T 份，第 h 份全部送到新的第 h 个 Token。",
+  legend: [["a", "原 Token 1、4、7 …"], ["b", "原 Token 2、5、8 …"], ["c", "原 Token 3、6 …"]],
+  controls: [{ id: "T", label: "Token 数 T", min: 2, max: 8, step: 1, value: 4 }, { id: "w", label: "Token 宽度 D", min: 256, max: 2048, step: 256, value: 768 }, { id: "mix", label: "启用混合", value: true }], height: W => 380, hold: 1700, tween: 1100,
+  frames({ T, w, mix }) { const at = f => Array.from({ length: T * T }, (_, i) => f(Math.floor(i / T), i % T)), I = at((t, h) => [t, h]), M = mix ? at((t, h) => [h, t]) : I, reach = mix ? T : 1, att = 4 * T * w * w * 2 + 2 * T * T * w, B = { T }; return [{ ...B, pos: I, ffn: 0, say: `输入 ${T} 个 Token，来自不同语义组：用户画像、内容、行为汇总、上下文等。` }, { ...B, pos: M, ffn: 0, say: mix ? `混合：把 ${T}×${T} 的小块转置。<b>0 个参数，0 次乘法</b>，只是搬动内存。现在每个新 Token 都含有全部原 Token 的一小段。` : "混合被关掉，每个 Token 仍然只有自己的内容。" }, { ...B, pos: M, ffn: 1, say: `每个 Token 经过自己的两层网络。${mix ? "不同来源的内容第一次相遇，产生非线性交互。" : "不同来源从未相遇，最后只能相加。"}一个输出能依赖 <b>${reach}</b> 个来源组。` }, { ...B, pos: M, ffn: 1, hold: 3800, say: `若用自注意力做混合，每层约需 ${fmt(att / 1e6, 1)} 百万次浮点运算和 ${T}×${T} 的分数矩阵${mix ? "；这里是 0。代价是<b>混合方式固定</b>，不会因样本而异，灵活性全部交给后面的专属网络。" : "。完全不混合虽然也不花计算，却学不到跨组的交互。"}` }]; },
+  draw(g, s, p, t) { const L = 64, w = Math.min(g.W - L - 12, 520), c = w / s.T, h = Math.min(44, 290 / s.T), same = p.T === s.T, pal = ["a", "b", "c"]; g.text(s.ffn ? "经过专属 FFN" : "Token 内部的分段", L, 12, { bold: true }); for (let i = 0; i < s.T; i++) g.text(`Token ${i + 1}`, 4, 28 + (i + .5) * h, { size: 12 }); s.pos.forEach(([a, b], i) => { const o = same ? p.pos[i] : s.pos[i], y = 28 + Demo.lerp(o[0], a, t) * h, x = L + Demo.lerp(o[1], b, t) * c, src = Math.floor(i / s.T); g.rect(x + 1, y + 1, c - 3, h - 4, pal[src % 3], .95 - .28 * Math.floor(src / 3), 4); if (c > 34) g.text(`${src + 1}.${i % s.T + 1}`, x + c / 2, y + h / 2, { size: 12, align: "center", c: "bg", bold: true }); }); if (s.ffn) for (let i = 0; i < s.T; i++) g.box(L - 2, 27 + i * h, w + 2, h - 1, "ink", 2, 5); g.text("数字“2.3”表示原 Token 2 的第 3 段", L, 28 + s.T * h + 18, { size: 12, c: "soft" }); }
+});
+</script>
+</body>
+</html>

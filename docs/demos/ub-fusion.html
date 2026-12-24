@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>序列与表格两路融合</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, N = 3000, r = rng(5), Z = Array.from({ length: N }, () => [r.n(), r.n(), r.n(), r.n(), r.n(), r.u()]), rank = v => { const o = v.map((x, i) => [x, i]).sort((a, b) => a[0] - b[0]), R = Array(v.length); o.forEach((q, k) => R[q[1]] = k / v.length); return R; }, auc = (s, y) => { const R = rank(s); let a = 0, n = 0; y.forEach((v, i) => { if (v) { a += R[i] * N + 1; n++; } }); return (a - n * (n + 1) / 2) / (n * (N - n)); };
+Demo.mount({
+  title: "单独都不如人，合起来却胜出",
+  lead: "风险由三部分决定：只有流水能看出的、只有表格能看出的、两边都能看出的。3000 个模拟用户，比较单路与融合的 AUC。",
+  legend: [["a", "仅序列"], ["c", "仅表格"], ["b", "两路加权平均"]],
+  controls: [{ id: "red", label: "两路信息重叠 %", min: 0, max: 100, step: 10, value: 40 }, { id: "ns", label: "序列模型的误差", min: 0, max: 3, step: .25, value: 1.25 }, { id: "nt", label: "表格模型的误差", min: 0, max: 3, step: .25, value: .75 }], height: 330, hold: 600, tween: 250,
+  frames({ red, ns, nt }) { const c = Math.sqrt(red / 100), u = Math.sqrt(1 - red / 100), S = Z.map(z => c * z[2] + u * z[0]), T = Z.map(z => c * z[2] + u * z[1]), y = Z.map((z, i) => +(z[5] < 1 / (1 + Math.exp(-(1.2 * (S[i] + T[i]) - 1.5))))), s = S.map((v, i) => v + ns * Z[i][3]), t = T.map((v, i) => v + nt * Z[i][4]), sd = v => Math.sqrt(v.reduce((a, b) => a + b * b, 0) / N), ss = sd(s), st = sd(t), A = Array.from({ length: 21 }, (_, i) => auc(s.map((v, k) => i / 20 * v / ss + (1 - i / 20) * t[k] / st), y)), b = A.indexOf(Math.max(...A)); return A.map((v, i) => ({ A, i, b, hold: i === 20 ? 3800 : undefined, say: `序列权重 ${i * 5}%，AUC <b>${fmt(v, 3)}</b>。${i === 0 ? "这就是只用表格。" : i === 20 ? `这就是只用序列。最好的混合在 ${b * 5}% 处，AUC <b>${fmt(A[b], 3)}</b>，比更强的单路高 <b>${fmt((A[b] - Math.max(A[0], A[20])) * 100, 1)}</b> 个百分点。${red >= 90 ? "两路信息几乎相同时，融合只是在平均误差。" : "误差互相独立、信息互补，是融合有效的两个原因。"}` : ""}` })); },
+  draw(g, s) { const w = g.W - 56, lo = Math.floor(Math.min(...s.A) * 20 - .2) / 20, hi = Math.ceil(Math.max(...s.A) * 20 + .2) / 20, A = g.axes({ x: 44, y: 28, w, h: 240, xd: [0, 100], yd: [lo, hi], yt: Array.from({ length: Math.round((hi - lo) / .05) + 1 }, (_, i) => +(lo + i * .05).toFixed(2)), xt: [0, 25, 50, 75, 100], title: "AUC 随序列权重的变化" }); g.line(s.A.slice(0, s.i + 1).map((v, i) => [A.X(i * 5), A.Y(v)]), "b", 2.8); g.dot(A.X(0), A.Y(s.A[0]), "c", 7); if (s.i === 20) { g.dot(A.X(100), A.Y(s.A[20]), "a", 7); g.line([[A.X(s.b * 5), A.Y(s.A[s.b])], [A.X(s.b * 5), A.Y(lo)]], "soft", 1.3, [4, 4]); g.dot(A.X(s.b * 5), A.Y(s.A[s.b]), "b", 7); } else g.dot(A.X(s.i * 5), A.Y(s.A[s.i]), "b", 6); g.text("序列权重 % →", 44 + w, 304, { size: 12, align: "right", c: "soft" }); }
+});
+</script>
+</body>
+</html>

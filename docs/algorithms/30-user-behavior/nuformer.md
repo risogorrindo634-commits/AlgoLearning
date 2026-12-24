@@ -28,12 +28,163 @@ flowchart TB
     BB -.->|"蒸馏"| ST["Mini 学生模型"]
 ```
 
-## 看图讲解
+## 从一笔交易到一个风险分数
 
-1. 金额、日期用专用 Token，商户描述用文本 Token，避免序列过长。
-2. 三层线性注意力负责低成本记忆，一层全注意力负责精确回看。
-3. 微调时同时保留语言建模损失和任务损失。
-4. 冻结解码器后，用小网络融合序列向量和表格特征。
+### 1. 事件怎样变成 Token
+
+以一笔交易为例：
+
+| 部分 | 1.0 | 2.0 |
+| --- | --- | --- |
+| 金额 | 正负号 + 21 个区间 | 方向 Token + 金额区间 Token |
+| 日期 | 月、日、星期各一个 Token | 年龄 Token，即距预测日多久 |
+| 商户 | 文本分词 | 文本分词 |
+| 分隔 | 分隔符 | 连续事件共享公共 Token |
+
+1.0 报告说，这样编码比直接写成文字省约 4 倍 Token。年龄 Token 让“3 天前”在任何日期都是同一个意思，避免模型记住具体日期。
+
+### 2. 数据源的 Token 预算
+
+1.0 附录发现，来源 C 加入后反而掉分，因为它挤掉了上下文窗口里更有价值的交易。2.0 因此给每个来源分配 Token 预算，防止高频低价值事件淹没其他内容。**这是全篇对实践最有用的经验：上下文是稀缺资源，不是数据越多越好。**
+
+[▶ 动图：上下文预算怎么分](../../demos/ub-budget.html)
+
+1. 1000 个 Token、不做分配时，两个来源都只覆盖 4.8 天，因为高频的 C 占去了 96% 的位置。
+2. 分给 A 60% 之后，A 覆盖 75 天，C 覆盖 2 天。在动图假设的信息价值下，总信息量从 0.35 升到 1.04，最优比例约为 70%。
+3. 上下文加到 8000，最优比例降到约 35%。上下文越宽裕，低价值来源越值得多留一些。价值曲线是假设的，真实项目要用消融来测。
+
+### 3. 骨干
+
+3 层 [Gated DeltaNet](../00-foundations/linear-attention-deltanet.md) 接 1 层全注意力，循环堆叠。
+
+| 版本 | 参数 | 组成 | 宽度 |
+| --- | --- | --- | --- |
+| 2.0 Mini | 1.3 亿 | 5 GDN + 1 注意力 | – |
+| 2.0 | 5 亿 | 21 + 7 | 1024 |
+| 2.1 | 20 亿 | 18 + 6 | 2048 |
+
+预训练上下文从 1.0 的 2K 增加到 2.1 的 8K，微调用 32K。
+
+### 4. 损失
+
+```math
+L=\alpha L_{\text{token}}+\beta L_{\text{task}}
+```
+
+分类任务的预训练只用 $L_{\text{token}}$；微调时两者等权。保留语言建模损失，可以防止模型在少量标签上遗忘已学到的通用规律。
+
+### 5. 联合融合还是后期融合
+
+- **1.0 联合融合**：Transformer 和 DCNv2 一起端到端训练，Transformer 用 LoRA 控制成本。
+- **2.0 后期融合**：冻结解码器，缓存用户向量，只训练小型 DCNv2，比联合训练快 10–20 倍。
+
+2.0 的转变说明，当骨干足够强，工程上的解耦比最后一点精度更有价值。
+
+### 6. 为什么两路都弱，合起来却强
+
+设两路的分数是 $s_1=r+e_1$、 $s_2=r+e_2$， $r$ 是真实风险，误差 $e_1,e_2$ 的方差为 $\sigma_1^2,\sigma_2^2$，相关系数为 $\rho$。最优加权平均的误差方差是
+
+```math
+\sigma^2_*=\frac{\sigma_1^2\sigma_2^2(1-\rho^2)}{\sigma_1^2+\sigma_2^2-2\rho\sigma_1\sigma_2}
+```
+
+误差独立时（ $\rho=0$），它比两者中较小的还小。误差完全一致时（ $\rho=1,\sigma_1=\sigma_2$），融合没有任何好处。所以衡量新模型的价值，不只看单独的 AUC，还要看它与现有模型**错得是否不同**。
+
+[▶ 动图：序列与表格两路融合](../../demos/ub-fusion.html)
+
+1. 默认设置下，仅表格 0.720，仅序列 0.693，按 45% 的序列权重混合得到 0.768，比更强的单路高 4.8 个百分点。
+2. 两路信息重叠调到 100%，增益只剩 1.6 个百分点，来自平均掉各自的误差。
+3. 表格模型误差调到 0，融合仍提高 2.5 个百分点，因为流水里有表格没有的信息。
+
+## 手算例子：预算怎么分
+
+上下文 1000 个 Token。来源 A 每天 2 个事件，信息量高；来源 C 每天 50 个事件，信息量低，每个事件 4 个 Token。
+
+- 按时间先后全放：每天用 208 个，只能覆盖 4.8 天，A 只留下约 10 个事件。
+- 给 A 分 600、C 分 400：A 覆盖 75 天、150 个事件，C 覆盖 2 天。
+
+后一种保留了长期的高价值历史。
+
+## 从零实现
+
+```python
+import torch, torch.nn as nn, torch.nn.functional as F
+
+A, C, tok = 2, 50, 4
+print("不分配: 覆盖", round(1000/((A+C)*tok), 1), "天   分配: A 覆盖", 600//(A*tok), "天，C 覆盖", 400//(C*tok), "天")
+
+def tokenize(amount, days_ago):
+    """金额 -> 方向 + 对数区间；时间 -> 年龄桶。返回三个编号。"""
+    return int(amount < 0), 2 + min(int(torch.log2(torch.tensor(abs(amount) + 1.))), 20), 23 + min(int(torch.log2(torch.tensor(days_ago + 1.))), 9)
+print(tokenize(-35.0, 3), tokenize(-33.0, 3), tokenize(2000.0, 90))       # 相近的金额落在同一个 Token
+
+class Delta(nn.Module):                                                    # 简化的 Gated DeltaNet 层
+    def __init__(self, d):
+        super().__init__(); self.n, self.kv, self.g, self.o = nn.LayerNorm(d), nn.Linear(d, 3*d), nn.Linear(d, 2), nn.Linear(d, d)
+    def forward(self, x):
+        z = self.n(x); q, k, v = self.kv(z).chunk(3, -1); q, k = F.normalize(F.silu(q), dim=-1), F.normalize(F.silu(k), dim=-1)
+        a, b = (self.g(z) + torch.tensor([3., 0.])).sigmoid().chunk(2, -1); S = x.new_zeros(len(x), x.shape[-1], x.shape[-1]); out = []
+        for t in range(x.shape[1]):
+            S = S * a[:, t, None]; err = v[:, t] - (S @ k[:, t, :, None])[..., 0]
+            S = S + b[:, t, None] * err[:, :, None] * k[:, t, None]; out.append((S @ q[:, t, :, None])[..., 0])
+        return x + self.o(torch.stack(out, 1))
+
+class Backbone(nn.Module):
+    def __init__(self, vocab=12, d=32):
+        super().__init__(); self.e = nn.Embedding(vocab, d); self.d = nn.ModuleList(Delta(d) for _ in range(3))
+        self.a = nn.TransformerEncoderLayer(d, 4, 64, 0., "gelu", batch_first=True, norm_first=True)
+        self.lm, self.task = nn.Linear(d, vocab), nn.Linear(d, 1)
+    def forward(self, s):
+        x = self.e(s)
+        for l in self.d: x = l(x)                                          # 3 层线性注意力
+        return self.a(x, src_mask=nn.Transformer.generate_square_subsequent_mask(s.shape[1]))   # 1 层全注意力
+
+def data(b, n=16):                                                         # 11 号事件之后又出现 10 号，风险高
+    s = torch.randint(0, 12, (b, n)); y = torch.zeros(b)
+    for i in range(b):
+        p = (s[i] == 11).nonzero(); y[i] = float(len(p) > 0 and (s[i, p[0, 0]:] == 10).any())
+    return s, y
+
+torch.manual_seed(0); m = Backbone(); opt = torch.optim.Adam(m.parameters(), 3e-3)
+for _ in range(250):
+    s, y = data(128); h = m(s)
+    loss = 0.1*F.cross_entropy(m.lm(h[:, :-1]).flatten(0, 1), s[:, 1:].flatten()) + F.binary_cross_entropy_with_logits(m.task(h[:, -1])[:, 0], y)
+    opt.zero_grad(); loss.backward(); opt.step()
+s, y = data(3000); print("顺序事件识别准确率", round(((m.task(m(s)[:, -1])[:, 0] > 0) == y).float().mean().item(), 3), " 多数类占比", round(max(y.mean(), 1-y.mean()).item(), 3))
+```
+
+## 实验结论
+
+**1.0（信用违约，相对 LightGBM 的 AUC 变化）**
+
+| 方案 | 变化 |
+| --- | --- |
+| 仅 Transformer | −2.83% |
+| 仅表格网络 DCNv2 | −0.96% |
+| 后期融合 | +0.97% |
+| **联合融合** | **+1.25%** |
+
+单独的序列模型和单独的表格网络都不如提升树，**合在一起才胜出**，说明两边信息互补。
+
+**2.0**
+
+- 把特征加入巴西的表格模型，提升 0.65 到 4.36 个 AUC 百分点。
+- 巴西信用卡从 1.0 到 2.1 累计约 3.4 个百分点。
+- 混合骨干与全注意力的验证 AUC 相当，估算训练浮点运算少约 82%。在 16K 上下文时吞吐高约 13%，但 4K 和 8K 时反而是全注意力更快。
+- Mini 学生模型的融合 AUC 只低 0.03%，序列推理吞吐是 4.4 倍。
+
+作者也说明，线上部署结果是回顾性估计，不能证明信贷策略改变带来的因果效果。
+
+## 另一项研究给出的参照
+
+《How Much Do Foundation Models Add to Gradient Boosting on Financial Event Sequences?》（[arXiv:2611.18914](https://arxiv.org/html/2611.18914)）比较了 27 种方法：
+
+- 冻结的自监督嵌入加进提升树，很少带来提升。
+- 微调后的序列网络**单独**使用，在 21 个设置中的 10 个胜过提升树基线。
+- 把两者的排名平均，21 个中有 19 个胜出。
+- 标签越多、表格特征越丰富，增益越小。在两份专有数据上只有 +0.7 和 +0.8 个百分点。
+
+若项目要求“只能用单个网络”，应预期增益低于这些融合结果。
 
 ## 注意
 
@@ -45,14 +196,25 @@ flowchart TB
 
 ## 自测
 
-既然流水包含全部信息，为什么仍要融合表格特征？
+1. 既然流水包含全部信息，为什么仍要融合表格特征？
+2. 为什么用“距预测日多久”而不是具体日期编码时间？
+3. 微调时保留语言建模损失，但下游标签很多时，它可能带来什么副作用？
 
 <details>
 <summary>参考答案</summary>
 
-表格特征包含上下文窗口装不下的长期统计和外部信息，而且已经过提炼，标签有限时更容易利用。
+1. 表格特征包含上下文窗口装不下的长期统计和外部信息，而且已经过提炼，标签有限时更容易利用。
+2. 具体日期在部署时一定是训练中没见过的新值。相对年龄在任何日期含义都相同，可以迁移到未来。
+3. 它会占用容量去预测与任务无关的内容。标签充足时应调低其权重 $\alpha$，并用验证集确认。
 
 </details>
+
+## 参考资料
+
+- 1.0：[arXiv:2507.23267](https://arxiv.org/html/2507.23267v3)，数据源反例见附录 A
+- 2.0：[arXiv:2612.30145](https://arxiv.org/html/2612.30145v1)
+- 独立对照研究：[arXiv:2611.18914](https://arxiv.org/html/2611.18914)
+- DCNv2：[arXiv:2008.13535](https://arxiv.org/abs/2008.13535)
 
 ---
 

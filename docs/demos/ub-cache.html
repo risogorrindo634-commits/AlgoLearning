@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OneTrans 的缓存</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, big = v => v >= 1e8 ? fmt(v / 1e8, 2) + " 亿" : v >= 1e4 ? fmt(v / 1e4, 0) + " 万" : fmt(v, 0);
+Demo.mount({
+  title: "用户侧只算一次，候选侧各算各的",
+  lead: "S 是行为序列，NS 是用户、物品等非序列特征。左侧矩阵示意谁能看谁，右侧累计打分过程中算过的注意力格数。",
+  legend: [["a", "S 看 S（可缓存）"], ["b", "NS 看 S 与 NS（每个候选重算）"], ["c", "若 S 能看 NS"]],
+  controls: [{ id: "L", label: "行为数 L", min: 100, max: 3000, step: 100, value: 1000 }, { id: "n", label: "NS-Token 数", min: 4, max: 32, step: 4, value: 16 }, { id: "c", label: "候选数", min: 10, max: 1000, step: 10, value: 500 }, { id: "full", label: "允许 S 看到 NS", value: false }], height: W => W < 560 ? 500 : 310, hold: 1500,
+  frames({ L, n, c, full }) { const one = (L + n) ** 2, S = L * L, N = n * (L + n), cached = k => full ? k * one : S + k * N, ks = [0, 1, Math.max(2, Math.round(c * .1)), Math.round(c * .4), c]; return ks.map((k, i) => ({ k, ks, i, full, no: ks.map(q => q * one), ca: ks.map(q => q ? cached(q) : full ? 0 : S), hold: i === 4 ? 4000 : undefined, say: i === 0 ? full ? "S 的表示会随候选物品改变，<b>没有任何东西可以提前算</b>。" : `先只算用户侧，${big(S)} 格，存下每层的键和值。` : `已打分 ${k} 个候选。不缓存累计 ${big(k * one)} 格，当前方案 <b>${big(cached(k))}</b> 格。${i === 4 ? full ? "两者完全相同，缓存失效。" : `省下 <b>${fmt(k * one / cached(k), 0)} 倍</b>。下次请求若只多 10 个新行为，用户侧只需再算约 ${big(10 * (L + 10))} 格。` : ""}` })); },
+  draw(g, s) { const nar = g.W < 560, z = 210, m = 10, q = 4, c = z / (m + q); g.text("掩码（示意：10 个 S，4 个 NS）", 30, 12, { bold: true }); for (let i = 0; i < m + q; i++) for (let j = 0; j < m + q; j++) { const ok = j <= i || (s.full && i < m && j >= m), col = i < m ? j < m ? "a" : "c" : "b", act = i < m ? s.i === 0 || s.full : s.i > 0; g.rect(30 + j * c, 30 + i * c, c - 1.5, c - 1.5, ok ? col : "shade", ok ? act ? .9 : .35 : 1, 2); } g.text("S", 18, 30 + m * c / 2, { align: "center", bold: true }); g.text("NS", 16, 30 + (m + q / 2) * c, { align: "center", bold: true, size: 12 }); g.text(s.i === 0 ? "正在算：用户侧" : `正在算：第 ${s.k} 个候选`, 30, z + 48, { size: 12, c: "soft" }); const x0 = nar ? 52 : 310, y0 = nar ? 296 : 30, M = Math.log10(Math.max(...s.no, ...s.ca)) + .2, A = g.axes({ x: x0, y: y0, w: g.W - x0 - 14, h: nar ? 160 : 220, xd: [0, 4], yd: [3, M], title: "累计格数（对数刻度）" }); [4, 5, 6, 7, 8, 9].filter(v => v < M).forEach(v => { g.line([[x0, A.Y(v)], [g.W - 14, A.Y(v)]], "line", 1); g.text({ 4: "1万", 5: "10万", 6: "100万", 7: "千万", 8: "1亿", 9: "10亿" }[v], x0 - 5, A.Y(v), { size: 11, align: "right", c: "soft" }); }); s.ks.forEach((k, i) => g.text(k, A.X(i), A.y + A.h + 14, { size: 11, align: "center", c: "soft" })); [["no", "soft"], ["ca", "a"]].forEach(([k, col]) => { const P = s[k].slice(0, s.i + 1).map((v, i) => [A.X(i), A.Y(Math.max(3, Math.log10(Math.max(1, v))))]); g.line(P, col, 2.7); P.forEach(o => g.dot(...o, col, 4)); }); g.text("灰：不缓存　蓝：当前方案", x0, A.y + A.h + 34, { size: 12, c: "soft" }); }
+});
+</script>
+</body>
+</html>

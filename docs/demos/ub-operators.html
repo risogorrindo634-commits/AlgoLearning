@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TAPES 的目标算子</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, T = 16, U = 5, r = rng(14), lv = [2, 4.5, 7, 9.5, 12], nz = lv.map(() => Array.from({ length: T }, () => r.n())), ops = { raw: ["原值", (x, i) => x[i]], diff: ["与上一步的变化", (x, i) => i ? x[i] - x[i - 1] : 0], dev: ["偏离自己的历史均值", (x, i) => i ? x[i] - x.slice(0, i).reduce((a, b) => a + b) / i : 0] };
+Demo.mount({
+  title: "同一列数字，换个问法就变成另一道题",
+  lead: "5 位用户的消费水平各不相同，其中第 2、4 位从第 12 周起下滑。把每一步的数值用不同算子变换，再切成 5 档作为预测目标。",
+  legend: [["b", "正在下滑的用户"], ["a", "正常用户"]],
+  controls: [{ id: "op", label: "算子", value: "dev", options: Object.entries(ops).map(([k, v]) => [k, v[0]]) }, { id: "drop", label: "下滑幅度", min: 0, max: 5, step: .5, value: 2.5 }, { id: "ns", label: "日常波动", min: .1, max: 2, step: .1, value: .5 }], height: 400, hold: 700, tween: 250,
+  frames({ op, drop, ns }) { const X = lv.map((l, u) => nz[u].map((e, i) => l + ns * e - (u % 2 && i >= 11 ? drop : 0))), Y = X.map(x => x.map((_, i) => ops[op][1](x, i))), all = Y.flatMap(y => y.slice(1)).sort((a, b) => a - b), q = [.2, .4, .6, .8].map(p => all[Math.floor(p * all.length)]), B = Y.map(y => y.map(v => q.filter(e => v > e).length)), late = u => B[u].slice(11).reduce((a, b) => a + b) / 5, dr = (late(1) + late(3)) / 2, no = (late(0) + late(2) + late(4)) / 3; return Array.from({ length: T }, (_, i) => ({ X, B, i, hold: i === T - 1 ? 3800 : undefined, say: `第 ${i + 1} 周。${op === "raw" ? "原值的档位主要由每个人的平均水平决定。" : op === "diff" ? "变化算子只看相邻两周。" : "偏离算子先减掉每个人自己的平均水平。"}${i === T - 1 ? `最后 5 周的平均档位（0 到 4）：下滑用户 <b>${fmt(dr, 1)}</b>，正常用户 <b>${fmt(no, 1)}</b>。${op === "raw" ? "两者的差别混着消费水平，看档位分不出谁在下滑，照抄个人均值就能答对大部分题目。" : op === "diff" ? "只在下滑刚开始的那一周明显，之后又恢复平静，而且噪声被放大。" : no - dr > 1.2 ? "整个下滑期都能看出来，预测它就必须学会识别偏离。" : "下滑幅度相对波动太小，任何算子都难以分辨。"}` : ""}` })); },
+  draw(g, s) { const w = g.W - 46, A = g.axes({ x: 36, y: 26, w, h: 150, xd: [1, T], yd: [-3, 16], yt: [0, 5, 10, 15], xt: [1, 4, 8, 12, 16], title: "原始数值" }); g.line([[A.X(11.5), 26], [A.X(11.5), 176]], "soft", 1.2, [4, 4]); s.X.forEach((x, u) => { const P = x.slice(0, s.i + 1).map((v, i) => [A.X(i + 1), A.Y(Math.max(-3, v))]); g.line(P, u % 2 ? "b" : "a", 2.2); g.dot(...P.at(-1), u % 2 ? "b" : "a", 4); }); g.text("变换后切成 5 档（深蓝最高，深橙最低）", 36, 222, { bold: true }); const c = w / T; s.B.forEach((b, u) => { g.text(`${u + 1}`, 24, 250 + u * 28, { size: 12, align: "center", c: u % 2 ? "b" : "a", bold: true }); b.slice(0, s.i + 1).forEach((v, i) => { g.rect(36 + i * c, 237 + u * 28, c - 2, 25, "shade", 1, 3); g.rect(36 + i * c, 237 + u * 28, c - 2, 25, v > 2 ? "a" : "b", v === 2 ? 0 : Math.abs(v - 2) * .45, 3); if (c > 16) g.text(v, 36 + (i + .5) * c - 1, 250 + u * 28, { size: 11, align: "center" }); }); }); }
+});
+</script>
+</body>
+</html>

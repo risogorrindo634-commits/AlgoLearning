@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>几个规模点能外推多远</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, tr = c => .76 - .03 * c ** -.4, big = 4096;
+function fit(C, y) { let b; for (let A = Math.max(...y) + 1e-4; A < Math.max(...y) + .05; A += 2e-4) { const lx = C.map(Math.log), ly = y.map(v => Math.log(A - v)), n = C.length, mx = lx.reduce((a, v) => a + v) / n, my = ly.reduce((a, v) => a + v) / n, s = lx.reduce((a, v, i) => a + (v - mx) * (ly[i] - my), 0) / lx.reduce((a, v) => a + (v - mx) ** 2, 0), k = Math.exp(my - s * mx), e = C.reduce((a, c, i) => a + (A - k * c ** s - y[i]) ** 2, 0); if (s < 0 && (!b || e < b.e)) b = { e, A, k, s }; } return b; }
+Demo.mount({
+  title: "先画曲线再决定要不要扩",
+  lead: "真实规律是 AUC = 0.760 − 0.03·C⁻⁰·⁴。只在小规模上训练几个点，每次训练有随机波动，用它们外推上限。重复 30 次看估计是否可靠。",
+  legend: [["ink", "真实规律"], ["a", "测得的点"], ["b", "30 次外推"]],
+  controls: [{ id: "n", label: "规模点个数", min: 3, max: 6, step: 1, value: 4 }, { id: "ns", label: "单次训练波动（×10⁻⁴）", min: 0, max: 20, step: 1, value: 5 }, { id: "rep", label: "每点重复几个种子", min: 1, max: 10, step: 1, value: 1 }], height: 340, hold: 900,
+  frames({ n, ns, rep }) { const C = Array.from({ length: n }, (_, i) => 4 ** i), r = rng(3), R = Array.from({ length: 30 }, () => { const y = C.map(c => tr(c) + Array.from({ length: rep }, () => r.n()).reduce((a, b) => a + b) / rep * ns * 1e-4); return { y, f: fit(C, y) }; }).filter(q => q.f), F = []; [1, 2, 5, 10, R.length].forEach((k, i) => { const v = R.slice(0, k).map(q => q.f.A - q.f.k * big ** q.f.s).sort((a, b) => a - b), last = i === 4; F.push({ C, R: R.slice(0, k), hold: last ? 4200 : undefined, say: k === 1 ? `用 ${n} 个点拟合一次，预测 4096 倍规模时 AUC 为 <b>${fmt(v[0], 4)}</b>，真实值 ${fmt(tr(big), 4)}。` : `重复 ${k} 次实验，预测值从 ${fmt(v[0], 4)} 到 ${fmt(v.at(-1), 4)}。${last ? `相差 <b>${fmt((v.at(-1) - v[0]) * 1e4, 0)}×10⁻⁴</b>，而继续扩到 4096 倍真正能多得到的只有 ${fmt((tr(big) - tr(C.at(-1))) * 1e4, 0)}×10⁻⁴。${v.at(-1) - v[0] > tr(big) - tr(C.at(-1)) ? "不确定性比收益还大，<b>不足以支持扩规模的决定</b>。" : "外推足够可靠，可以据此决策。"}` : ""}` }); }); return F; },
+  draw(g, s) { const A = g.axes({ x: 52, y: 28, w: g.W - 70, h: 250, xd: [0, 12], yd: [.725, .775], yt: [.73, .74, .75, .76, .77], title: "AUC" }), cl = v => Math.max(.725, Math.min(.775, v)); [1, 16, 256, 4096].forEach(c => g.text(`${c}×`, A.X(Math.log2(c)), 294, { size: 11, align: "center", c: "soft" })); const xs = Array.from({ length: 61 }, (_, i) => i / 5); s.R.forEach((q, k) => { g.line(xs.map(x => [A.X(x), A.Y(cl(q.f.A - q.f.k * 2 ** (x * q.f.s)))]), "b", k === s.R.length - 1 ? 2 : 1.2, [], k === s.R.length - 1 ? .9 : .3); }); g.line(xs.map(x => [A.X(x), A.Y(tr(2 ** x))]), "ink", 2.2, [6, 4]); s.R.forEach(q => s.C.forEach((c, i) => g.dot(A.X(Math.log2(c)), A.Y(cl(q.y[i])), "a", 3))); g.text("训练规模（对数刻度）→", g.W - 18, 318, { size: 12, align: "right", c: "soft" }); }
+});
+</script>
+</body>
+</html>

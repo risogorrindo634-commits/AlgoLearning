@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>混合模型表达相关性</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, A = ["金额降", "金额平", "金额升"], B = ["同商户类", "换商户类"], gen = c => { const ind = [[.3 * .7, .3 * .3], [.4 * .7, .4 * .3], [.3 * .7, .3 * .3]], dep = [[.3, 0], [.4, 0], [0, .3]]; return ind.map((r, i) => r.map((v, j) => (1 - c) * v + c * dep[i][j])); };
+Demo.mount({
+  title: "两个目标常常一起发生：独立模型看不见",
+  lead: "真实数据里“金额大涨”与“换了商户类别”往往同时出现。用期望最大化拟合 K 个隐藏情形，每个情形内部假设独立。格子里是概率。",
+  legend: [["a", "概率大小"], ["c", "该情形下换商户的概率"]],
+  controls: [{ id: "c", label: "真实相关程度 %", min: 0, max: 100, step: 10, value: 90 }, { id: "K", label: "隐藏情形数 K", min: 1, max: 4, step: 1, value: 2 }], height: 380, hold: 900,
+  frames({ c, K }) { const P = gen(c / 100), r = rng(7); let pi = Array(K).fill(1 / K), a = pi.map(() => { const v = A.map(() => .3 + r.u()), s = v.reduce((x, y) => x + y); return v.map(x => x / s); }), b = pi.map(() => { const u = .3 + .4 * r.u(); return [u, 1 - u]; }); const H = -P.flat().reduce((s, p) => s + (p > 0 ? p * Math.log(p) : 0), 0), F = [], marks = [0, 1, 2, 4, 8, 16, 40, 120]; for (let t = 0; t <= 120; t++) { const Q = P.map((row, i) => row.map((_, j) => pi.reduce((s, p, k) => s + p * a[k][i] * b[k][j], 0))), nll = -P.flat().reduce((s, p, i) => s + (p > 0 ? p * Math.log(Q[Math.floor(i / 2)][i % 2] + 1e-12) : 0), 0); if (marks.includes(t)) F.push({ P, Q, pi: [...pi], a: a.map(v => [...v]), b: b.map(v => [...v]), nll, H, t, say: `迭代 ${t} 次。平均负对数似然 <b>${fmt(nll, 3)}</b>，理论下限 ${fmt(H, 3)}。` }); const R = P.map((row, i) => row.map((p, j) => pi.map((w, k) => p * w * a[k][i] * b[k][j] / (Q[i][j] + 1e-12)))); pi = pi.map((_, k) => R.flat().reduce((s, v) => s + v[k], 0)); a = a.map((_, k) => A.map((_, i) => (R[i][0][k] + R[i][1][k]) / (pi[k] + 1e-12))); b = b.map((_, k) => [0, 1].map(j => R.reduce((s, v) => s + v[j][k], 0) / (pi[k] + 1e-12))); } const e = F.at(-1); e.hold = 4000; e.say += K === 1 ? c < 10 ? "真实数据本来就独立，一个情形足够。" : `<b>K=1 只能给出两个边际概率的乘积</b>，“金额升且换商户”被估成 ${fmt(e.Q[2][1] * 100, 0)}%，实际是 ${fmt(P[2][1] * 100, 0)}%。` : c < 10 ? "真实数据本来就独立，多出来的情形没有用处。" : e.nll - H < .01 ? `各情形各司其职，相关性被完整表达。${K > 2 ? "多出来的情形没有带来额外好处。" : ""}` : "还差一点，可以再加情形。"; return F; },
+  draw(g, s) { const w = Math.min(230, (g.W - 60) / 2), c = (w - 54) / 2, hm = (x, y, M, t) => { g.text(t, x, y - 26, { bold: true }); B.forEach((b, j) => g.text(b.slice(0, 2), x + 54 + (j + .5) * c, y - 8, { size: 11, align: "center", c: "soft" })); M.forEach((row, i) => { g.text(A[i], x, y + 22 + i * 44, { size: 12 }); row.forEach((v, j) => { g.rect(x + 54 + j * c, y + i * 44, c - 3, 41, "shade", 1, 4); g.rect(x + 54 + j * c, y + i * 44, c - 3, 41, "a", Math.min(1, v * 2), 4); g.text(fmt(v), x + 54 + (j + .5) * c - 1, y + 22 + i * 44, { size: 12, align: "center" }); }); }); }; hm(6, 44, s.P, "真实联合分布"); hm(w + 40, 44, s.Q, `模型（K=${s.pi.length}）`); g.text("每个隐藏情形", 6, 210, { bold: true }); const cw = Math.min(170, (g.W - 12) / s.pi.length); s.pi.forEach((p, k) => { const x = 6 + k * cw, m = cw - 14, v = [...s.a[k], s.b[k][1]]; g.text(`占 ${fmt(p * 100, 0)}%`, x, 232, { size: 12, c: "soft" }); v.forEach((q, i) => { const y = 246 + i * 30; g.rect(x, y, m, 22, "shade", .8, 3); g.rect(x, y, m * q, 22, i < 3 ? "a" : "c", .6, 3); g.text((i < 3 ? A[i] : cw < 100 ? "换" : "换商户") + (cw < 90 ? "" : ` ${fmt(q * 100, 0)}%`), x + 5, y + 12, { size: 11 }); }); }); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HSTU 的时间偏置与窗口</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, N = 20, r = rng(8), kind = Array.from({ length: N }, () => +(r.u() < .5)), gaps = { reg: Array(N).fill(1), burst: Array.from({ length: N }, (_, i) => i % 7 === 6 ? 14 : .15 + .3 * r.u()) }, silu = z => z / (1 + Math.exp(-z));
+Demo.mount({
+  title: "一层 HSTU 的注意力矩阵是怎样来的",
+  lead: "横轴是被查看的历史行为，纵轴是正在计算的位置。分数 = 内容匹配 + 时间偏置，再过 SiLU。看各部分逐个加上之后的样子。",
+  legend: [["a", "权重为正"], ["b", "权重为负（SiLU 的小负值）"], ["c", "ULTRA-HSTU 只算这些格子"]],
+  controls: [{ id: "g", label: "行为间隔", value: "burst", options: [["reg", "每天一次"], ["burst", "成段集中出现"]] }, { id: "lam", label: "时间衰减强度", min: 0, max: 3, step: .25, value: 1 }, { id: "k1", label: "局部窗口 K₁", min: 1, max: 10, step: 1, value: 4 }, { id: "k2", label: "全局窗口 K₂", min: 0, max: 8, step: 1, value: 3 }], height: W => Math.min(W - 10, 380) + 70, hold: 1800,
+  frames({ g, lam, k1, k2 }) { let c = 0; const T = gaps[g].map(v => c += v), con = (i, j) => kind[i] === kind[j] ? 1.8 : -1.6, bias = (i, j) => -lam * Math.floor(Math.log2(Math.max(0, T[i] - T[j]) + 1)), M = f => Array.from({ length: N }, (_, i) => Array.from({ length: N }, (_, j) => j > i ? null : f(i, j))), A = M((i, j) => silu(con(i, j) + bias(i, j))), win = (i, j) => i - j < k1 || j < k2, cnt = N * (N + 1) / 2, kept = A.flatMap((q, i) => q.map((v, j) => v != null && win(i, j))).filter(Boolean).length, last = A[N - 1], S = last.reduce((a, b) => a + Math.abs(b), 0), rec = last.reduce((a, b, j) => a + (T[N - 1] - T[j] <= 7 ? Math.abs(b) : 0), 0) / S; return [{ A: M(con), t: "内容匹配 QKᵀ", say: "先只看内容：同类行为分数为正，异类为负。右上角是未来，因果掩码挡住。" }, { A: M(bias), t: "时间偏置 B", say: `时间差按对数分桶后查表，这里用“每差一档减 ${lam}”代表学到的结果。${g === "burst" ? "行为成段出现时，相邻位置的偏置可能差很多，位置编码无法表达。" : "间隔均匀时，偏置只与位置差有关，等价于相对位置编码。"}` }, { A, t: "SiLU(QKᵀ + B)", say: `相加后过 SiLU。最后一行（预测位置）有 <b>${fmt(rec * 100, 0)}%</b> 的权重落在最近 7 天。没有 Softmax，所以每行的和不必为 1。` }, { A, t: "局部加全局窗口", win, say: `ULTRA-HSTU 只算最近 ${k1} 个和最早 ${k2} 个。计算格数从 ${cnt} 降到 <b>${kept}</b>。历史更长时，前者按平方增长，后者按直线增长。`, hold: 3500 }]; },
+  draw(g, s) { const z = Math.min(g.W - 34, 380), c = z / N; g.text(s.t, 26, 12, { bold: true }); s.A.forEach((q, i) => q.forEach((v, j) => { const x = 26 + j * c, y = 28 + i * c; if (v == null) return; g.rect(x, y, c - 1, c - 1, "shade", 1); const off = s.win && !s.win(i, j); g.rect(x, y, c - 1, c - 1, v > 0 ? "a" : "b", Math.min(1, Math.abs(v) / 2) * (off ? .15 : 1)); if (s.win && !off) g.box(x + 1, y + 1, c - 3, c - 3, "c", 1.3); })); kind.forEach((k, i) => { g.dot(14, 28 + (i + .5) * c, k ? "ink" : "soft", 3.5); g.dot(26 + (i + .5) * c, 28 + z + 9, k ? "ink" : "soft", 3.5); }); g.text("被查看的历史（圆点深浅为行为类别）", 26, z + 54, { size: 12, c: "soft" }); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>计算预算投向哪里</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, S = [["序列长度", .265], ["深度", .2], ["宽度", .133]];
+Demo.mount({
+  title: "多花一倍算力，投到哪个方向",
+  lead: "斜率取自 LLaTTE 论文：计算量每增加 10 倍，归一化熵改善的百分点。改善与计算量的对数成正比。",
+  legend: [["a", "序列长度"], ["b", "深度"], ["c", "宽度"]],
+  controls: [{ id: "m", label: "预算倍数", min: 2, max: 64, step: 2, value: 16 }, { id: "Lmax", label: "历史长度最多能放大几倍", min: 1, max: 64, step: 1, value: 64 }], height: 340, hold: 1200,
+  frames({ m, Lmax }) { const xs = [1, 2, 4, 8, 16, 32, 64].filter(v => v < m).concat(m), G = S.map(([, a], k) => xs.map(x => a * Math.log10(k ? x : Math.min(x, Lmax)))); return xs.map((x, i) => { const g = G.map(v => v[i]), mix = .265 * Math.log10(Math.min(x, Lmax)) + .2 * Math.log10(Math.max(1, x / Lmax)); return { xs, G, i, hold: i === xs.length - 1 ? 4000 : undefined, say: `计算量 ${x} 倍。改善：长度 <b>${fmt(g[0], 3)}</b>，深度 <b>${fmt(g[1], 3)}</b>，宽度 <b>${fmt(g[2], 3)}</b>。${i === xs.length - 1 ? `${Lmax < m ? `用户只有 ${Lmax} 倍长的历史可用，之后应转投深度，合计 ${fmt(mix, 3)}。` : ""}${m > 2 ? `从 1 倍到 2 倍的改善，与从 ${m / 2} 倍到 ${m} 倍相同，后者却贵 ${m / 2} 倍。` : ""}` : ""}` }; }); },
+  draw(g, s) { const X = s.xs.map(Math.log2), M = Math.max(...s.G.flat(), .1) * 1.1, A = g.axes({ x: 48, y: 28, w: g.W - 66, h: 250, xd: [0, X.at(-1)], yd: [0, M], yt: [0, .1, .2, .3, .4, .5].filter(v => v < M), title: "归一化熵改善（百分点）" }); s.xs.forEach((v, i) => g.text(`${v}×`, A.X(X[i]), 294, { size: 11, align: "center", c: "soft" })); s.G.forEach((v, k) => { const P = v.slice(0, s.i + 1).map((y, i) => [A.X(X[i]), A.Y(y)]); g.line(P, "abc"[k], 2.8); P.forEach(q => g.dot(...q, "abc"[k], 4.5)); }); g.text("计算量（对数刻度）→", g.W - 18, 318, { size: 12, align: "right", c: "soft" }); }
+});
+</script>
+</body>
+</html>

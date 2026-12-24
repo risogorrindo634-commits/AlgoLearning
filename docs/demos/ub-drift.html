@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>表示漂移与平均</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, D = 96, U = 60, T = 14;
+Demo.mount({
+  title: "模型天天重训，用户向量天天换",
+  lead: "用户本身没有变，但每次重训都会让向量随机移动。下游模型是按旧向量训练的。看把最近几版取平均能稳住多少。",
+  legend: [["soft", "相邻两天，直接用最新版"], ["b", "相邻两天，取平均后"], ["a", "与用户真实状态的相似度"]],
+  controls: [{ id: "k", label: "平均最近几版", min: 1, max: 7, step: 1, value: 3 }, { id: "ns", label: "每次重训的随机移动", min: 0, max: 1.5, step: .1, value: .4 }, { id: "ch", label: "用户自身每天的变化", min: 0, max: .5, step: .05, value: 0 }], height: 330, hold: 700, tween: 250,
+  frames({ k, ns, ch }) { const r = rng(2), cs = (a, b) => { let x = 0, y = 0, z = 0; for (let i = 0; i < D; i++) { x += a[i] * b[i]; y += a[i] ** 2; z += b[i] ** 2; } return x / Math.sqrt(y * z); }, B = Array.from({ length: U }, () => { let u = Array.from({ length: D }, () => r.n()); return Array.from({ length: T + 8 }, () => { u = u.map(v => (v + ch * r.n()) / Math.sqrt(1 + ch * ch)); return { u, z: u.map(v => v + ns * r.n()) }; }); }), av = (S, t, n) => Array.from({ length: D }, (_, i) => { let s = 0; for (let j = 0; j < n; j++) s += S[t - j].z[i]; return s / n; }), R = Array.from({ length: T }, (_, j) => { const t = j + 8, m = f => B.reduce((s, b) => s + f(b), 0) / U; return [m(b => cs(b[t].z, b[t - 1].z)), m(b => cs(av(b, t, k), av(b, t - 1, k))), m(b => cs(av(b, t, k), b[t].u))]; }), M = [0, 1, 2].map(i => R.reduce((s, q) => s + q[i], 0) / T); return R.map((q, i) => ({ R, i, hold: i === T - 1 ? 4000 : undefined, say: `第 ${i + 1} 天。相邻两天相似度：直接使用 <b>${fmt(q[0], 3)}</b>，平均 ${k} 版后 <b>${fmt(q[1], 3)}</b>。${i === T - 1 ? `与真实状态的平均相似度 ${fmt(M[2], 3)}。${ch >= .25 && k >= 4 ? "用户自己变化很快时，平均太多版会拖后腿：稳定，但过时。" : ch === 0 ? "用户没有变化时，多平均总是更好。把“用户自身每天的变化”调大，就会看到代价。" : "平均几版是稳定与及时之间的取舍。"}` : ""}` })); },
+  draw(g, s) { const lo = Math.max(0, Math.floor(Math.min(...s.R.flat()) * 10 - .3) / 10), A = g.axes({ x: 44, y: 28, w: g.W - 62, h: 240, xd: [1, T], yd: [lo, 1.005], yt: Array.from({ length: Math.round((1 - lo) * 10) + 1 }, (_, i) => +(lo + i / 10).toFixed(1)), xt: [1, 4, 7, 10, 14], title: "余弦相似度" }); ["soft", "b", "a"].forEach((c, k) => { const P = s.R.slice(0, s.i + 1).map((q, i) => [A.X(i + 1), A.Y(q[k])]); g.line(P, c, 2.6); P.forEach(q => g.dot(...q, c, 4)); }); g.text("天数 →", g.W - 18, 306, { size: 12, align: "right", c: "soft" }); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>时间片与目标位置</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, E = [[8, 3, "新闻"], [8, 10, "视频"], [8, 41, "音乐"], [12, 20, "外卖"], [12, 27, "视频"], [18, 55, "打车"], [21, 5, "视频"], [21, 12, "购物"], [21, 50, "视频"]], hh = m => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, "0")}`, word = h => h < 10 ? "早高峰" : h < 14 ? "午间" : h < 20 ? "晚高峰" : "夜间";
+Demo.mount({
+  title: "GTS-LUM 的输入：时间片加目标",
+  lead: "一天的行为先归入等长的时间片，同一片共用时间编号，片与片之间插分隔符。切换目标的位置，看历史行为能不能看到它。",
+  legend: [["a", "行为"], ["c", "时间片描述"], ["b", "目标行为"], ["soft", "分隔符"]],
+  controls: [{ id: "len", label: "时间片长度（分钟）", value: "15", options: [["5", "5"], ["15", "15（论文）"], ["60", "60"], ["240", "240"]] }, { id: "front", label: "目标放最前", value: true }], height: 330, hold: 1500,
+  frames({ len, front }) { len = +len; const S = E.map(([h, m]) => Math.floor((h * 60 + m) / len)), tok = [], F = []; if (front) tok.push(["目标", "b", -1]); E.forEach(([h, m, n], i) => { if (!i || S[i] !== S[i - 1]) { if (i) tok.push(["SEP", "soft", i]); tok.push([word(h), "c", i]); } tok.push([n, "a", i]); }); if (!front) tok.push(["目标", "b", 99]); const u = new Set(S).size; F.push({ S, tok, len, k: -1, say: `一天切成 ${1440 / len} 片，每片 ${len} 分钟。` }); [0, 1, 2, 4, 6, 8].forEach(i => F.push({ S, tok, len, k: i, say: `${hh(E[i][0] * 60 + E[i][1])} ${E[i][2]}，归入第 <b>${S[i]}</b> 片${i && S[i] === S[i - 1] ? "，与上一个行为同片，模型不再强调先后" : ""}。` })); F.push({ S, tok, len, k: 99, hold: 3800, say: `9 个行为落在 <b>${u}</b> 个时间片，共 ${tok.length} 个 Token。${u <= 4 ? "片太长，相隔很久的行为混在一起。" : u === 9 ? "片太短，每个行为自成一片，描述和分隔符占去大量长度。" : ""}${front ? "目标在最前，因果掩码下每个行为都能看到它，代价是换一个目标就要重算整段历史。" : "目标在最后，历史行为看不到它，但历史的计算结果可以给多个目标共用。"}` }); return F; },
+  draw(g, s) { const w = g.W - 24, X = m => 12 + (m - 420) / 960 * w; g.text("一天的行为（7:00 到 23:00）", 12, 12, { bold: true }); for (let m = 420; m <= 1380; m += Math.max(15, s.len)) g.line([[X(m), 34], [X(m), 74]], "line", 1); [8, 12, 16, 20].forEach(h => g.text(`${h}:00`, X(h * 60), 88, { size: 11, align: "center", c: "soft" })); E.forEach(([h, m], i) => { const x = X(Math.floor((h * 60 + m) / s.len) * s.len); if (i <= s.k) g.rect(Math.max(12, x), 34, Math.max(2, Math.min(w + 12, x + s.len / 960 * w) - Math.max(12, x)), 40, "c", .22); }); E.forEach(([h, m], i) => g.dot(X(h * 60 + m), 54, "a", i === s.k ? 8 : 5)); g.text("送进模型的 Token 序列", 12, 122, { bold: true }); const n = Math.max(4, Math.floor(w / 58)), c = w / n; s.tok.forEach(([t, col, i], k) => { const on = i <= s.k || i === -1, x = 12 + (k % n) * c, y = 138 + Math.floor(k / n) * 36; g.rect(x, y, c - 4, 28, on ? col : "shade", on ? col === "soft" ? .35 : .8 : 1, 5); if (on) g.text(t, x + c / 2 - 2, y + 15, { size: 12, align: "center", c: col === "soft" ? "ink" : "bg", bold: true }); }); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>时间间隔与位置编号</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, U = { a: ["甲：连续三天", [1, 2, 3]], b: ["乙：每月一次", [30, 60, 90]], c: ["丙：先密后停", [40, 41, 42, 43]] }, B = [1 / 1440, 5 / 1440, 1 / 24, .25, 1, 3, 7, 14, 30, 90, 365], bn = d => B.filter(v => d >= v).length;
+Demo.mount({
+  title: "位置编号看不出沉默了多久",
+  lead: "三位用户的最近几次活跃。位置编号只记“倒数第几次”，时间间隔记“距今多少天”。按指数衰减加总，得到一个活跃强度。",
+  legend: [["a", "行为"], ["b", "按时间衰减的强度"], ["soft", "按位置衰减的强度"]],
+  controls: [{ id: "h", label: "时间半衰期（天）", min: 1, max: 60, step: 1, value: 5 }, { id: "now", label: "再过几天没有新行为", min: 0, max: 60, step: 5, value: 0 }], height: 350, hold: 1700,
+  frames({ h, now }) { const R = Object.values(U).map(([n, d]) => { const D = d.map(v => v + now); return { n, D, t: D.reduce((s, v) => s + .5 ** (v / h), 0), p: D.reduce((s, _, i) => s + .7 ** i, 0), b: D.map(bn) }; }), S = { R, h }; return [{ ...S, k: 0, say: "在时间轴上看，三个人的状态一目了然：甲正活跃，乙很稀疏，丙已经停了一个多月。" }, { ...S, k: 1, say: `换成位置编号：每个人都是 1、2、3……<b>甲和乙的输入一模一样</b>。${now ? `沉默 ${now} 天之后，编号仍然不变。` : ""}` }, { ...S, k: 2, say: `换成对数时间桶：甲 [${R[0].b.join(", ")}]，乙 [${R[1].b.join(", ")}]，丙 [${R[2].b.join(", ")}]。近处分得细，远处分得粗。` }, { ...S, k: 3, hold: 3800, say: `按位置衰减：甲 ${fmt(R[0].p)}，乙 ${fmt(R[1].p)}，丙 ${fmt(R[2].p)}，<b>已停用的丙反而最高</b>。按时间衰减：<b>${fmt(R[0].t)}</b>、<b>${fmt(R[1].t)}</b>、<b>${fmt(R[2].t)}</b>。` }]; },
+  draw(g, s) { const w = g.W - 24, M = Math.max(100, ...s.R.flatMap(r => r.D)) * 1.04, X = d => 12 + w * (1 - d / M); [0, 30, 60, 90].forEach(d => { g.line([[X(d), 24], [X(d), 214]], "line", 1); g.text(d ? `${d} 天前` : "今天", X(d), 226, { size: 11, align: d ? "center" : "right", c: "soft" }); }); s.R.forEach((r, i) => { const y = 56 + i * 64; g.text(r.n, 12, y - 24, { bold: true, size: 12 }); g.line([[12, y], [12 + w, y]], "line", 2); r.D.forEach((d, k) => { g.dot(X(d), y, "a", 7); if (s.k === 1 || s.k === 2) { const dx = r.D.length && Math.abs(X(r.D[0]) - X(r.D[1])) < 18 ? (r.D.length / 2 - .5 - k) * (18 - Math.abs(X(r.D[0]) - X(r.D[1]))) : 0; g.text(s.k === 1 ? k + 1 : r.b[k], Math.min(g.W - 14, X(d) + dx), y + 19, { size: 13, align: "center", bold: true, c: s.k === 1 ? "soft" : "b" }); } }); }); if (s.k === 3) { const m = Math.max(...s.R.flatMap(r => [r.t, r.p])); s.R.forEach((r, i) => { const y = 248 + i * 32; g.text(r.n[0], 20, y + 12, { bold: true }); g.rect(40, y, Math.max(2, (g.W - 100) * r.p / m), 11, "soft", 1, 2); g.rect(40, y + 13, Math.max(2, (g.W - 100) * r.t / m), 11, "b", 1, 2); g.text(fmt(r.p), 46 + (g.W - 100) * r.p / m, y + 6, { size: 11 }); g.text(fmt(r.t), 46 + (g.W - 100) * r.t / m, y + 19, { size: 11 }); }); } }
+});
+</script>
+</body>
+</html>

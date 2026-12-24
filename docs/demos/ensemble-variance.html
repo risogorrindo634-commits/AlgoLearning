@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>集成为什么有效</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, n = 60, truth = x => Math.sin(x * 6.28) * .8;
+Demo.mount({
+  title: "集成：成员越不同，平均越有用",
+  lead: "每条细线是一个模型的预测（模拟数据），误差由共同部分和各自部分组成。粗线是前 k 个的平均。",
+  legend: [["a", "单个成员"], ["b", "前 k 个的平均"], ["ink", "真实函数"], ["c", "理论方差 ρ+(1−ρ)/k"]],
+  controls: [{ id: "rho", label: "误差相关系数 ρ", min: 0, max: 1, step: .1, value: .3 }], height: 400,
+  frames({ rho }) {
+    const curve = r => { const c = Array.from({ length: 9 }, () => [r.n(), r.n()]); return x => c.reduce((s, [a, b], k) => s + a * Math.cos((k + 1) * 3.1 * x) + b * Math.sin((k + 1) * 3.1 * x), 0) / 3; };
+    const xs = Array.from({ length: n }, (_, i) => i / (n - 1)), T = 60, mse = Array(16).fill(0); let show;
+    for (let t = 0; t < T; t++) { const r = rng(100 + t), com = curve(r), own = Array.from({ length: 16 }, () => curve(r)), P = own.map(o => xs.map(x => .5 * (Math.sqrt(rho) * com(x) + Math.sqrt(1 - rho) * o(x)))); const acc = xs.map(() => 0); P.forEach((p, k) => { p.forEach((v, i) => acc[i] += v); mse[k] += acc.reduce((s, v) => s + (v / (k + 1)) ** 2, 0) / n / T / .25; }); if (!t) show = P; }
+    return [1, 2, 3, 4, 6, 8, 12, 16].map(k => ({ k, xs, show, mse, rho, avg: xs.map((_, i) => show.slice(0, k).reduce((s, p) => s + p[i], 0) / k), say: `平均 <b>${k}</b> 个成员。相对误差方差：60 次重复实测 <b>${fmt(mse[k - 1])}</b>，理论 ${fmt(rho + (1 - rho) / k)}。${k === 16 ? (rho >= .8 ? "成员几乎一样，平均用处很小。" : rho === 0 ? "成员的错误互不相关，方差按 1/k 一直下降。" : `再加成员也降不到 ${fmt(rho)} 以下，剩下的是所有成员共有的错误。`) : ""}` }));
+  },
+  draw(g, s) {
+    const w = g.W - 46, A = g.axes({ x: 38, y: 26, w, h: 190, xd: [0, 1], yd: [-2.4, 2.4], yt: [-2, 0, 2], title: `成员与平均（k = ${s.k}）` }), L = p => s.xs.map((x, i) => [A.X(x), A.Y(Math.max(-2.4, Math.min(2.4, truth(x) + p[i])))]);
+    s.show.slice(0, s.k).forEach(p => g.line(L(p), "a", 1.2, [], .45)); g.line(L(s.xs.map(() => 0)), "ink", 2, [6, 4]); g.line(L(s.avg), "b", 3);
+    const B = g.axes({ x: 38, y: 264, w, h: 100, xd: [1, 16], yd: [0, 1.2], yt: [0, .5, 1], xt: [1, 4, 8, 12, 16], title: "误差方差随成员数的变化" }); g.line(Array.from({ length: 61 }, (_, i) => 1 + i / 4).map(k => [B.X(k), B.Y(s.rho + (1 - s.rho) / k)]), "c", 2.5); s.mse.forEach((v, i) => i < s.k && g.dot(B.X(i + 1), B.Y(v), "b", 4.5));
+  }
+});
+</script>
+</body>
+</html>

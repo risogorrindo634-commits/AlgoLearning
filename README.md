@@ -1,6 +1,6 @@
 # AlgoLearning
 
-记录算法学习过程的仓库。主线是“如何从历史数据预测用户未来行为”，覆盖时间序列、表格学习、用户行为序列、自监督、世界模型和迁移优化，共 50 篇图解。
+记录算法学习过程的仓库。主线是“如何从历史数据预测用户未来行为”，覆盖时间序列、表格学习、用户行为序列、自监督、世界模型和迁移优化，共 53 篇图解。
 
 **[打开学习网站](https://risogorrindo634-commits.github.io/AlgoLearning/)**：从算法地图进入每一篇讲解，可以搜索正文、放大图、记录学完的篇目。
 
@@ -8,7 +8,7 @@
 
 ```mermaid
 flowchart LR
-    ROOT["用历史数据<br/>预测未来行为"] --> F0["基础构件<br/>5 篇"]
+    ROOT["用历史数据<br/>预测未来行为"] --> F0["基础构件<br/>8 篇"]
     F0 --> F1["时间序列<br/>10 篇"]
     F0 --> F2["表格学习<br/>6 篇"]
     F0 --> F3["用户行为<br/>14 篇"]
@@ -21,11 +21,11 @@ flowchart LR
 
 ## 怎么学
 
-每篇结构相同：一句话、要解决的问题、mermaid 图、看图讲解、关键公式、注意事项、谱系位置、自测题。建议先看图，自己讲一遍，再读讲解，最后做自测。
+每篇都有一句话、要解决的问题、图解、讲解、注意事项、谱系位置和自测题。“基础构件”的 8 篇已扩写为长文，包含完整推导、手算例子、可运行的实现、可交互动图和参考资料；其他家族将按同一标准扩写。建议先看图和动图，自己讲一遍，再读推导，最后做自测。
 
 时间有限时，先走这条最短路线：
 
-1. [GBDT](docs/algorithms/00-foundations/gbdt.md) → [PLE 与 PLR](docs/algorithms/20-tabular/numerical-embeddings.md) → [TabM](docs/algorithms/20-tabular/tabm.md)：弄懂表格任务为什么难胜过提升树。
+1. [GBDT](docs/algorithms/00-foundations/gbdt.md) → [XGBoost](docs/algorithms/00-foundations/xgboost.md) → [LightGBM](docs/algorithms/00-foundations/lightgbm.md) → [PLE 与 PLR](docs/algorithms/20-tabular/numerical-embeddings.md) → [TabM](docs/algorithms/20-tabular/tabm.md)：弄懂表格任务为什么难胜过提升树。
 2. [Transformer 与自注意力](docs/algorithms/00-foundations/transformer.md) → [PatchTST](docs/algorithms/10-time-series/patchtst.md) → [iTransformer](docs/algorithms/10-time-series/itransformer.md)：弄懂 Token 的选择如何决定模型能看到什么。
 3. [自监督三大范式](docs/algorithms/00-foundations/ssl-paradigms.md) → [T-JEPA](docs/algorithms/40-self-supervised/t-jepa.md) → [LeJEPA 与 SIGReg](docs/algorithms/40-self-supervised/lejepa.md) → [LeWorldModel](docs/algorithms/50-world-models/leworldmodel.md)：弄懂潜空间预测和防坍塌。
 4. [HSTU 与 ULTRA-HSTU](docs/algorithms/30-user-behavior/hstu.md) → [PinnerFormer](docs/algorithms/30-user-behavior/pinnerformer.md) → [TAPES](docs/algorithms/30-user-behavior/tapes.md) → [NuFormer](docs/algorithms/30-user-behavior/nuformer.md)：弄懂用户行为建模的结构和目标。
@@ -40,6 +40,9 @@ flowchart LR
 | 学完 | 算法 | 一句话 |
 | :---: | --- | --- |
 | ☐ | [GBDT：梯度提升树](docs/algorithms/00-foundations/gbdt.md) | 一棵接一棵地种小树，每棵新树只负责修正前面所有树加起来还剩下的误差。 |
+| ☐ | [XGBoost：二阶目标与系统优化](docs/algorithms/00-foundations/xgboost.md) | 把任意损失近似成二次函数，叶子值和分裂增益都有闭式解，再用系统设计让它跑得快。 |
+| ☐ | [LightGBM：直方图、按叶生长、GOSS 与 EFB](docs/algorithms/00-foundations/lightgbm.md) | 分裂增益只依赖每个箱里的梯度之和，所以可以少看样本、少看特征，而几乎不损失精度。 |
+| ☐ | [CatBoost：有序提升与对称树](docs/algorithms/00-foundations/catboost.md) | 给样本排一个随机的先后顺序，编码和残差都只用前面的样本计算，切断标签泄漏。 |
 | ☐ | [Transformer 与自注意力](docs/algorithms/00-foundations/transformer.md) | 让序列里的每个位置都去“查询”其他位置，按相关程度把信息加权取回来。 |
 | ☐ | [线性注意力与 Gated DeltaNet](docs/algorithms/00-foundations/linear-attention-deltanet.md) | 不保存全部历史，只维护一张固定大小的“记忆表”，每来一个 Token 就改写其中对应的一条。 |
 | ☐ | [BatchEnsemble：共享权重的集成](docs/algorithms/00-foundations/batchensemble.md) | 多个模型共用一个大权重矩阵，每个成员只多带两根小向量，就能得到近似集成的效果。 |

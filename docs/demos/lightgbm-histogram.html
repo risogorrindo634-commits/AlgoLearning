@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LightGBM 直方图与做差</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt, lerp } = Demo, r = rng(3), N = 240, B = 16;
+const data = Array.from({ length: N }, () => { const x = r.u() * 100; return { x, b: Math.min(B - 1, Math.floor(x / 100 * B)), left: r.u() < .3, g: (x < 38 ? -.55 : x > 70 ? .15 : .45) + r.n() * .45 }; });
+const hist = f => { const h = Array.from({ length: B }, () => ({ g: 0, n: 0 })); data.filter(f).forEach(d => { h[d.b].g += d.g; h[d.b].n++; }); return h; };
+const P = hist(() => true), S = hist(d => d.left), D = P.map((p, i) => ({ g: p.g - S[i].g, n: p.n - S[i].n }));
+const bestCut = h => { const G = h.reduce((s, b) => s + b.g, 0), n = h.reduce((s, b) => s + b.n, 0); let a = 0, m = 0, best = [0, 0]; h.slice(0, -1).forEach((b, i) => { a += b.g; m += b.n; const v = .5 * (a * a / (m + 1) + (G - a) ** 2 / (n - m + 1) - G * G / (n + 1)); if (v > best[1]) best = [i + 1, v]; }); return best; };
+const order = data.map((_, i) => i), none = S.map(() => ({ g: 0, n: 0 }));
+Demo.mount({
+  title: "LightGBM：直方图建一次，兄弟节点靠减法",
+  lead: "240 个样本、16 个箱（实际默认最多 255 个）。先把样本按箱累加梯度，之后只看箱，不再看样本。",
+  legend: [["a", "父节点直方图"], ["c", "小的子节点（扫样本得到）"], ["b", "大的子节点（相减得到）"]], height: 420,
+  frames() {
+    const f = [{ m: 0, a: none, b: none, c: none, say: "上方每个点是一个样本，横坐标是特征值，纵坐标是梯度 g。先按特征值把它们分进 16 个箱，箱号只占 1 个字节。" }];
+    for (const m of [40, 100, 170, 240]) { const h = none.map(() => ({ g: 0, n: 0 })); order.slice(0, m).forEach(i => { h[data[i].b].g += data[i].g; h[data[i].b].n++; }); f.push({ m, a: h, b: none, c: none, say: `扫过 <b>${m}</b> 个样本：每个样本只做一次“对应箱的 G 加 g、计数加 1”。${m === N ? "父节点的直方图完成，代价与样本数成正比。" : ""}` }); }
+    const [k, v] = bestCut(P); f.push({ m: N, a: P, b: none, c: none, cut: k, say: `找切点只需扫 15 个箱边界，而不是 239 个样本间隙。最佳在第 ${k} 个箱之后，增益 <b>${fmt(v, 2)}</b>。` });
+    f.push({ m: N, a: P, b: S, c: none, small: 1, say: `假设该节点已按<b>另一列</b>分裂，左子只有 ${data.filter(d => d.left).length} 个样本。只扫这些样本，建出左子的直方图。` });
+    f.push({ m: N, a: P, b: S, c: D, small: 1, hold: 2500, say: `右子有 ${data.filter(d => !d.left).length} 个样本，但不用再扫：<b>父 − 左 = 右</b>，16 次减法完成。本层扫描的样本从 240 降到 ${data.filter(d => d.left).length}。` }); return f;
+  },
+  draw(g, s, p, t) {
+    const w = g.W - 46, A = g.axes({ x: 38, y: 26, w, h: 105, xd: [0, 100], yd: [-2, 2], yt: [-2, 0, 2], title: "样本" });
+    for (let i = 1; i < B; i++) g.line([[A.X(i * 100 / B), 26], [A.X(i * 100 / B), 131]], "line", 1);
+    data.forEach((d, i) => g.dot(A.X(d.x), A.Y(Math.max(-2, Math.min(2, d.g))), s.small ? (d.left ? "c" : "b") : "a", 3.2, i < s.m || s.m === 0 ? .9 : .2));
+    const bars = (y, key, c, title, h) => { const X = g.axes({ x: 38, y, w, h, xd: [0, B], yd: [-14, 14], yt: [-10, 0, 10], title }); P.forEach((_, i) => { const v = lerp(p[key][i].g, s[key][i].g, t); g.rect(X.X(i) + 1, X.Y(0), w / B - 2, X.Y(v) - X.Y(0), c, 1, 3); }); return X; };
+    const H = bars(168, "a", "a", "父节点：每箱的 ΣG", 90); if (s.cut) g.line([[H.X(s.cut), 160], [H.X(s.cut), 260]], "ink", 2, [5, 4]);
+    bars(296, "b", "c", "左子（小）：扫样本得到", 42); bars(372, "c", "b", "右子（大）= 父 − 左", 42);
+  }
+});
+</script>
+</body>
+</html>

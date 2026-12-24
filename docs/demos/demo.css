@@ -1,0 +1,23 @@
+:root { color-scheme: light dark;
+  --bg: light-dark(#f3f1e9, #1c1b19); --ink: light-dark(#141413, #faf9f5); --soft: light-dark(#5e5d59, #b0aea5);
+  --line: light-dark(#d6d3c6, #3a3934); --shade: light-dark(#e6e3d8, #2a2926);
+  --a: light-dark(#257de0, #338ced); --b: light-dark(#f47230, #e76624); --c: light-dark(#00b894, #00a888); }
+:root[data-theme=light] { color-scheme: light; } :root[data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.65 system-ui, "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif; }
+main { max-width: 860px; margin: auto; padding: 14px 14px 16px; }
+h1 { font-size: 17px; margin: 0 0 2px; } .lead { margin: 0 0 10px; color: var(--soft); font-size: 14px; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 8px 0; }
+.bar label { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; color: var(--soft); }
+.bar output { min-width: 2.6em; color: var(--ink); font-variant-numeric: tabular-nums; }
+button, select { font: inherit; font-size: 14px; color: var(--ink); background: var(--shade); border: 1px solid var(--line); border-radius: 7px; padding: 5px 12px; min-height: 36px; cursor: pointer; }
+button.main { background: var(--ink); color: var(--bg); border-color: var(--ink); min-width: 76px; }
+button:disabled { opacity: .4; cursor: default; }
+:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
+input { accent-color: var(--a); } input[type=range] { width: 120px; }
+.time { flex: 1; min-width: 120px; } .count { font-size: 13px; color: var(--soft); font-variant-numeric: tabular-nums; }
+canvas { display: block; width: 100%; touch-action: pan-y; }
+.say { border-left: 3px solid var(--b); padding: 4px 0 4px 12px; margin: 10px 0 0; }
+.say b { font-variant-numeric: tabular-nums; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: var(--soft); margin: 6px 0 0; }
+.key i { display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }

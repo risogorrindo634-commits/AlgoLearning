@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CatBoost 有序目标编码</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, cities = ["北京", "上海", "杭州", "成都", "昆明", "拉萨"];
+Demo.mount({
+  title: "CatBoost：只用“之前”的样本给类别编码",
+  lead: "标签是随机生成的，城市与标签毫无关系。看哪种编码会凭空造出“规律”。",
+  legend: [["a", "正在编码的样本"], ["c", "参与统计的样本"], ["b", "标签泄漏"]],
+  controls: [{ id: "mode", label: "编码方式", value: "ordered", options: [["ordered", "有序（CatBoost）"], ["greedy", "贪心（用全部样本）"]] }, { id: "seed", label: "随机排列", min: 1, max: 6, step: 1, value: 1 }], height: 408,
+  frames({ mode, seed }) {
+    const r = rng(seed * 31), rows = Array.from({ length: 12 }, (_, i) => ({ c: cities[[0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 4, 5][i]], y: 0 })); const ys = [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0];
+    for (const a of [rows, ys]) for (let i = 11; i > 0; i--) { const j = Math.floor(r.u() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } rows.forEach((d, i) => d.y = ys[i]);
+    const use = i => rows.map((_, j) => j).filter(j => rows[j].c === rows[i].c && (mode === "greedy" || j < i)), enc = rows.map((_, i) => { const u = use(i); return (u.reduce((s, j) => s + rows[j].y, 0) + .5) / (u.length + 1); });
+    const f = [{ i: -1, rows, enc, say: "先把样本随机排成一列，当作“时间顺序”。编码公式为 (同城市的正例数 + 0.5) ÷ (同城市样本数 + 1)，其中 0.5 是先验。" }];
+    rows.forEach((d, i) => { const u = use(i), s = u.reduce((a, j) => a + rows[j].y, 0); f.push({ i, rows, enc, u, greedy: mode === "greedy", say: `第 ${i + 1} 个样本，${d.c}：${mode === "greedy" ? `统计<b>所有</b>${d.c}样本，<b>包括它自己</b>` : `只看它前面的${d.c}样本`}，${u.length} 个中 ${s} 个为正。编码 = (${s}+0.5)/(${u.length}+1) = <b>${fmt(enc[i])}</b>。` }); });
+    const mean = y => { const a = enc.filter((_, i) => rows[i].y === y); return a.reduce((s, v) => s + v, 0) / a.length; };
+    f.push({ i: 12, rows, enc, hold: 3000, m1: mean(1), m0: mean(0), say: `正例的平均编码 <b>${fmt(mean(1))}</b>，负例 <b>${fmt(mean(0))}</b>。${mode === "greedy" ? "两者被明显拉开，可是标签本来是随机的：编码里藏着样本自己的答案，到测试集就会失效。" : "样本自己的标签从未进入自己的编码，所以差距只来自随机波动，换个排列方向就可能反过来。"}` }); return f;
+  },
+  draw(g, s) {
+    const rh = 29, cols = [8, g.W * .12, g.W * .32, g.W * .48], bx = g.W * .6, bw = g.W * .3; ["序", "城市", "标签", "编码"].forEach((h, i) => g.text(h, cols[i], 12, { c: "soft", size: 12 })); g.text("0", bx, 12, { c: "soft", size: 11, align: "center" }); g.text("1", bx + bw, 12, { c: "soft", size: 11, align: "center" });
+    s.rows.forEach((d, i) => { const y = 38 + i * rh, on = i === s.i, used = s.u?.includes(i), leak = on && used; if (on || used) g.rect(0, y - 13, g.W, 26, leak ? "b" : on ? "a" : "c", .22, 5); g.text(i + 1, cols[0], y, { c: "soft" }); g.text(d.c, cols[1], y); g.text(d.y ? "1 正" : "0 负", cols[2], y, { bold: d.y === 1 }); if (i <= s.i) { g.text(fmt(s.enc[i]), cols[3], y, { bold: on }); g.rect(bx, y - 5, bw, 10, "shade", 1, 5); g.rect(bx, y - 5, bw * s.enc[i], 10, d.y ? "a" : "soft", 1, 5); } if (leak && g.W > 520) g.text("← 含自己", bx + bw + 6, y, { size: 12 }); });
+    if (s.i === 12) { g.text(`平均编码：正例 ${fmt(s.m1)}，负例 ${fmt(s.m0)}，相差 ${fmt(s.m1 - s.m0)}`, 8, 394, { bold: true }); }
+  }
+});
+</script>
+</body>
+</html>

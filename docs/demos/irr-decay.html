@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上次的数值，过多久就不该再信</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, L = 60;
+Demo.mount({
+  title: "上次的数值，过多久就不该再信", lead: "灰线是真实状态，只有蓝点那几天有记录。三种办法猜中间的空白：填平均值、沿用上次、让上次的值逐渐退回平均值。",
+  legend: [["soft", "真实状态"], ["a", "有记录的日子"], ["b", "沿用上次"], ["c", "逐渐退回平均值"]],
+  controls: [{ id: "h", label: "真实状态的半衰期", min: 1, max: 40, step: 1, value: 4 }, { id: "g", label: "模型假设的半衰期", min: 1, max: 40, step: 1, value: 4 }, { id: "p", label: "每天有记录的概率", min: .05, max: .5, step: .05, value: .1 }], height: 300, hold: 120,
+  frames({ h, g, p }) {
+    const ph = .5 ** (1 / h), de = .5 ** (1 / g), sim = (r, N) => { const z = [r.n()], m = [true]; for (let t = 1; t < N; t++) { z.push(ph * z[t - 1] + Math.sqrt(1 - ph * ph) * r.n()); m.push(r.u() < p); } const f = [], c = []; let last = 0, k = 0; z.forEach((v, t) => { if (m[t]) { last = v; k = 0; } else k++; f.push(last); c.push(last * de ** k); }); return { z, m, f, c }; };
+    const S = sim(rng(5), L), B = sim(rng(11), 40000), e = q => { let s = 0, n = 0; B.z.forEach((v, t) => { if (!B.m[t]) { s += (v - q(t)) ** 2; n++; } }); return Math.sqrt(s / n); }, E = [e(() => 0), e(t => B.f[t]), e(t => B.c[t])];
+    return [...Array(L / 2)].map((_, i) => { const n = 2 * i + 2, end = n === L; return { ...S, n, hold: end ? 3000 : undefined, say: end ? `四万天的平均误差：填平均值 ${fmt(E[0])}，沿用上次 ${fmt(E[1])}，逐渐退回 <b>${fmt(E[2])}</b>。${E[1] > E[0] ? "状态变得快，沿用旧值<b>还不如填平均值</b>。" : "状态变得慢，旧值仍然有用。"}` : `第 ${n} 天${S.m[n - 1] ? "有记录，三种办法都对准真实值。" : `没有记录，距上次 ${(() => { let k = 0; while (!S.m[n - 1 - k]) k++; return k; })()} 天。`}` }; });
+  },
+  draw(g, s) { const A = g.axes({ x: 38, y: 26, w: g.W - 56, h: 220, xd: [0, L], yd: [-3, 3], xt: [0, 15, 30, 45], yt: [-2, 0, 2], title: "指标数值（平均为 0）", xl: "天" }), P = q => q.slice(0, s.n).map((v, t) => [A.X(t), A.Y(v)]); g.line(P(s.z), "soft", 1.5, [], .7); g.line(P(s.f), "b", 2, [5, 3]); g.line(P(s.c), "c", 2.5); s.m.forEach((v, t) => v && t < s.n && g.dot(A.X(t), A.Y(s.z[t]), "a", 5)); }
+});
+</script>
+</body>
+</html>

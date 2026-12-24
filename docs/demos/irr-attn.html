@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>没有新事件时，关注点也在移动</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, EV = [[1, "搜索", 1.1], [2.5, "加购", 1.6], [3.5, "投诉", 2.2], [8, "浏览", .6], [13, "续费", 1.4]], HL = [2, 5, 14, 1.5, 8];
+Demo.mount({
+  title: "没有新事件时，关注点也在移动", lead: "离散的注意力只在事件发生时重新计算。连续版本让每条旧事件的“键”随时间演变，任何时刻都能重新分配权重。",
+  legend: [["a", "连续：键随时间变化"], ["soft", "离散：权重停在上次事件"]],
+  controls: [{ id: "f", label: "键的变化速度", min: 0, max: 2, step: .25, value: 1 }], height: 330, hold: 160,
+  frames({ f }) {
+    const w = (t, end) => { const s = EV.map((e, i) => e[0] <= end + 1e-9 ? 1.4 * e[2] * .5 ** (f * (t - e[0]) / HL[i]) : -Infinity), m = Math.max(...s), x = s.map(v => Math.exp(v - m)), q = x.reduce((a, b) => a + b); return x.map(v => v / q); };
+    return [...Array(39)].map((_, i) => { const t = 1 + i * .5, last = EV.filter(e => e[0] <= t).at(-1)[0], c = w(t, t), d = w(last, last), k = c.indexOf(Math.max(...c)), gap = Math.max(...c.map((v, j) => Math.abs(v - d[j]))), end = i === 38; return { t, c, d, hold: end ? 3000 : undefined, say: `第 ${fmt(t, 1)} 天：连续版本最关注“<b>${EV[k][1]}</b>”，占 ${fmt(c[k] * 100, 0)}%。${t === last ? "刚有新事件，两种做法相同。" : `距上次事件 ${fmt(t - last, 1)} 天，两者最多相差 ${fmt(gap * 100, 0)} 个百分点。`}${end && f === 0 ? "键不随时间变化，就退回普通注意力。" : ""}` }; });
+  },
+  draw(g, s, p, t) { const A = g.axes({ x: 14, y: 20, w: g.W - 32, h: 34, xd: [0, 20], yd: [0, 1], xt: [0, 5, 10, 15], title: "", xl: "天" }), now = Demo.lerp(p.t, s.t, t); EV.forEach(e => e[0] <= s.t && (g.dot(A.X(e[0]), A.Y(0), "a", 5), g.text(e[1], A.X(e[0]), A.Y(0) - 14, { size: 11, align: "center" }))); g.line([[A.X(now), A.y - 6], [A.X(now), A.Y(0) + 4]], "ink", 2);
+    const y0 = 92, h = 44, bw = g.W - 110; EV.forEach((e, i) => { const y = y0 + i * h; g.text(e[1], 14, y + 14, { size: 13, alpha: s.c[i] ? 1 : .35 }); g.rect(56, y, bw * Demo.lerp(p.c[i], s.c[i], t), 14, "a", .85, 3); g.rect(56, y + 16, bw * Demo.lerp(p.d[i], s.d[i], t), 8, "soft", .5, 3); g.text(s.c[i] ? fmt(s.c[i] * 100, 0) + "%" : "未发生", 60 + bw * Demo.lerp(p.c[i], s.c[i], t), y + 8, { size: 11, c: "soft" }); }); }
+});
+</script>
+</body>
+</html>

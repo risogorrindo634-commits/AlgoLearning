@@ -41,6 +41,8 @@ flowchart LR
         TX["TiRex"]
         DL["DLinear"]
         TC["MOMENT / MantisV2<br/>TS2TabPFN"]
+        TPP["神经 Hawkes<br/>Transformer Hawkes"]
+        IRR["GRU-D → 神经 CDE<br/>ContiFormer"]
     end
     subgraph TB["表格"]
         NE["PLE / PLR"]
@@ -52,6 +54,7 @@ flowchart LR
     subgraph U["用户行为"]
         SR["SASRec"]
         DI["DIN → SIM → TWIN"]
+        DC["DCN V2"]
         LO["LONGER → HyFormer"]
         HS["HSTU"]
         NU["NuFormer"]
@@ -90,6 +93,9 @@ flowchart LR
     TJ -.->|"换一种防坍塌"| LJ
     LJ --> LW & HE
     SSL --> TC
+    TR --> TPP & IRR
+    SR -.->|"再加上何时"| TPP
+    DC --> NU
     PF --> TC
     GBDT -.->|"切分标准换成增量"| UP
     MM -.->|"共享底座，多个头"| UP
@@ -130,6 +136,8 @@ flowchart TB
     CL["任务是给整段序列分类"] --> RK["Rocket 2019 → MiniRocket 2020<br/>Hydra 2022"]
     CL --> PC["预训练编码器<br/>MOMENT 2024 → MantisV2 2026"]
     RK --> TP["TS2TabPFN 2026<br/>卷积特征 + TabPFN"]
+    EV["输入是带时间戳的事件"] -->|"预测何时再来"| HK["Hawkes 1971 → 神经 Hawkes 2017<br/>Transformer Hawkes 2020"]
+    EV -->|"记录时有时无"| GD["GRU-D 2016 → 神经 CDE 2020<br/>ContiFormer 2023"]
 ```
 
 ### 3. 表格学习：三条追赶提升树的路
@@ -165,6 +173,8 @@ flowchart LR
     S --> S5["NuFormer 2.0 2026"]
     S --> S6["LONGER 2025 → HyFormer 2026"]
     B2 -.-> S6
+    S --> S7["DCN 2017 → DCN V2 2020<br/>显式特征交叉"]
+    S7 -.-> S2
     O --> O1["CoLES 2022 → MLEM 2024<br/>区分用户"]
     O --> O2["PinnerFormer 2022<br/>未来一段时间"]
     O --> O3["TAPES 2026<br/>先挑目标再联合预测"]
@@ -236,11 +246,11 @@ flowchart LR
 ```mermaid
 timeline
     title 从通用构件到用户行为基础模型
-    2015 – 2017 : GRU4Rec : 因果森林 : Transformer : DIN : 温度缩放 : 元学习器
-    2018 – 2020 : SASRec : BERT4Rec : DeepHit : MMoE : ESMM : CQR : DragonNet : BatchEnsemble : SIM : PLE（多任务） : PCGrad : MiniRocket
+    2015 – 2017 : GRU4Rec : 因果森林 : GRU-D : 神经 Hawkes : Transformer : DIN : 温度缩放 : 元学习器
+    2018 – 2020 : SASRec : BERT4Rec : DeepHit : MMoE : ESMM : CQR : DragonNet : BatchEnsemble : SIM : PLE（多任务） : PCGrad : Transformer Hawkes : 神经 CDE : DCN V2 : MiniRocket
     2021 : FT-Transformer : ACI
     2022 : PinnerFormer : CoLES : PLE 与 PLR : TabPFN v1 : LP-FT : RevIN : DLinear : Hydra
-    2023 : PatchTST : TimeMAE : DreamerV3 : SAN : TWIN : gSASRec
+    2023 : PatchTST : TimeMAE : DreamerV3 : SAN : TWIN : gSASRec : ContiFormer
     2024 : iTransformer : TimesFM : Moirai : HSTU : TD-MPC2 : HL-Gauss : RealMLP : MOMENT
     2025 : TabM : TabICL : T-JEPA : LUM : RankMixer : OneTrans : LeJEPA : LONGER : 时间漂移与特征调制
     2026 : LeWorldModel : Toto 2.0 : LAIN : TAPES : NuFormer 2.0 : HyFormer : HEPA : MantisV2 : TS2TabPFN
@@ -274,8 +284,8 @@ timeline
 | TabArena 证实了按时间切分的结论 | 按时间切分的结论来自 **TabReD**（arXiv:2406.19380）。TabArena（arXiv:2506.16791）明确排除了带时间依赖的数据 |
 | CoLES / EBES 的 R² 引用 arXiv:2603.15713 | 该论文研究的是事件序列的嵌入感知特征发现，其中测得 CoLES 时间动态 R² 约 0.33；读到的部分未提及 EBES |
 
-**核对范围**：基础构件一族的 XGBoost、LightGBM、CatBoost、Transformer、Gated DeltaNet、BatchEnsemble、MAE、I-JEPA 均对照过论文，其中 XGBoost、LightGBM 与 scikit-learn 提升树的手写实现和官方库逐点比对过。时间序列一族的 PatchTST、iTransformer、TimeMixer、TimeXer、TTM、Moirai、TimesFM 1.0、Chronos、Chronos-2、TiRex 逐节查阅过正文、消融和附录，但只画成曲线、没有给出数字的结果无法核对；Toto 2.0 的长跨度稳定性一节之后（含讨论部分）没有读到。同族还对照过 7 个 Python 包的源码：neuralforecast、granite-tsfm、uni2ts、timesfm、chronos-forecasting、tirex-ts、toto-ts（只含 1.0 的结构）和它们的默认参数；TimesFM 3.0、Chronos-3 和 Moirai 2.0 没有找到论文，结构描述只依据源码与模型页。PinnerFormer、ULTRA-HSTU、LUM、GTS-LUM、NuFormer、TAPES、RankMixer、OneTrans、FAT、LAIN、TIN/TdPE、Densing Law、TimeMAE、TimeDART、T-JEPA、MTS-JEPA、LeWorldModel、Local Redundancy、SAN、LP-FT、Shrink-and-Perturb 对照过论文正文（少数长文只读到前面大部分）。表格学习一族的 PLE 与 PLR、RealMLP、TabM、ModernNCA、TabPFN（v2、2.5、3）、TabICL（v1、v2）对照过论文正文与表格，并查阅了 rtdl_num_embeddings、tabm、pytabkit、tabpfn、tabicl 五个包的源码；其中 TabM 与 TabICLv2 的部分消融只有图或位于未能读到的章节，RealMLP 的累加消融只有图，文中均未引用具体数值；预训练权重无法下载，因此没有实际运行过 TabPFN 与 TabICL，相关实验都是自行训练的小模型。LeJEPA、LLaTTE、SUM、OneRec、PinRec 只对照过摘要。2026 年 12 月补充的 8 篇（MiniRocket 与 Hydra、DLinear、FT-Transformer、时间漂移、SASRec 主线、DIN → SIM → TWIN、LONGER 与 HyFormer、HEPA）均对照过论文正文，其中 TWIN 和 HyFormer 的线上实验数字没有读到，文中未引用。随后补充的 7 篇对照过 MOMENT、MantisV2、TS2TabPFN、MMoE、PLE、ESMM、PCGrad、元学习器、R-Learner、因果森林、广义随机森林、DragonNet、温度缩放、CQR、加权保形、ACI 的论文正文；其中 MantisV2 的测试时集成一节、加权保形的实验一节，以及 R-Learner、因果森林、广义随机森林的附录没有读到；2604.06123 只读了摘要；多任务 PLE 论文的公开数据表符号前后不一致，未引用。没有下载或运行 MOMENT、Mantis 和 TabPFN 的预训练权重，相关实验都是自行训练的小模型。其余算法依据通行认识和调研地图撰写，附有原文链接，尚未逐条核对。
+**核对范围**：基础构件一族的 XGBoost、LightGBM、CatBoost、Transformer、Gated DeltaNet、BatchEnsemble、MAE、I-JEPA 均对照过论文，其中 XGBoost、LightGBM 与 scikit-learn 提升树的手写实现和官方库逐点比对过。时间序列一族的 PatchTST、iTransformer、TimeMixer、TimeXer、TTM、Moirai、TimesFM 1.0、Chronos、Chronos-2、TiRex 逐节查阅过正文、消融和附录，但只画成曲线、没有给出数字的结果无法核对；Toto 2.0 的长跨度稳定性一节之后（含讨论部分）没有读到。同族还对照过 7 个 Python 包的源码：neuralforecast、granite-tsfm、uni2ts、timesfm、chronos-forecasting、tirex-ts、toto-ts（只含 1.0 的结构）和它们的默认参数；TimesFM 3.0、Chronos-3 和 Moirai 2.0 没有找到论文，结构描述只依据源码与模型页。PinnerFormer、ULTRA-HSTU、LUM、GTS-LUM、NuFormer、TAPES、RankMixer、OneTrans、FAT、LAIN、TIN/TdPE、Densing Law、TimeMAE、TimeDART、T-JEPA、MTS-JEPA、LeWorldModel、Local Redundancy、SAN、LP-FT、Shrink-and-Perturb 对照过论文正文（少数长文只读到前面大部分）。表格学习一族的 PLE 与 PLR、RealMLP、TabM、ModernNCA、TabPFN（v2、2.5、3）、TabICL（v1、v2）对照过论文正文与表格，并查阅了 rtdl_num_embeddings、tabm、pytabkit、tabpfn、tabicl 五个包的源码；其中 TabM 与 TabICLv2 的部分消融只有图或位于未能读到的章节，RealMLP 的累加消融只有图，文中均未引用具体数值；预训练权重无法下载，因此没有实际运行过 TabPFN 与 TabICL，相关实验都是自行训练的小模型。LeJEPA、LLaTTE、SUM、OneRec、PinRec 只对照过摘要。2026 年 12 月补充的 8 篇（MiniRocket 与 Hydra、DLinear、FT-Transformer、时间漂移、SASRec 主线、DIN → SIM → TWIN、LONGER 与 HyFormer、HEPA）均对照过论文正文，其中 TWIN 和 HyFormer 的线上实验数字没有读到，文中未引用。随后补充的 7 篇对照过 MOMENT、MantisV2、TS2TabPFN、MMoE、PLE、ESMM、PCGrad、元学习器、R-Learner、因果森林、广义随机森林、DragonNet、温度缩放、CQR、加权保形、ACI 的论文正文；其中 MantisV2 的测试时集成一节、加权保形的实验一节，以及 R-Learner、因果森林、广义随机森林的附录没有读到；2604.06123 只读了摘要；多任务 PLE 论文的公开数据表符号前后不一致，未引用。没有下载或运行 MOMENT、Mantis 和 TabPFN 的预训练权重，相关实验都是自行训练的小模型。第三批的事件点过程、不规则时间和 DCN V2 三篇对照过神经 Hawkes、Transformer Hawkes、GRU-D、神经 CDE、ContiFormer 和 DCN V2 的论文正文，其中 ContiFormer 和 2611.06348 的附录后半部分没有读到，ContiFormer 只讲解、没有实现。其余算法依据通行认识和调研地图撰写，附有原文链接，尚未逐条核对。
 
-**未单独成篇**：Sundial、Time-MoE、ContiFormer、Neural Hawkes 等在调研地图中只被简要提及；TabReD、TabArena、EBES 是评测基准而不是算法。
+**未单独成篇**：Sundial、Time-MoE 等在调研地图中只被简要提及；TabReD、TabArena、EBES 是评测基准而不是算法。
 
 [返回目录](../README.md)

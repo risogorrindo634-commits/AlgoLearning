@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>学一个乘法：加法网络与交叉层</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, N = 21, X = [...Array(N)].map((_, i) => -1 + 2 * i / (N - 1));
+Demo.mount({
+  title: "学一个乘法：加法网络与交叉层", lead: "目标是两个特征的乘积，对角的两块为正，另外两块为负。左边是答案，中间是普通网络，右边是一层交叉。两者用同样的数据训练。",
+  legend: [["a", "正"], ["b", "负"]],
+  controls: [{ id: "h", label: "普通网络的宽度", min: 2, max: 32, step: 2, value: 8 }, { id: "f", label: "目标", value: "m", options: [["m", "两数相乘"], ["s", "两数相加"], ["b", "大于 0 才算（阶梯）"]] }, { id: "s", label: "随机种子", min: 1, max: 9, step: 1, value: 2 }], height: w => Math.min(210, (w - 40) / 3) + 90, hold: 700,
+  frames({ h, f, s }) {
+    const T = { m: (a, b) => 2 * a * b, s: (a, b) => a + b, b: (a, b) => a > 0 && b > 0 ? 1 : -.33 }[f], r = rng(s * 13), P = [...Array(h)].map(() => [r.n(), r.n(), r.n() * .5, r.n() * .3]), C = [r.n() * .1, r.n() * .1, 0, 0, 0, 0], O = [0], F = [], cp = [0, 30, 100, 300, 1000, 3000], M = P.map(() => [0, 0, 0, 0]), V = P.map(() => [0, 0, 0, 0]), Mc = Array(6).fill(0), Vc = Array(6).fill(0); let mo = 0, vo = 0;
+    const net = (a, b) => O[0] + P.reduce((q, p) => q + p[3] * Math.max(0, p[0] * a + p[1] * b + p[2]), 0), cr = (a, b) => C[0] * a * b + C[1] * a * a + C[2] * b * b + C[3] * a + C[4] * b + C[5], grid = q => X.map(b => X.map(a => q(a, b))), tr = grid(T), err = G => Math.sqrt(G.flat().reduce((q, v, i) => q + (v - tr[Math.floor(i / N)][i % N]) ** 2, 0) / N / N);
+    for (let it = 0; it <= 3000; it++) { if (cp.includes(it)) { const A = grid(net), B = grid(cr); F.push({ tr, A, B, hold: it === 3000 ? 3000 : undefined, say: `第 ${it} 步。普通网络 ${4 * h + 1} 个参数，误差 <b>${fmt(err(A), 3)}</b>；交叉层 6 个参数，误差 <b>${fmt(err(B), 3)}</b>。${it === 3000 ? (f === "m" ? "乘法本来就写在交叉层的公式里，普通网络只能用折线去拼。" : f === "s" ? "加法对两者都容易。" : "台阶不是低阶多项式，这里轮到折线占优。<b>所以实际模型两者都要</b>。") : ""}` }); }
+      const gP = P.map(() => [0, 0, 0, 0]), gC = Array(6).fill(0); let go = 0; const B = 32; for (let k = 0; k < B; k++) { const a = 2 * r.u() - 1, b = 2 * r.u() - 1, y = T(a, b), e = 2 * (net(a, b) - y) / B, c = 2 * (cr(a, b) - y) / B; go += e; P.forEach((p, j) => { const z = p[0] * a + p[1] * b + p[2]; if (z > 0) { gP[j][0] += e * p[3] * a; gP[j][1] += e * p[3] * b; gP[j][2] += e * p[3]; gP[j][3] += e * z; } }); [a * b, a * a, b * b, a, b, 1].forEach((v, j) => gC[j] += c * v); }
+      const lr = .01 * (1 - it / 3300), k1 = 1 - .9 ** (it + 1), k2 = 1 - .999 ** (it + 1), ad = (g, m, v) => { m = .9 * m + .1 * g; v = .999 * v + .001 * g * g; return [m, v, lr * m / k1 / (Math.sqrt(v / k2) + 1e-8)]; }; let d;
+      P.forEach((p, j) => p.forEach((_, q) => { [M[j][q], V[j][q], d] = ad(gP[j][q], M[j][q], V[j][q]); p[q] -= d; })); C.forEach((_, q) => { [Mc[q], Vc[q], d] = ad(gC[q], Mc[q], Vc[q]); C[q] -= d; }); [mo, vo, d] = ad(go, mo, vo); O[0] -= d; }
+    return F;
+  },
+  draw(g, s) { const S = Math.min(210, (g.W - 40) / 3), gap = (g.W - 3 * S - 8) / 2; [["tr", "答案"], ["A", "普通网络"], ["B", "一层交叉"]].forEach(([K, n], q) => { const x0 = 4 + q * (S + gap), c = S / N; g.text(n, x0, 16, { bold: true }); g.rect(x0, 32, S, S, "shade", 1, 4); s[K].forEach((row, j) => row.forEach((v, i) => g.rect(x0 + i * c, 32 + (N - 1 - j) * c, c + .4, c + .4, v >= 0 ? "a" : "b", Math.min(1, Math.abs(v) / 1.6)))); g.text("特征一 →", x0, 48 + S, { size: 11, c: "soft" }); }); }
+});
+</script>
+</body>
+</html>

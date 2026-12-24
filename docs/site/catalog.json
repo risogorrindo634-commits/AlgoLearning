@@ -289,6 +289,34 @@
      "related": [
       "algorithms/00-foundations/linear-attention-deltanet"
      ]
+    },
+    {
+     "id": "algorithms/10-time-series/point-process",
+     "title": "事件点过程：从 Hawkes 到 Transformer Hawkes",
+     "short": "事件点过程",
+     "summary": "不把时间切成格子，直接学“此刻每天平均会来几次”这条强度曲线，于是能同时回答下一次何时来、来的是什么。",
+     "time": "Hawkes 过程 1971；神经 Hawkes 2017；Transformer Hawkes 2020",
+     "year": 1971,
+     "related": [
+      "algorithms/30-user-behavior/sasrec",
+      "algorithms/60-optimization-transfer/deephit",
+      "algorithms/30-user-behavior/time-interval",
+      "algorithms/10-time-series/irregular-time"
+     ]
+    },
+    {
+     "id": "algorithms/10-time-series/irregular-time",
+     "title": "不规则时间：GRU-D、神经 CDE 与 ContiFormer",
+     "short": "不规则时间",
+     "summary": "记录时有时无时，“隔了多久”和“有没有记录”都是信息；三种办法分别让记忆衰减、让数据路径驱动状态、让注意力随时间连续变化。",
+     "time": "GRU-D 2016；神经 CDE 2020；ContiFormer 2023",
+     "year": 2016,
+     "related": [
+      "algorithms/30-user-behavior/time-interval",
+      "algorithms/10-time-series/point-process",
+      "algorithms/60-optimization-transfer/revin-san",
+      "algorithms/00-foundations/transformer"
+     ]
     }
    ]
   },
@@ -446,6 +474,21 @@
       "algorithms/30-user-behavior/rankmixer",
       "algorithms/30-user-behavior/onetrans",
       "algorithms/30-user-behavior/scaling-laws"
+     ]
+    },
+    {
+     "id": "algorithms/30-user-behavior/dcn-v2",
+     "title": "DCN V2：把“相乘”直接写进网络",
+     "short": "DCN V2",
+     "summary": "普通网络擅长相加和分段，不擅长相乘；交叉层每次都与最初的输入逐位相乘，用几层就能显式得到高阶特征交叉。",
+     "time": "DCN 2017；DCN V2 2020",
+     "year": 2017,
+     "related": [
+      "algorithms/30-user-behavior/onetrans",
+      "algorithms/30-user-behavior/nuformer",
+      "algorithms/30-user-behavior/rankmixer",
+      "algorithms/30-user-behavior/fat",
+      "algorithms/20-tabular/ft-transformer"
      ]
     },
     {

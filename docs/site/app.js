@@ -167,12 +167,14 @@ const drawFigure = figure => diagramQueue = diagramQueue.then(async () => {
     await loadScript('mermaid.min.js')
     mermaid.initialize({
       startOnLoad: false, securityLevel: 'strict', suppressErrorRendering: true, theme: 'base',
+      themeCSS: '.node rect{rx:8px;ry:8px}.cluster rect{rx:12px;ry:12px}',
       flowchart: { useMaxWidth: false }, sequence: { useMaxWidth: false }, timeline: { useMaxWidth: false },
       themeVariables: {
         darkMode: dark.matches, fontFamily: getComputedStyle(document.body).fontFamily, fontSize: '15px',
+        useGradient: false, dropShadow: 'none',
         ...(dark.matches
-          ? { background: '#0c1513', primaryColor: '#12463d', primaryTextColor: '#e4ece9', primaryBorderColor: '#6fb8a5', lineColor: '#a3b4ae', secondaryColor: '#3b4a1c', tertiaryColor: '#14211e', clusterBkg: '#14211e', clusterBorder: '#3a4f48', edgeLabelBackground: '#0c1513' }
-          : { background: '#ffffff', primaryColor: '#e2f1ec', primaryTextColor: '#14211e', primaryBorderColor: '#00695a', lineColor: '#51625d', secondaryColor: '#e6f5c8', tertiaryColor: '#f5f8f7', clusterBkg: '#f5f8f7', clusterBorder: '#c3d1cc', edgeLabelBackground: '#ffffff' })
+          ? { background: '#1c1b19', primaryColor: '#2b2a27', primaryTextColor: '#faf9f5', primaryBorderColor: '#7a7870', lineColor: '#d97757', textColor: '#faf9f5', secondaryColor: '#33312d', tertiaryColor: '#22211f', clusterBkg: '#22211f', clusterBorder: '#45433e', edgeLabelBackground: '#1c1b19' }
+          : { background: '#f3f1e9', primaryColor: '#fffefb', primaryTextColor: '#141413', primaryBorderColor: '#a3a196', lineColor: '#c15f3c', textColor: '#141413', secondaryColor: '#f0e3da', tertiaryColor: '#ebe8dd', clusterBkg: '#ebe8dd', clusterBorder: '#d3d0c3', edgeLabelBackground: '#f3f1e9' })
       }
     })
     const { svg } = await mermaid.render('diagram-' + ++diagramCount, source)
@@ -234,27 +236,97 @@ const showHome = () => {
   document.title = 'AlgoLearning 算法地图'
   const next = nextItem(), done = countDone(items)
   main.innerHTML = `
-<section class="map"><div class="inner">
-  <div class="intro"><div><h1>算法地图</h1>
-    <p>${families.length} 个家族，${items.length} 个算法，点名字开始读。<span class="wide-only">从左到右按出现年份排开，连线表示讲解里提到的关联。</span>${done ? `已学完 ${done} 篇，实心圆点就是。` : '学完的会变成实心圆点。'}</p></div>
-    ${next ? `<a class="go" href="${href(next.id)}">${done || state.last ? '继续' : '从这里开始'}：${esc(next.short)}</a>` : ''}</div>
+<section class="hero"><canvas id="flow" aria-hidden="true"></canvas><div class="inner">
+  <h1>读懂算法，<br>从历史预测未来</h1>
+  <p>${items.length} 个算法，${families.length} 个家族。每篇都有图解、公式和自测，从梯度提升树一直讲到世界模型。</p>
+  <div class="actions">${next ? `<a class="go" href="${href(next.id)}">${done || state.last ? '继续学习' : '从这里开始'}：${esc(next.short)}</a>` : ''}<a class="more" href="#/genealogy">查看谱系图</a></div>
+</div></section>
+<section class="inner"><div class="map">
+  <div class="intro"><h2>算法地图</h2>
+    <p>点名字开始读。<span class="wide-only">从左到右按出现年份排开，指向一个算法会亮出讲解里提到的关联。</span>${done ? `已学完 ${done} 篇，实心圆点就是。` : '学完的会变成实心圆点。'}</p></div>
   <div class="lanes"><svg aria-hidden="true"></svg>
     <div class="lane years" aria-hidden="true"><span></span>${YEARS.map(([label]) => `<span>${label}</span>`).join('')}</div>
-    ${families.map(family => `<div class="lane"><h2><a href="${href(family.id)}">${esc(family.name)}</a><small>${countDone(family.items)} / ${family.items.length}</small></h2>
+    ${families.map((family, at) => `<div class="lane f${at}"><h3><a href="${href(family.id)}">${esc(family.name)}</a><small>${countDone(family.items)} / ${family.items.length}</small></h3>
       ${YEARS.map(([, from, to]) => `<div class="cell">${family.items.filter(item => item.year >= from && item.year <= to).sort((a, b) => a.year - b.year).map(stop).join('')}</div>`).join('')}</div>`).join('')}
   </div>
-  <p class="tip" aria-live="off"></p>
+  <p class="tip"></p>
 </div></section>
-<section class="home"><div class="inner">
-  <h2>推荐路线</h2><p>时间有限时，挑一个想弄懂的问题，按顺序读。</p>
-  <ol class="routes">${routes.map(route => `<li><strong>${esc(route.goal)}</strong><ol class="steps">${route.steps.filter(id => byId[id]).map(id => `<li><a class="tick${doneClass(id)}" href="${href(id)}">${esc(byId[id].short)}</a></li>`).join('')}</ol></li>`).join('')}</ol>
-  <h2>全部算法</h2><p>同一家族内按建议的阅读顺序排列。</p>
-  ${families.map(family => shelf(family)).join('')}
-</div></section>`
+<section class="inner block"><h2>推荐路线</h2><p class="lead">时间有限时，挑一个想弄懂的问题，按顺序读。</p>
+  <ol class="routes">${routes.map(route => `<li><strong>${esc(route.goal)}</strong><ol class="steps">${route.steps.filter(id => byId[id]).map(id => `<li class="f${familyIndex(id)}${doneClass(id)}"><a href="${href(id)}"><i class="dot"></i>${esc(byId[id].short)}</a></li>`).join('')}</ol></li>`).join('')}</ol>
+</section>
+<section class="inner block"><h2>全部算法</h2><p class="lead">同一家族内按建议的阅读顺序排列。</p>
+  ${families.map((family, at) => `<section class="shelf f${at}"><div><h3><a href="${href(family.id)}">${esc(family.name)}</a></h3><p>已学 ${countDone(family.items)} / ${family.items.length}</p></div>${rows(family)}</section>`).join('')}
+</section>`
   bindMap()
+  startFlow($('#flow'))
 }
+const familyIndex = id => families.findIndex(family => id.startsWith(family.id + '/'))
 const rows = family => `<ul class="rows">${family.items.map(item => `<li><a href="${href(item.id)}"><b class="tick${doneClass(item.id)}">${esc(item.title)}</b><span>${esc(item.summary)}</span></a></li>`).join('')}</ul>`
-const shelf = family => `<section class="shelf"><h3><a href="${href(family.id)}">${esc(family.name)}</a><span>已学 ${countDone(family.items)} / ${family.items.length}</span></h3>${rows(family)}</section>`
+
+// 首页主视觉：许多条历史序列汇到“现在”，再展开成一片可能的未来
+const calm = matchMedia('(prefers-reduced-motion: reduce)')
+const startFlow = canvas => {
+  const pen = canvas.getContext('2d'), LINES = 44
+  let width = 0, height = 0, visible = true, last = 0
+  const resize = () => {
+    const scale = Math.min(devicePixelRatio || 1, 2)
+    width = canvas.clientWidth; height = canvas.clientHeight
+    canvas.width = width * scale; canvas.height = height * scale
+    pen.setTransform(scale, 0, 0, scale, 0, 0)
+    draw(last)
+  }
+  const wave = (x, i) => Math.sin(x * 9 + i * 1.7) * .5 + Math.sin(x * 21 + i * 2.9) * .28 + Math.sin(x * 47 + i * 4.1) * .13
+  const draw = time => {
+    if (!width) return
+    last = time
+    const ink = dark.matches ? '250,249,245' : '20,20,19', t = time / 9000
+    const now = width * .47, mid = height * .5
+    pen.clearRect(0, 0, width, height)
+    pen.lineWidth = 1
+    const past = pen.createLinearGradient(0, 0, now, 0)
+    past.addColorStop(0, `rgba(${ink},0)`); past.addColorStop(.35, `rgba(${ink},.2)`); past.addColorStop(1, `rgba(${ink},.42)`)
+    for (let i = 0; i < LINES; i++) {
+      const lane = (i / (LINES - 1) - .5) * 2
+      pen.beginPath()
+      for (let k = 0; k <= 90; k++) {
+        const u = k / 90, close = Math.pow(1 - u, .8)
+        const y = mid + (lane * height * .4 + wave(u * .8 + t, i) * height * .085) * close
+        k ? pen.lineTo(u * now, y) : pen.moveTo(0, y)
+      }
+      pen.strokeStyle = past
+      pen.stroke()
+      // 越靠近中位数的未来越可能，颜色越深
+      const likely = Math.exp(-lane * lane * 3.2), sway = Math.sin(t * 5 + i * .35) * .05
+      const reach = (lane * .43 + sway) * height
+      const next = pen.createLinearGradient(now, 0, width, 0)
+      next.addColorStop(0, 'rgba(217,119,87,.95)'); next.addColorStop(1, `rgba(217,119,87,${.06 + likely * .5})`)
+      pen.beginPath()
+      pen.moveTo(now, mid)
+      pen.bezierCurveTo(now + (width - now) * .3, mid + reach * .08, now + (width - now) * .55, mid + reach * .82, width, mid + reach)
+      pen.strokeStyle = next
+      pen.stroke()
+      // 沿每条未来移动的采样点
+      const s = (time / 7000 + i * .381) % 1, q = 1 - s
+      const x = q ** 3 * now + 3 * q * q * s * (now + (width - now) * .3) + 3 * q * s * s * (now + (width - now) * .55) + s ** 3 * width
+      const y = mid + 3 * q * q * s * reach * .08 + 3 * q * s * s * reach * .82 + s ** 3 * reach
+      pen.fillStyle = `rgba(217,119,87,${(1 - s) * (.25 + likely * .75)})`
+      pen.beginPath(); pen.arc(x, y, 1.9, 0, 7); pen.fill()
+    }
+    pen.fillStyle = '#d97757'
+    pen.beginPath(); pen.arc(now, mid, 6, 0, 7); pen.fill()
+    pen.strokeStyle = 'rgba(217,119,87,.4)'
+    pen.beginPath(); pen.arc(now, mid, 13, 0, 7); pen.stroke()
+  }
+  const tick = time => {
+    if (!canvas.isConnected) { sizes.disconnect(); seen.disconnect(); return }
+    if (visible && !calm.matches && time - last > 32) draw(time)
+    requestAnimationFrame(tick)
+  }
+  const sizes = new ResizeObserver(resize), seen = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting })
+  sizes.observe(canvas)
+  seen.observe(canvas)
+  requestAnimationFrame(tick)
+}
 
 const TIP = '把指针移到一个算法上，看它和谁有关。'
 let drawLinks = () => {}
@@ -270,25 +342,28 @@ const bindMap = () => {
       const dot = $('.dot', stops[id]).getBoundingClientRect()
       return { left: dot.x - frame.x, right: stops[id].getBoundingClientRect().right - frame.x, y: dot.y + dot.height / 2 - frame.y }
     }
-    svg.innerHTML = [...links].map(([key, [from, to]]) => {
+    const paths = [...links].map(([key, [from, to]], order) => {
       const [a, b] = [at(from), at(to)].sort((one, two) => one.left - two.left)
       // 同一列的两站从左侧绕行，不同列的从前一站文字右侧接到后一站圆点，都不压住文字
       const d = b.left - a.left < 30
         ? `M${a.left} ${a.y}C${a.left - 34} ${a.y} ${b.left - 34} ${b.y} ${b.left} ${b.y}`
         : `M${a.right} ${a.y}C${(a.right + b.left) / 2} ${a.y} ${(a.right + b.left) / 2} ${b.y} ${b.left} ${b.y}`
-      return `<path data-link="${key}" d="${d}"/>`
-    }).join('')
+      const pulse = order % 4 ? '' : `<path class="pulse" pathLength="100" style="animation-delay:-${order * .37 % 9}s" d="${d}"/>`
+      return `<path data-link="${key}" d="${d}"/>${pulse}`
+    })
+    svg.innerHTML = paths.join('')
   }
   drawLinks()
   tip.textContent = TIP
   const focus = id => {
     const near = new Set([id])
-    for (const path of $$('path', svg)) {
+    for (const path of $$('path[data-link]', svg)) {
       const pair = path.dataset.link.split('|'), on = pair.includes(id)
       path.classList.toggle('on', on)
       if (on) pair.forEach(other => near.add(other))
     }
     lanes.classList.toggle('focus', !!id)
+    lanes.style.setProperty('--c', id ? getComputedStyle(stops[id]).getPropertyValue('--c') : '')
     for (const key in stops) stops[key].classList.toggle('near', !!id && near.has(key))
     if (!id) { tip.textContent = TIP; return }
     near.delete(id)
@@ -303,9 +378,9 @@ const bindMap = () => {
 
 // —— 阅读页 ——
 const sidebar = id => `<button id="side-toggle" type="button" aria-expanded="false" aria-controls="side">全部算法</button>
-<nav class="side" id="side" aria-label="算法目录">${families.map(family => {
+<nav class="side" id="side" aria-label="算法目录">${families.map((family, at) => {
   const open = id === family.id || id.startsWith(family.id + '/')
-  return `<details${open ? ' open' : ''}><summary>${esc(family.name)}</summary><ul>
+  return `<details${open ? ' open' : ''} class="f${at}"><summary>${esc(family.name)}</summary><ul>
 <li><a href="${href(family.id)}"${id === family.id ? ' aria-current="page"' : ''}>家族概览</a></li>
 ${family.items.map(item => `<li><a class="${doneClass(item.id).trim()}" href="${href(item.id)}"${item.id === id ? ' aria-current="page"' : ''} data-side="${item.id}"><i class="dot"></i>${esc(item.short)}</a></li>`).join('')}</ul></details>`
 }).join('')}</nav>`
@@ -374,6 +449,10 @@ const paintFinish = button => {
   const done = isDone(button.dataset.finish)
   button.setAttribute('aria-pressed', done)
   button.textContent = done ? '已学完，点此撤销' : '标记为学完'
+}
+const paintReading = () => {
+  const room = document.documentElement.scrollHeight - innerHeight
+  $('#reading').style.transform = `scaleX(${$('.finish') && room > 0 ? Math.min(1, scrollY / room) : 0})`
 }
 const markHeading = () => {
   const links = $$('.toc a')
@@ -462,6 +541,7 @@ const settle = slug => {
   else scrollTo(0, 0)
   returning = false
   settled = true
+  paintReading()
 }
 const show = async () => {
   const { id, slug } = parseRoute()
@@ -521,7 +601,7 @@ addEventListener('scroll', () => {
   if (settled) scrolls[location.hash] = scrollY // 换页途中的滚动不算
   if (ticking) return
   ticking = true
-  requestAnimationFrame(() => { ticking = false; markHeading() })
+  requestAnimationFrame(() => { ticking = false; markHeading(); paintReading() })
 }, { passive: true })
 let resizing
 addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(() => { drawLinks(); $$('.figure').forEach(fitFigure) }, 120) })

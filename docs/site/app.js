@@ -115,6 +115,9 @@ const renderDoc = (source, id) => {
     link.setAttribute('href', target)
     if (/^https?:/.test(target)) { link.target = '_blank'; link.rel = 'noopener' }
   }
+  for (const link of $$('p > a[href]', box)) {
+    if (DEMO.test(link.getAttribute('href')) && link.parentNode.textContent.trim() === link.textContent.trim()) embedDemo(link)
+  }
   for (const image of $$('img[src]', box)) image.src = resolveLink(image.getAttribute('src'), id)
   for (const table of $$('table', box)) wrap(table, 'wide')
   for (const quote of $$('blockquote', box)) {
@@ -132,6 +135,27 @@ const renderDoc = (source, id) => {
   }
   return box
 }
+// —— 动图：单独成段、指向 demos/ 的链接换成内嵌页面 ——
+// 动图用 postMessage 报告高度（demo-height），页面用它通知主题（demo-theme）
+const DEMO = /^demos\/[\w-]+\.html$/
+const themeName = () => dark.matches ? 'dark' : 'light'
+const embedDemo = link => {
+  const url = link.getAttribute('href'), title = link.textContent.trim()
+  const figure = Object.assign(document.createElement('figure'), { className: 'demo' })
+  const frame = Object.assign(document.createElement('iframe'), { title, loading: 'lazy', src: `${url}?theme=${themeName()}` })
+  const caption = document.createElement('figcaption')
+  const open = Object.assign(document.createElement('a'), { href: url, target: '_blank', rel: 'noopener', textContent: '在新标签页打开' })
+  caption.append(title, open)
+  figure.append(frame, caption)
+  link.parentNode.replaceWith(figure)
+}
+addEventListener('message', event => {
+  if (event.data?.type !== 'demo-height') return
+  const frame = $$('.demo iframe').find(node => node.contentWindow === event.source)
+  const height = Number(event.data.height)
+  if (frame && height > 0) frame.style.height = Math.min(4000, Math.ceil(height)) + 'px'
+})
+
 const wrap = (node, className) => {
   const shell = Object.assign(document.createElement('div'), { className })
   node.replaceWith(shell)
@@ -606,6 +630,7 @@ addEventListener('scroll', () => {
 let resizing
 addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(() => { drawLinks(); $$('.figure').forEach(fitFigure) }, 120) })
 dark.addEventListener('change', () => $$('.figure').forEach(figure => { if (figure.dataset.width) drawFigure(figure) }))
+dark.addEventListener('change', () => $$('.demo iframe').forEach(frame => frame.contentWindow.postMessage({ type: 'demo-theme', theme: themeName() }, '*')))
 
 history.scrollRestoration = 'manual'
 let clicked = false

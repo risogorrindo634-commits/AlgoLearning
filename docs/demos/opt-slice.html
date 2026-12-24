@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>片长的取舍</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, N = 96, LS = [4, 6, 8, 12, 16, 24, 32, 48, 96];
+const level = (k, t) => k === "line" ? 4 * t / N : k === "wave" ? 1.6 * Math.sin(2 * Math.PI * t / N) : k === "jump" ? (t < 60 ? 0 : 3) : 0;
+const one = (k, nz, S, r) => { const x = Array.from({ length: N }, (_, t) => level(k, t) + nz * r.n()), m = []; for (let i = 0; i < N; i += S) { const w = x.slice(i, i + S); m.push(w.reduce((a, b) => a + b, 0) / w.length); } return { x, m }; };
+const err = (k, nz, S) => { let e = 0; for (let s = 0; s < 60; s++) { const { m } = one(k, nz, S, rng(10 + s)); for (let t = 0; t < N; t++) e += (m[Math.floor(t / S)] - level(k, t)) ** 2 / N / 60; } return Math.sqrt(e); };
+Demo.mount({
+  title: "片切多长，才能看清水平",
+  lead: "灰点是数据，虚线是真实水平，橙线是每片算出的均值。片太短，均值跟着噪声跳；片太长，跟不上变化。片长等于 96 就是 RevIN 的整段均值。",
+  legend: [["soft", "数据"], ["c", "真实水平"], ["b", "每片的均值"], ["a", "误差"]],
+  controls: [{ id: "k", label: "水平怎样变", value: "line", options: [["line", "缓慢上升"], ["wave", "来回波动"], ["jump", "突然跳变"], ["flat", "不变"]] }, { id: "nz", label: "噪声", min: .2, max: 3, step: .2, value: 1 }], height: 380, hold: 1100,
+  frames({ k, nz }) { const E = LS.map(S => err(k, nz, S)), b = E.indexOf(Math.min(...E)); const f = LS.map((S, i) => ({ ...one(k, nz, S, rng(4)), S, k, E, i, say: `片长 ${S}，切成 ${Math.ceil(N / S)} 片：估计的水平平均误差 <b>${fmt(E[i], 2)}</b>。` })); f.push({ ...f[b], i: LS.length - 1, hold: 4200, say: `误差最小的片长是 <b>${LS[b]}</b>（误差 ${fmt(E[b], 2)}），整段均值的误差是 ${fmt(E[8], 2)}。${LS[b] === 96 ? "水平不变时，片越长越好，切片只会带来噪声。" : "噪声越大，需要的片越长；变化越快，需要的片越短。"}` }); return f; },
+  draw(g, s) {
+    const w = g.W - 60, A = g.axes({ x: 40, y: 26, w, h: 160, xd: [0, N], yd: [-4, 7], xt: [0, 24, 48, 72, 96], yt: [-3, 0, 3, 6], title: "序列" }), c = v => Math.max(-4, Math.min(7, v)); s.x.forEach((v, t) => g.dot(A.X(t + .5), A.Y(c(v)), "soft", 2, .6)); const L = Array.from({ length: N + 1 }, (_, t) => [A.X(t), A.Y(level(s.k, t))]); g.line(L, "c", 2, [5, 4]); s.m.forEach((v, i) => g.line([[A.X(i * s.S), A.Y(c(v))], [A.X(Math.min(N, (i + 1) * s.S)), A.Y(c(v))]], "b", 3));
+    const M = Math.max(...s.E) * 1.1, B = g.axes({ x: 40, y: 236, w, h: 90, xd: [0, 8], yd: [0, M], yt: [0, +(M / 1.1).toFixed(1)], title: "水平的估计误差" }), P = s.E.slice(0, s.i + 1).map((v, i) => [B.X(i), B.Y(v)]); g.line(P, "a", 2.4); P.forEach(p => g.dot(...p, "a", 4)); LS.forEach((S, i) => g.text(S, B.X(i), 342, { size: 12, align: "center", c: "soft" })); g.text("片长", 40 + w / 2, 364, { size: 12, align: "center", c: "soft" });
+  }
+});
+</script>
+</body>
+</html>

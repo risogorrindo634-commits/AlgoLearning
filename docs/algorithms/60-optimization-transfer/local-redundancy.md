@@ -81,6 +81,24 @@ flowchart TB
 2. 对每个检查点前向计算，从输出分布抽标签，再反向一次，记录梯度平方范数。不更新参数。
 3. 在损失相近的检查点中，选得分较高的去微调。
 
+### 5. 相关系数 0.09 有多大用处
+
+设指标与真实表现的相关系数为 $r$，在 $n$ 个检查点里挑得分最高的。挑中者的平均表现比随机挑高出
+
+```math
+r\cdot\mathbb E\big[\max(Z_1,\dots,Z_n)\big]
+```
+
+个标准差。 $n=10$ 时期望最大值是 1.54。论文报告的 $r=0.089$，对应的收益只有 0.14 个标准差，而把 10 个全试一遍的收益是 1.54。
+
+[▶ 动图：相关系数这么小，用来挑检查点有多大用处](../../demos/opt-corr.html)
+
+1. 默认相关系数 0.1、10 个候选：平均好 0.17 个标准差，挑中真正最好的机会是 14%，乱猜是 10%。
+2. 候选增加到 100 个，收益只到 0.25，全部试一遍则能到 2.50。
+3. 相关系数调到 0.5，收益升到 0.78；到 0.9，升到 1.39。
+
+所以这样弱的指标适合**完全没有标签、又不得不选一个**的场合，或者用来初筛，不适合代替小规模的试微调。
+
 ## 手算例子
 
 两个检查点的特征相同， $\|h\|^2=10$：
@@ -139,11 +157,90 @@ for i, n in enumerate(("自采样梯度", "随机标签梯度", "权重范数"))
 
 三个指标与新任务损失的秩相关分别为 −0.67、−0.31 和 0.62。自采样得分有一定的预测力，但有明显例外：**刚初始化的网络得分最低，学新任务却很快**。权重范数这样简单的指标也几乎一样好用。因此不能跨越差别很大的检查点直接比较绝对值，更不能省去简单基线。
 
+## 关键参数实验
+
+用 6 组不同的学习率与 L2，各连续训练 24 个随机任务，沿途存下 36 个检查点。每个检查点再去学 3 个新任务，各 60 步，用学完后的损失衡量可塑性。看哪个指标能提前预测它。
+
+```python
+import copy, torch, torch.nn as nn, torch.nn.functional as F
+def net(): return nn.Sequential(nn.Linear(20, 64), nn.ReLU(), nn.Linear(64, 64), nn.ReLU(), nn.Linear(64, 10))
+def task(s, shift=1.): g = torch.Generator().manual_seed(s); return torch.randn(256, 20, generator=g)*(.5 + 1.5*torch.rand(20, generator=g)) + shift*torch.randn(20, generator=g), torch.randint(0, 10, (256,), generator=g)
+def train(m, x, y, n, lr=3e-3, l2=0.):
+    o = torch.optim.Adam(m.parameters(), lr)
+    for _ in range(n): l = F.cross_entropy(m(x), y) + l2*sum(p.pow(2).sum() for p in m.parameters()); o.zero_grad(); l.backward(); o.step()
+    return m
+def score(m, x, label="own", part="all", seed=7):             # 逐样本梯度平方范数；线性层可以由输入和误差信号直接算出
+    A, z = [], x
+    for f in m: A += [z] if isinstance(f, nn.Linear) else []; z = f(z)
+    p = z.softmax(1); g = torch.Generator().manual_seed(seed); y = torch.multinomial(p.detach(), 1, generator=g)[:, 0] if label == "own" else torch.randint(0, 10, (len(x),), generator=g); d = (p - F.one_hot(y, 10)).detach(); L = [f for f in m if isinstance(f, nn.Linear)]; tot = 0.
+    with torch.no_grad():
+        for j in (2, 1, 0):
+            tot = tot + d.pow(2).sum(1)*(A[j].pow(2).sum(1) + 1)
+            if part == "last": break
+            d = (d @ L[j].weight)*(A[j] > 0) if j else d
+    return tot.mean().item()
+def pool(seed=0):                                             # 不同学习率与 L2 训练出的检查点，沿途保存
+    torch.manual_seed(seed); C = []
+    for lr, l2 in ((1e-3, 0.), (3e-3, 0.), (1e-2, 0.), (3e-3, 1e-4), (3e-3, 1e-3), (1e-2, 1e-3)):
+        m = net()
+        for t in range(24):
+            m = train(m, *task(1000*seed + 100 + t), 150, lr, l2)
+            if t % 4 == 3: C.append((t, copy.deepcopy(m)))
+    return C
+def rank(a, b): r = lambda v: torch.tensor(v).argsort().argsort().float(); return torch.corrcoef(torch.stack([r(a), r(b)]))[0, 1].item()
+def study(seed=0):
+    C = pool(seed); new = [task(1000*seed + 900 + k) for k in range(3)]; good = [-sum(F.cross_entropy(train(copy.deepcopy(m), x, y, 60)(x), y).item() for x, y in new)/3 for _, m in C]       # 越大越容易学会新任务
+    g = torch.Generator().manual_seed(5); X = torch.randn(400, 20, generator=g)*1.5; real = new[0][0]; W = lambda m: sum(p.pow(2).sum() for p in m.parameters()).sqrt().item(); dead = lambda m: 1 - torch.cat([(m[1](m[0](X)) > 0).any(0), (m[3](m[:3](X)) > 0).any(0)]).float().mean().item()
+    S = {"自采样，400 条高斯输入": lambda m: score(m, X), "自采样，20 条": lambda m: score(m, X[:20]), "自采样，真实新任务输入": lambda m: score(m, real), "自采样，输入放大 5 倍": lambda m: score(m, 5*X), "随机标签": lambda m: score(m, X, "rand"), "只算最后一层": lambda m: score(m, X, part="last"), "除以权重范数平方": lambda m: score(m, X)/W(m)**2, "负的权重范数": lambda m: -W(m), "负的死神经元比例": lambda m: -dead(m), "负的已学任务数": lambda m: 0}
+    out = {}
+    for n, f in S.items(): v = [f(m) for _, m in C] if n != "负的已学任务数" else [-t - 1e-3*i for i, (t, _) in enumerate(C)]; best = good[max(range(len(v)), key=lambda i: v[i])]; out[n] = (rank(v, good), (best - sum(good)/len(good)))
+    out["事后最优"] = (1., max(good) - sum(good)/len(good)); return out
+print("指标  与新任务表现的秩相关  按它选比随机选多降低的损失")
+for name, v in study(0).items(): print(name, *[round(a, 2) for a in v])
+```
+
+3 次独立重复的平均。全部试一遍、选出事后最好的，可以降低 0.62：
+
+| 指标 | 与新任务表现的秩相关 | 按它选，比随机选多降低的损失 |
+| --- | --- | --- |
+| 自采样得分，400 条高斯输入 | 0.62 | **0.61** |
+| 自采样得分，只用 20 条 | 0.47 | 0.20 |
+| 自采样得分，用新任务的真实输入 | 0.59 | 0.49 |
+| 自采样得分，输入放大 5 倍 | 0.58 | 0.44 |
+| 随机标签的得分 | 0.17 | −0.42 |
+| 只算最后一层 | 0.68 | 0.32 |
+| **自采样得分除以权重范数平方** | **0.91** | 0.57 |
+| 权重范数（越小越好） | 0.82 | 0.36 |
+| 死神经元比例（越小越好） | 0.70 | 0.30 |
+| 已学任务数（越少越好） | 0.10 | 0.36 |
+
+怎么读：
+
+- **标签必须从模型自己采样**。换成随机标签，相关性从 0.62 掉到 0.17，按它选甚至不如随机选，与第 3 节的推导一致。
+- **修正尺度之后明显更好**。除以权重范数的平方，相关性从 0.62 升到 0.91。前面指出过，原始得分会随特征的尺度变大。这个修正是本文为小实验加的，论文没有采用，换到大模型上是否成立还不清楚。
+- **简单指标很强**。单看权重范数就有 0.82，高于原始得分。论文里权重范数的相关性低于局部冗余，两边的结论不同。
+- 合成输入够用，但条数不能太少。20 条时结果很不稳定，其中一次重复里，按它选比随机选还差。
+- 这里的相关性远高于论文，因为检查点之间差别很大，而且没有扣除任务序号的影响。不能据此认为它在实际中也这么准。
+
 ## 实验结论
 
 - 持续学习实验中，扣除任务序号的影响后，各指标与未来任务平均准确率的相关系数（×100）为：局部冗余 8.9，离初始化的距离 7.3，权重范数 4.6，休眠神经元比例 3.4，训练梯度范数 1.6。局部冗余最高，但换算后也只有 0.089，**相关性很弱**。
 - 时间序列迁移 ETTm1 → ETTh2：按该指标选检查点，误差 0.1937；按最低验证损失选，0.1952；需要下游标签的线性探针为 0.1918。
 - 证据限于较小的模型和相关性分析，还不能说明按它选择一定更好。
+
+### 论文的其他检验
+
+| 检验 | 结果 |
+| --- | --- |
+| 用随机图形代替真实的下一任务图片 | 得分的相关系数 0.964 |
+| 用逐像素高斯噪声代替 | 0.847，数值偏差大得多 |
+| 预测遗忘程度（秩相关 ×100） | 局部冗余 23.5，训练梯度范数 23.6，两者持平 |
+| 500 个任务的总计算时间 | 80 秒，约为训练时间的 1.65%；死神经元比例要 290 秒，权重范数 1.5 秒 |
+
+- 合成输入**要有结构**，随机图形比纯噪声更接近真实数据。
+- 时间序列迁移中，不预训练的误差是 0.2168，标准误 0.0079。任何一种挑法都明显好于不预训练，而各种挑法之间只差 0.005 以内。**先确认预训练有用，再考虑挑哪个检查点。**
+- 论文没有比较不同的采样条数、步长，也没有比较自采样标签与其他标签，这些只能参考上面的小实验。
+- 定理要求步长足够小，给出的只是下界。得分高不保证学得好，作者也说明还需要干预实验来验证因果。
 
 ## 使用建议
 

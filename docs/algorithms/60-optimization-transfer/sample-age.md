@@ -76,6 +76,23 @@ a=T_{\max}-t,\qquad \hat p=f(x,a)
 3. 走势换成“没有变化”，最佳窗口变成 60 天。**不同内容需要不同的窗口**，而线上只能用一个统一的设置，这正是年龄特征有用的地方。
 4. 年龄曲线的段数改成 1，误差升到 0.103，太僵硬追不上变化；改成 20，误差 0.106，太灵活跟着噪声走。
 
+### 4. 边界处到底差多少
+
+用一条直线拟合均匀分布在 $[0,T]$ 上的 $n$ 个点，噪声方差为 $\sigma^2$。在相对位置 $u\in[0,1]$ 处，拟合值的方差是
+
+```math
+\operatorname{Var}(\hat y(u))=\frac{\sigma^2}{n}\Big(1+12\,(u-\tfrac12)^2\Big)
+```
+
+正中间是 $\sigma^2/n$，两端是它的 4 倍。换成 $p$ 次多项式，端点的方差是 $(p+1)^2\sigma^2/n$，而平均只有 $(p+1)\sigma^2/n$。**模型越灵活，边界越吃亏**，而我们恰好只在边界上使用它。
+
+[▶ 动图：年龄为 0 的地方，恰好最难学准](../../demos/opt-edge.html)
+
+1. 默认设置下，填 0 的平均误差是 0.056，中间年龄只有 0.022，差 2.5 倍。右端的细线明显散开。
+2. 填 −6，等于把曲线再外推 6 天，误差升到 0.120。论文说可以填“略小于 0”的数，只能是很小的数。
+3. 曝光数加到 300，两处误差都变小，倍数仍是 2.7。**数据再多，边界的相对劣势也不会消失。**
+4. 段数加到 20，填 −6 的误差变成 0.369。
+
 ## 手算例子
 
 某视频前 20 天点击率为 0.1，最近 10 天为 0.4，每天曝光相同。
@@ -120,11 +137,69 @@ for n in (20000, 1000):
 
 结论比“加上年龄就好”复杂。数据充足时，只用最近几天最好；数据少时，截短窗口会严重过拟合，年龄与加权才占优。无论哪种情况，都比完全不处理时间好得多，也都不能把推理时的年龄填错。
 
+## 关键参数实验
+
+任务与上一节相同：6 个视频先后走红，预测上线那天用户会点哪一个。这里比较年龄怎样编码、训练窗口多长、推理时填几天。
+
+```python
+import torch, torch.nn as nn, torch.nn.functional as F
+DAYS, K = 60, 6; g0 = torch.Generator().manual_seed(3); up = torch.tensor([2., 12., 25., 38., 50., 57.]); taste = torch.randn(K, 4, generator=g0)
+def logit(x, day): a = day[:, None] - up; return x @ taste.T*.7 + 3*torch.exp(-a.clamp_min(0)/24 - (-a).clamp_min(0)/12)        # 每个视频在 up 天前后走红，再冷却
+def data(n, lo, hi, seed): g = torch.Generator().manual_seed(seed); x = torch.randn(n, 4, generator=g); day = lo + (hi - lo)*torch.rand(n, generator=g); return x, day, torch.multinomial(logit(x, day).softmax(1), 1, generator=g)[:, 0]
+def enc(a, how):                                              # 年龄怎样进模型：a 以天为单位
+    u = a/DAYS
+    if how == "linear": return 4*u[:, None] - 2
+    if how == "log": return torch.log1p(a.clamp_min(0))[:, None] - 2.5
+    if how == "power": return torch.stack([2*u - 1, 4*u**2 - 1.5, 3*u.clamp_min(0).sqrt() - 2], 1)
+    return F.one_hot((u*10).long().clamp(0, 9), 10).float()*2                                # 分成 10 桶
+def run(seed, n=20000, how="linear", window=60, fill=(0., 7., 30., -7.), hist=False, steps=500):
+    x, day, y = data(n, 0, DAYS, 10*seed); I = (day > DAYS - window).nonzero()[:, 0]; age = DAYS - day; none = how == "none"; how = "linear" if none else how; age = age*0 if none else age; torch.manual_seed(seed); f = nn.Sequential(nn.Linear(4 + enc(age[:2], how).shape[1], 64), nn.SiLU(), nn.Linear(64, K)); o = torch.optim.Adam(f.parameters(), 3e-3)
+    for _ in range(steps): i = I[torch.randint(0, len(I), (256,))]; l = F.cross_entropy(f(torch.cat([x[i], enc(age[i], how)], 1)), y[i]); o.zero_grad(); l.backward(); o.step()
+    xt, dt, yt = data(20000, DAYS, DAYS + 1, 10*seed + 1); base = F.cross_entropy(logit(xt, dt), yt)
+    with torch.no_grad(): return [(F.cross_entropy(f(torch.cat([xt, enc(torch.full((len(xt),), v), how)], 1)), yt) - base).item() for v in fill]
+for name, o in {"不用年龄": dict(how="none", fill=(0.,)), "线性": {}, "对数": dict(how="log"), "10 个桶": dict(how="bucket"), "只用最近 7 天": dict(how="none", window=7, fill=(0.,)), "1000 条，10 个桶": dict(n=1000, how="bucket"), "1000 条，只用 7 天": dict(n=1000, how="none", window=7, fill=(0.,))}.items(): print(name, "填 0 / 7 / 30 / -7 天：", [round(v, 3) for v in run(0, **o)])
+```
+
+3 个随机种子平均，数字是与理论最优的交叉熵差距，越小越好：
+
+| 20000 条样本 | 填 0 天 | 填 7 天 | 填 30 天 | 填 −7 天 |
+| --- | --- | --- | --- | --- |
+| 不用年龄 | 0.454 | | | |
+| 线性年龄 | 0.107 | **0.072** | 0.914 | 0.412 |
+| 对数年龄 | 0.473 | 0.180 | 0.627 | 0.473 |
+| 年龄加平方与开方 | 0.217 | 0.105 | 0.863 | 0.296 |
+| **年龄分 10 个桶** | **0.010** | 0.184 | 0.981 | 0.010 |
+| 只用最近 7 天，不用年龄 | 0.021 | | | |
+| 只用最近 20 天，不用年龄 | 0.100 | | | |
+| 只用最近 20 天，线性年龄 | 0.072 | 0.059 | 1.298 | 0.389 |
+
+| 1000 条样本 | 填 0 天 |
+| --- | --- |
+| 不用年龄 | 0.539 |
+| 线性年龄 | 0.241 |
+| 对数年龄 | 0.836 |
+| **年龄分 10 个桶** | **0.150** |
+| 只用最近 7 天 | 0.936 |
+
+怎么读：
+
+- **编码方式比用不用年龄更重要**。分桶后的误差是 0.010，对数编码却和没用一样差。对数在年龄 0 附近变化最快，那里又没有更新的数据来约束，曲线容易翘起来。
+- **分桶为什么好**：最近 6 天共用一个桶，等于“只用最近几天”的平均，而用户偏好仍然从全部 60 天学习。它兼有截短窗口与年龄特征的长处，在 1000 条样本时也最好。代价是桶内的变化看不到，桶宽要与内容的变化速度相称。
+- **填 7 天有时比填 0 更准**，线性、对数和多项式都是如此。原因就是上面的边界效应。上线前应当用最近一天的数据，比较填 0 和填几天的差别。
+- 加平方与开方在这里变差了。YouTube 在排序模型中给连续特征加这类变换有帮助，但那是普通特征，不需要在边界上取值。
+
 ## 实验结论
 
 - YouTube 的论文展示了一个视频的上传后时间与观看概率：不加样本年龄的模型给出近似平坦的曲线，加上之后与实际分布吻合。
 - 离线指标与线上 A/B 结果并不总是一致，论文以线上实验作最终依据。
 - 论文没有给出与“截短窗口”或“时间加权”的直接对照，所以不能据此断定样本年龄是最好的办法。
+
+### 论文里与时间有关的其他设计
+
+- **预测下一次观看，而不是随机抽一次来预测**。随机抽取会用到之后的行为，离线指标好看，线上更差。
+- **每位用户取固定条数的训练样本**，避免少数重度用户主导损失。
+- 网络从 0 层加深到 4 层，并逐步加入搜索词、样本年龄和其他特征，离线精度持续上升。论文只画了曲线，没有单独给出样本年龄带来多少提升。
+- 排序模型给点击样本按观看时长加权，隐藏层从无到 1024→512→256，加权的错误率从 41.6% 降到 34.6%。
 
 ## 使用时要检查什么
 

@@ -64,6 +64,14 @@ F(kx+c)=k\sigma f(\cdot)+k\mu+c=kF(x)+c
 2. 把上线后的水平调到 30，不归一化的误差升到 2.35，RevIN 不变。
 3. 把放大倍数调到 5，RevIN 的相对误差仍是 0.09，与上面的等式一致。
 
+**还原这一步也改变了损失的权重**。损失在原单位上计算时，
+
+```math
+\lVert\hat y-y\rVert^2=\sigma^2\,\lVert\tilde y_{pred}-\tilde y\rVert^2
+```
+
+波动大的序列权重是 $\sigma^2$。一条销量上万的序列可以盖过一千条销量几十的序列。如果希望每条序列同样重要，就在归一化之后的尺度上计算损失；如果业务只看总量误差，就在原单位上计算。两种选择都合理，但要有意识地选。
+
 ### 3. RevIN 的隐含假设
 
 还原时用的是**历史**的 $\mu,\sigma$，等于假设未来的水平和波动与历史相同。设真实的未来均值为 $\mu'$，那么即使形状预测完全正确，仍有误差 $(\mu'-\mu)^2$。趋势越强、预测越远，这一项越大。
@@ -88,6 +96,23 @@ SAN 把归一化从整段改成切片，并**预测**未来的统计量：
 1. 播放默认设置，序列有趋势。RevIN 的预测回到历史中心，200 条序列的平均误差 1.39；SAN 沿着趋势外推，误差 0.10。
 2. 把趋势强度调到 0，RevIN 0.08，SAN 0.10。没有漂移时多预测一次统计量反而略差。
 3. 把随机起伏调到 1，RevIN 5.78，SAN 7.13。水平像随机游走一样变化时，统计量本身不可预测，外推会放大误差。
+
+**片切多长，可以算出来**。设噪声标准差为 $\sigma$，水平每步上升 $k$。长为 $S$ 的片，均值与片内各点真实水平之间的平均平方差是
+
+```math
+\underbrace{\frac{\sigma^2}{S}}_{\text{噪声没有平均掉}}+\underbrace{\frac{k^2(S^2-1)}{12}}_{\text{片内水平在变}}\quad\Rightarrow\quad S^\star=\Big(\frac{6\sigma^2}{k^2}\Big)^{1/3}
+```
+
+$\sigma=1$、 $k=4/96$ 时， $S^\star\approx15$。
+
+[▶ 动图：片切多长，才能看清水平](../../demos/opt-slice.html)
+
+1. 播放默认设置，误差最小的片长是 16，误差 0.32，与公式一致。整段均值，也就是 RevIN 的做法，误差是 1.16。
+2. 噪声调到 3，最好的片长增加到 32。
+3. 换成“不变”，片越长越好，整段均值最好。没有漂移就不需要切片。
+4. 换成“突然跳变”，最好的片长是 12。片要短到能把跳变前后分开。
+
+实际序列还有周期。片长不是周期的整数倍时，片均值会随周期起伏，被误认为漂移。所以论文按数据的周期从几个候选中挑，例如小时数据用 24。
 
 ## 手算例子
 
@@ -154,6 +179,65 @@ for kind in ("无", "RevIN", "SAN"):
 
 RevIN 与 SAN 都不受整体平移影响。在这个小任务里，SAN **没有**胜过 RevIN，漂移加倍时还更差：预测主体已经能从归一化后的形状里看出趋势，而统计量网络在训练范围之外外推得不好。SAN 是否有用，取决于统计量的变化是否有稳定规律，必须在自己的数据上对照。
 
+## 关键参数实验
+
+数据与上一节相同，把归一化的各个部件拆开比较。误差都换算回原来的尺度。
+
+```python
+import torch, torch.nn as nn
+def data(n, seed, drift=1., L=96, H=48):                      # 水平、趋势、波动幅度都随序列变化
+    g = torch.Generator().manual_seed(seed); r = lambda: torch.rand(n, 1, generator=g); t = torch.arange(L + H).float(); level, slope, amp = drift*(10*r() - 5), drift*(.06*r() - .03), 1 + drift*(r() - .5)*t/96
+    x = level + slope*t + amp*(6.283*t/24 + 6.283*r()).sin() + .1*torch.randn(n, L + H, generator=g); return x[:, :L], x[:, L:]
+mlp = lambda a, b, h=128: nn.Sequential(nn.Linear(a, h), nn.ReLU(), nn.Linear(h, b))
+class Net(nn.Module):
+    def __init__(s, kind, S=24, res=True): super().__init__(); s.kind, s.S, s.res = kind, S, res; s.f, s.pm, s.ps, s.w = mlp(96, 48), mlp(96//S, 48//S, 32), mlp(96//S, 48//S, 32), nn.Parameter(torch.ones(2))
+    def stats(s, x): z = x.view(len(x), -1, s.S); return z.mean(-1), z.std(-1) + 1e-5
+    def future(s, x): m, d = s.stats(x); r, c = x.mean(1, keepdim=True), x.std(1, keepdim=True); return (s.w[0]*s.pm((m - r)/c)*c + s.w[1]*r if s.res else s.pm(m)), nn.functional.softplus(s.ps(d/c) + .5)*c
+    def forward(s, x):
+        m, d, k = x.mean(1, keepdim=True), x.std(1, keepdim=True) + 1e-5, s.kind
+        if k == "none": return s.f(x)
+        if k == "revin": return s.f((x - m)/d)*d + m
+        if k == "nodenorm": return s.f((x - m)/d)
+        if k == "mean": return s.f(x - m) + m
+        if k == "std": return s.f(x/d)*d
+        if k == "last": return s.f(x - x[:, -1:]) + x[:, -1:]
+        m, d = s.stats(x); z = ((x.view(len(x), -1, s.S) - m[..., None])/d[..., None]).flatten(1); a, b = s.future(x); return (s.f(z).view(len(x), -1, s.S)*b[..., None] + a[..., None]).flatten(1)
+def fit(P, loss, n):
+    P = list(P); o = torch.optim.Adam(P, 3e-3); s = torch.optim.lr_scheduler.CosineAnnealingLR(o, n)
+    for _ in range(n): l = loss(torch.randint(0, 2000, (256,))); o.zero_grad(); l.backward(); o.step(); s.step()
+def run(seed, kind="revin", S=24, joint=False, res=True, n=1500):
+    x, y = data(2000, 10*seed); torch.manual_seed(seed); m = Net(kind, S, res); st = [*m.pm.parameters(), *m.ps.parameters(), m.w]; main = lambda i: (m(x[i]) - y[i]).pow(2).mean()
+    if kind == "san" and not joint: tm, ts = m.stats(y); fit(st, lambda i: sum((a - b[i]).pow(2).mean() for a, b in zip(m.future(x[i]), (tm, ts))), n); [p.requires_grad_(False) for p in st]
+    fit([p for p in m.parameters() if p.requires_grad], main, n); xt, yt = data(2000, 10*seed + 1); xd, yd = data(2000, 10*seed + 2, 2.)
+    with torch.no_grad(): return (m(xt) - yt).pow(2).mean().item(), (m(xt + 20) - yt - 20).pow(2).mean().item(), (m(5*xt) - 5*yt).pow(2).mean().item()/25, (m(xd) - yd).pow(2).mean().item()
+print("设置  同分布  整体上移 20  整体放大 5 倍  漂移加倍")
+for name, o in {"不归一化": dict(kind="none"), "RevIN": {}, "只归一化，不还原": dict(kind="nodenorm"), "只减均值": dict(kind="mean"), "减最后一个值": dict(kind="last"), "SAN": dict(kind="san"), "SAN 去掉整段均值": dict(kind="san", res=False)}.items(): print(name, [round(v, 3) for v in run(0, **o)])
+```
+
+3 个随机种子平均的均方误差：
+
+| 设置 | 同分布 | 整体上移 20 | 整体放大 5 倍 | 漂移加倍 |
+| --- | --- | --- | --- | --- |
+| 不归一化 | 0.015 | 0.029 | 0.016 | 0.022 |
+| **RevIN** | 0.013 | 0.013 | 0.013 | **0.015** |
+| 只归一化，不还原 | 8.785 | 408.2 | 11.63 | 35.63 |
+| 只减均值 | 0.013 | 0.013 | 0.017 | 0.016 |
+| 只除标准差 | 0.015 | 0.035 | 0.015 | 0.022 |
+| 减去最后一个值 | 0.013 | 0.013 | 0.020 | 0.016 |
+| SAN，片长 24 | 0.013 | 0.013 | 0.013 | 0.030 |
+| SAN，片长 6 | 0.017 | 0.017 | 0.017 | 0.028 |
+| SAN，片长 48 | 0.014 | 0.014 | 0.014 | 0.028 |
+| SAN，两部分一起训练 | 0.013 | 0.013 | 0.013 | 0.036 |
+| SAN，去掉整段均值 | 0.015 | 0.099 | 0.075 | 0.107 |
+
+怎么读：
+
+- **还原是必需的**。只归一化不还原，模型不知道这条序列原来在什么水平，误差大了几百倍。
+- **减均值解决平移，除标准差解决放大**，两者各管一件事，表中的两列对应得很清楚。水平漂移是主要问题时，只减均值已经够用。
+- **SAN 的整段均值不能去掉**。去掉后统计量网络要直接预测绝对水平，整体上移 20 时误差从 0.013 变成 0.099。论文的消融也是这一项影响最大。
+- 分两个阶段训练只在漂移加倍时略好（0.030 对 0.036），其余没有差别。
+- SAN 仍然没有胜过 RevIN，原因与上一节相同。
+
 ## 实验结论
 
 SAN 论文以 FEDformer 为主体，与 RevIN 对比（均方误差，各预测长度平均）：
@@ -166,6 +250,36 @@ SAN 论文以 FEDformer 为主体，与 RevIN 对比（均方误差，各预测�
 | Weather | 0.268 | 0.279 |
 
 汇率这类持续漂移的数据收益最大，Weather 上 RevIN 更好。
+
+### 更多论文数字
+
+RevIN 原文比较了不同的归一化方法，主体为 N-BEATS，ETTh1 预测 960 步的均方误差：
+
+| 方法 | 误差 | 能否还原 |
+| --- | --- | --- |
+| 批归一化 | 1.691 | 否 |
+| 层归一化 | 1.303 | 否 |
+| 实例归一化 | 1.090 | 否 |
+| Z 分数（用训练集统计量） | 1.043 | 是，但不随序列变化 |
+| 可还原的批归一化 | 0.779 | 是 |
+| **RevIN** | **0.697** | 是 |
+
+- 对比第 3 行与最后一行，**差别只在还原**，与小实验一致。
+- 去掉可学习的 $a,b$，误差从 0.638 升到 0.675，影响不大。
+- 预测越远收益越大：ETTh2 预测 960 步，Informer 的误差从 2.972 降到 0.600。
+
+SAN 的消融，主体为 Autoformer：
+
+| | Exchange 96 步 | Exchange 720 步 | ETTh2 720 步 |
+| --- | --- | --- | --- |
+| 完整 | **0.082** | **0.689** | **0.471** |
+| 所有通道共用统计量网络 | 0.089 | 0.982 | 0.483 |
+| 去掉整段均值 | 0.135 | 1.456 | 0.889 |
+| 不用 SAN | 0.152 | 1.222 | 0.473 |
+
+- 去掉整段均值后，长预测**比完全不用 SAN 还差**。
+- 片长从 6 改到 48，Electricity 的误差只在 0.206 到 0.210 之间；ETTm1 则在 0.450 到 0.611 之间，并不总是稳定。
+- 论文承认的局限：片长靠人工挑选，不能处理多个周期，也可能把有用的变化一起抹掉，Weather 就是例子。
 
 ## 用在用户数据上
 

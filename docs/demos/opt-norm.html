@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>权重变大，等于学习率变小</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo;
+Demo.mount({
+  title: "权重越大，同一步迈得越小",
+  lead: "一个带归一化的层，输出只取决于权重的方向。梯度与权重垂直，每一步都会让长度变长一点，而长度越大，方向转动得越慢。",
+  legend: [["b", "权重长度"], ["a", "每步转动的角度（度）"]],
+  controls: [{ id: "lr", label: "学习率", value: "0.1", options: [["0.03", "0.03"], ["0.1", "0.1"], ["0.3", "0.3"]] }, { id: "wd", label: "权重衰减", value: "0", options: [["0", "0"], ["0.001", "0.001"], ["0.01", "0.01"], ["0.03", "0.03"]] }, { id: "sp", label: "每 500 步收缩到", min: .2, max: 1, step: .2, value: 1 }], height: 350, hold: 170,
+  frames({ lr, wd, sp }) { lr = +lr; wd = +wd; let w = 1; const R = []; for (let t = 0; t <= 2000; t++) { if (t && t < 2000 && t % 500 === 0) w *= sp; const st = lr / w, a = Math.atan(st / w) * 180 / Math.PI; R.push([w, a]); w = Math.hypot(w * (1 - lr * wd), st); } const out = []; for (let t = 0; t <= 2000; t += 80) out.push({ R, t, say: `第 ${t} 步：权重长度 <b>${fmt(R[t][0], 2)}</b>，这一步转动 <b>${fmt(R[t][1], 2)}°</b>。` }); const e = R[2000], th = wd ? Math.atan(Math.sqrt(2 * lr * wd)) * 180 / Math.PI : 0; out.push({ R, t: 2000, hold: 3600, say: `2000 步后长度 <b>${fmt(e[0], 2)}</b>，每步只转动 <b>${fmt(e[1], 2)}°</b>，第一步是 ${fmt(R[0][1], 2)}°。${wd ? `有权重衰减时，角度会稳定在约 ${fmt(th, 2)}°，由学习率与衰减的乘积决定。` : sp < 1 ? "每次收缩都让转动角度立刻回升，之后又慢慢变小。" : "没有任何约束，角度一直缩小，网络越学越慢。"}` }); return out; },
+  draw(g, s) { const w = g.W - 60, P = (j, y, h, c, t) => { const M = Math.max(...s.R.map(v => v[j])) * 1.08, A = g.axes({ x: 40, y, w, h, xd: [0, 2000], yd: [0, M], xt: [0, 500, 1000, 1500, 2000], yt: [0, +(M / 2.16).toFixed(1), +(M / 1.08).toFixed(1)], title: t }); g.line(s.R.slice(0, s.t + 1).filter((_, i) => i % 10 === 0).map((v, i) => [A.X(i * 10), A.Y(v[j])]), c, 2.6); }; P(0, 26, 116, "b", "权重长度"); P(1, 196, 116, "a", "每步转动的角度"); g.text("训练步数", g.W - 20, 344, { size: 11, align: "right", c: "soft" }); }
+});
+</script>
+</body>
+</html>

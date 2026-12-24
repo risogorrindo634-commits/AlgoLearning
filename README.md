@@ -127,7 +127,7 @@ flowchart LR
 
 复制 [模板](docs/template.md) 到对应家族的目录，填好后在上面的目录里加一行，并在[算法谱系](docs/genealogy.md)中补上它的来源。最后运行 `python3 scripts/build_catalog.py`，让网站的目录和地图同步更新。
 
-网站直接读取 `docs` 下的 Markdown，只改正文不需要重新生成任何文件。本地预览：`python3 -m http.server -d docs 8000`，然后打开 http://localhost:8000 。
+网站直接读取 `docs` 下的 Markdown，只改正文不需要重新生成任何文件；改动 `docs/site` 里的 app.js 或 style.css 后也要运行上面的命令，更新版本号。本地预览：`python3 -m http.server -d docs 8000`，然后打开 http://localhost:8000 。
 
 ## 资料来源
 

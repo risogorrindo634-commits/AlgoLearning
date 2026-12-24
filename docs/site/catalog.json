@@ -1,0 +1,694 @@
+{
+ "families": [
+  {
+   "id": "algorithms/00-foundations",
+   "name": "基础构件",
+   "items": [
+    {
+     "id": "algorithms/00-foundations/gbdt",
+     "title": "GBDT：梯度提升树",
+     "short": "GBDT",
+     "summary": "一棵接一棵地种小树，每棵新树只负责修正前面所有树加起来还剩下的误差。",
+     "time": "2001 起；XGBoost 2016、LightGBM 2017",
+     "year": 2001,
+     "related": [
+      "algorithms/20-tabular/tabm",
+      "algorithms/20-tabular/numerical-embeddings"
+     ]
+    },
+    {
+     "id": "algorithms/00-foundations/transformer",
+     "title": "Transformer 与自注意力",
+     "short": "Transformer 与自注意力",
+     "summary": "让序列里的每个位置都去“查询”其他位置，按相关程度把信息加权取回来。",
+     "time": "NeurIPS 2017",
+     "year": 2017,
+     "related": [
+      "algorithms/10-time-series/patchtst",
+      "algorithms/10-time-series/itransformer",
+      "algorithms/20-tabular/tabpfn",
+      "algorithms/30-user-behavior/hstu"
+     ]
+    },
+    {
+     "id": "algorithms/00-foundations/linear-attention-deltanet",
+     "title": "线性注意力与 Gated DeltaNet",
+     "short": "线性注意力与 Gated DeltaNet",
+     "summary": "不保存全部历史，只维护一张固定大小的“记忆表”，每来一个 Token 就改写其中对应的一条。",
+     "time": "2020 – 2024",
+     "year": 2020,
+     "related": [
+      "algorithms/30-user-behavior/nuformer",
+      "algorithms/10-time-series/tirex"
+     ]
+    },
+    {
+     "id": "algorithms/00-foundations/batchensemble",
+     "title": "BatchEnsemble：共享权重的集成",
+     "short": "BatchEnsemble",
+     "summary": "多个模型共用一个大权重矩阵，每个成员只多带两根小向量，就能得到近似集成的效果。",
+     "time": "ICLR 2020",
+     "year": 2020,
+     "related": [
+      "algorithms/20-tabular/tabm"
+     ]
+    },
+    {
+     "id": "algorithms/00-foundations/ssl-paradigms",
+     "title": "自监督三大范式：对比、重建、潜空间预测",
+     "short": "自监督三大范式",
+     "summary": "没有标签时，用数据自己出题。三种范式的区别在于“题目的答案是什么”。",
+     "time": "2018 – 2023",
+     "year": 2018,
+     "related": [
+      "algorithms/40-self-supervised/t-jepa",
+      "algorithms/40-self-supervised/mts-jepa",
+      "algorithms/40-self-supervised/lejepa",
+      "algorithms/50-world-models/leworldmodel"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "algorithms/10-time-series",
+   "name": "时间序列",
+   "items": [
+    {
+     "id": "algorithms/10-time-series/patchtst",
+     "title": "PatchTST：把时间序列切成“词”",
+     "short": "PatchTST",
+     "summary": "把相邻的若干时间点打包成一个 Token，并让每个变量各走各的。",
+     "time": "ICLR 2023",
+     "year": 2023,
+     "related": [
+      "algorithms/10-time-series/itransformer",
+      "algorithms/10-time-series/timesfm",
+      "algorithms/10-time-series/moirai",
+      "algorithms/10-time-series/chronos",
+      "algorithms/10-time-series/toto"
+     ]
+    },
+    {
+     "id": "algorithms/10-time-series/itransformer",
+     "title": "iTransformer：把变量当成 Token",
+     "short": "iTransformer",
+     "summary": "把坐标轴倒过来，一个变量的整段历史是一个 Token，注意力用来看变量之间的关系。",
+     "time": "ICLR 2024",
+     "year": 2024,
+     "related": [
+      "algorithms/10-time-series/patchtst",
+      "algorithms/10-time-series/timexer"
+     ]
+    },
+    {
+     "id": "algorithms/10-time-series/timemixer",
+     "title": "TimeMixer：多尺度分解再混合",
+     "short": "TimeMixer",
+     "summary": "把同一条序列看成粗细不同的几个版本，季节从细到粗传，趋势从粗到细传。",
+     "time": "ICLR 2024",
+     "year": 2024,
+     "related": [
+      "algorithms/10-time-series/ttm"
+     ]
+    },
+    {
+     "id": "algorithms/10-time-series/timexer",
+     "title": "TimeXer：区分主变量与外部变量",
+     "short": "TimeXer",
+     "summary": "要预测的变量看得细，辅助变量看得粗，再用一个全局 Token 把两边接起来。",
+     "time": "NeurIPS 2024",
+     "year": 2024,
+     "related": [
+      "algorithms/10-time-series/patchtst",
+      "algorithms/10-time-series/itransformer"
+     ]
+    },
+    {
+     "id": "algorithms/10-time-series/ttm",
+     "title": "TTM：轻量级预训练混合器",
+     "short": "TTM",
+     "summary": "不用注意力，只用小型 MLP 混合器，百万级参数也能做零样本和少样本预测。",
+     "time": "NeurIPS 2024",
+     "year": 2024,
+     "related": [
+      "algorithms/10-time-series/timemixer",
+      "algorithms/30-user-behavior/scaling-laws"
+     ]
+    },
+    {
+     "id": "algorithms/10-time-series/moirai",
+     "title": "Moirai：任意变量数的通用预测",
+     "short": "Moirai",
+     "summary": "把“多少个变量、什么频率”都变成可变输入，一个模型吃下所有数据集。",
+     "time": "ICML 2024",
+     "year": 2024,
+     "related": [
+      "algorithms/10-time-series/chronos",
+      "algorithms/10-time-series/toto"
+     ]
+    },
+    {
+     "id": "algorithms/10-time-series/timesfm",
+     "title": "TimesFM：时序版 GPT",
+     "short": "TimesFM",
+     "summary": "用只有解码器的 Transformer 逐段续写时间序列，一次写出比输入段更长的一段。",
+     "time": "ICML 2024；3.0 于 2026",
+     "year": 2024,
+     "related": [
+      "algorithms/10-time-series/toto",
+      "algorithms/10-time-series/tirex"
+     ]
+    },
+    {
+     "id": "algorithms/10-time-series/chronos",
+     "title": "Chronos 系列：从“数值当词”到分组注意力",
+     "short": "Chronos 系列",
+     "summary": "第一代把数值离散成词表交给语言模型，第二代改成 Patch，并用分组注意力统一单变量、多变量和协变量。",
+     "time": "2024 – 2026",
+     "year": 2024,
+     "related": [
+      "algorithms/10-time-series/moirai",
+      "algorithms/10-time-series/toto",
+      "algorithms/10-time-series/tirex"
+     ]
+    },
+    {
+     "id": "algorithms/10-time-series/toto",
+     "title": "Toto 2.0：连续块掩码加分位数头",
+     "short": "Toto 2.0",
+     "summary": "训练时遮住连续的一整块，让模型学会一次性补全整段未来。",
+     "time": "2026-05",
+     "year": 2026,
+     "related": [
+      "algorithms/10-time-series/tirex",
+      "algorithms/30-user-behavior/tapes",
+      "algorithms/30-user-behavior/pinnerformer"
+     ]
+    },
+    {
+     "id": "algorithms/10-time-series/tirex",
+     "title": "TiRex：循环网络的回归",
+     "short": "TiRex",
+     "summary": "用 xLSTM 代替注意力，把未来当成“缺测值”，让记忆自己往前滚。",
+     "time": "NeurIPS 2025",
+     "year": 2025,
+     "related": [
+      "algorithms/00-foundations/linear-attention-deltanet"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "algorithms/20-tabular",
+   "name": "表格学习",
+   "items": [
+    {
+     "id": "algorithms/20-tabular/numerical-embeddings",
+     "title": "PLE 与 PLR：给数字做嵌入",
+     "short": "PLE 与 PLR",
+     "summary": "不要把一个数直接乘权重，先把它展开成一个向量，网络才容易学会阈值和突变。",
+     "time": "NeurIPS 2022",
+     "year": 2022,
+     "related": [
+      "algorithms/20-tabular/tabm",
+      "algorithms/20-tabular/realmlp",
+      "algorithms/30-user-behavior/nuformer"
+     ]
+    },
+    {
+     "id": "algorithms/20-tabular/realmlp",
+     "title": "RealMLP：把细节做对的 MLP",
+     "short": "RealMLP",
+     "summary": "结构仍是普通 MLP，靠一整套预处理、初始化和训练细节追近提升树。",
+     "time": "NeurIPS 2024",
+     "year": 2024,
+     "related": [
+      "algorithms/20-tabular/numerical-embeddings",
+      "algorithms/20-tabular/tabm"
+     ]
+    },
+    {
+     "id": "algorithms/20-tabular/tabm",
+     "title": "TabM：一个网络里的 32 个 MLP",
+     "short": "TabM",
+     "summary": "一次前向给出 k 份预测，各自算损失，推理时取平均。",
+     "time": "ICLR 2025",
+     "year": 2025,
+     "related": [
+      "algorithms/00-foundations/batchensemble",
+      "algorithms/00-foundations/gbdt",
+      "algorithms/20-tabular/numerical-embeddings"
+     ]
+    },
+    {
+     "id": "algorithms/20-tabular/modernnca",
+     "title": "ModernNCA：可学习的近邻投票",
+     "short": "ModernNCA",
+     "summary": "学一个空间，让标签相同的样本靠在一起，然后按距离加权投票。",
+     "time": "ICLR 2025",
+     "year": 2025,
+     "related": [
+      "algorithms/20-tabular/tabpfn",
+      "algorithms/20-tabular/tabicl"
+     ]
+    },
+    {
+     "id": "algorithms/20-tabular/tabpfn",
+     "title": "TabPFN：不训练就能预测的表格模型",
+     "short": "TabPFN",
+     "summary": "在海量合成表格上学会“看训练集猜测试集”，遇到新表直接前向一次。",
+     "time": "2022；v2 发表于 Nature 2025",
+     "year": 2022,
+     "related": [
+      "algorithms/20-tabular/tabicl"
+     ]
+    },
+    {
+     "id": "algorithms/20-tabular/tabicl",
+     "title": "TabICL：先压成行，再看上下文",
+     "short": "TabICL",
+     "summary": "把每行先压成一个固定长度的向量，再在行与行之间做上下文学习，规模因此能上到 50 万行。",
+     "time": "ICML 2025",
+     "year": 2025,
+     "related": [
+      "algorithms/20-tabular/tabpfn"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "algorithms/30-user-behavior",
+   "name": "用户行为",
+   "items": [
+    {
+     "id": "algorithms/30-user-behavior/pinnerformer",
+     "title": "PinnerFormer：预测未来 28 天而非下一步",
+     "short": "PinnerFormer",
+     "summary": "训练目标从“下一次点什么”换成“未来一段时间里会喜欢什么”，表示因此不容易过期。",
+     "time": "KDD 2022",
+     "year": 2022,
+     "related": [
+      "algorithms/30-user-behavior/tapes",
+      "algorithms/30-user-behavior/hstu"
+     ]
+    },
+    {
+     "id": "algorithms/30-user-behavior/hstu",
+     "title": "HSTU 与 ULTRA-HSTU：生成式序列转导",
+     "short": "HSTU 与 ULTRA-HSTU",
+     "summary": "去掉注意力里的 Softmax，保留“匹配了多少次”的强度，再用门控做特征交叉。",
+     "time": "ICML 2024；2026-02",
+     "year": 2024,
+     "related": [
+      "algorithms/00-foundations/transformer",
+      "algorithms/30-user-behavior/lum",
+      "algorithms/30-user-behavior/onetrans"
+     ]
+    },
+    {
+     "id": "algorithms/30-user-behavior/lum",
+     "title": "Alibaba LUM：三步式大用户模型",
+     "short": "Alibaba LUM",
+     "summary": "先生成式预训练，再用“条件提问”取出用户兴趣，最后作为特征喂给原有排序模型。",
+     "time": "2025",
+     "year": 2025,
+     "related": [
+      "algorithms/30-user-behavior/nuformer"
+     ]
+    },
+    {
+     "id": "algorithms/30-user-behavior/gts-lum",
+     "title": "Huawei GTS-LUM：电信大用户模型",
+     "short": "Huawei GTS-LUM",
+     "summary": "把行为文本、关系图和资费表格先对齐融合，再交给小型语言模型建模用户序列。",
+     "time": "2025-04",
+     "year": 2025,
+     "related": [
+      "algorithms/30-user-behavior/time-interval"
+     ]
+    },
+    {
+     "id": "algorithms/30-user-behavior/nuformer",
+     "title": "NuFormer：金融行为基础模型",
+     "short": "NuFormer",
+     "summary": "把交易流水当作语言来预训练，再和表格模型融合，提升信用风险判断。",
+     "time": "2025；2.0 于 2026-12",
+     "year": 2025,
+     "related": [
+      "algorithms/00-foundations/linear-attention-deltanet",
+      "algorithms/30-user-behavior/lum",
+      "algorithms/30-user-behavior/tapes"
+     ]
+    },
+    {
+     "id": "algorithms/30-user-behavior/tapes",
+     "title": "TAPES：先挑目标，再联合预测",
+     "short": "TAPES",
+     "summary": "不盲目预测所有原始字段，先试出对下游有用的预测目标，再让这些目标一起学。",
+     "time": "2026-11",
+     "year": 2026,
+     "related": [
+      "algorithms/30-user-behavior/pinnerformer",
+      "algorithms/30-user-behavior/coles-mlem"
+     ]
+    },
+    {
+     "id": "algorithms/30-user-behavior/rankmixer",
+     "title": "RankMixer：不用注意力的特征混合",
+     "short": "RankMixer",
+     "summary": "用一次无参数的“换座位”代替注意力，再给每个 Token 配自己的 FFN。",
+     "time": "2025-07",
+     "year": 2025,
+     "related": [
+      "algorithms/30-user-behavior/onetrans",
+      "algorithms/30-user-behavior/fat"
+     ]
+    },
+    {
+     "id": "algorithms/30-user-behavior/onetrans",
+     "title": "OneTrans：序列与特征交叉合一",
+     "short": "OneTrans",
+     "summary": "把行为序列和普通特征排成一条队，用同一个因果 Transformer 一起处理。",
+     "time": "2025-10",
+     "year": 2025,
+     "related": [
+      "algorithms/30-user-behavior/rankmixer",
+      "algorithms/30-user-behavior/hstu"
+     ]
+    },
+    {
+     "id": "algorithms/30-user-behavior/fat",
+     "title": "FAT：字段感知 Transformer",
+     "short": "FAT",
+     "summary": "让注意力知道“这是谁和谁在交互”，每对字段有自己的强度系数。",
+     "time": "2025-11",
+     "year": 2025,
+     "related": [
+      "algorithms/30-user-behavior/rankmixer"
+     ]
+    },
+    {
+     "id": "algorithms/30-user-behavior/lain",
+     "title": "LAIN：照顾短历史用户",
+     "short": "LAIN",
+     "summary": "把“历史有多长”作为条件告诉模型，让长短用户各得其所。",
+     "time": "2026-01",
+     "year": 2026,
+     "related": [
+      "algorithms/60-optimization-transfer/sample-age"
+     ]
+    },
+    {
+     "id": "algorithms/30-user-behavior/time-interval",
+     "title": "时间间隔编码与目标解耦（TIN / TdPE）",
+     "short": "时间间隔编码与目标解耦（TIN / TdPE）",
+     "summary": "用“距今多久”而不只是“倒数第几个”来衡量旧行为的影响，并让每类目标有自己的衰减曲线。",
+     "time": "2025-10",
+     "year": 2025,
+     "related": [
+      "algorithms/30-user-behavior/gts-lum",
+      "algorithms/60-optimization-transfer/deephit"
+     ]
+    },
+    {
+     "id": "algorithms/30-user-behavior/generative-rec",
+     "title": "OneRec 与 PinRec：生成式推荐",
+     "short": "OneRec 与 PinRec",
+     "summary": "不再一层层筛选，直接由模型生成推荐结果，还能指定想要的效果。",
+     "time": "2025",
+     "year": 2025,
+     "related": [
+      "algorithms/30-user-behavior/hstu",
+      "algorithms/30-user-behavior/lum"
+     ]
+    },
+    {
+     "id": "algorithms/30-user-behavior/coles-mlem",
+     "title": "CoLES 与 MLEM：事件序列的对比学习",
+     "short": "CoLES 与 MLEM",
+     "summary": "从同一个用户身上截两段流水，让它们的表示相近，和别人的远离。",
+     "time": "SIGMOD 2022；2024",
+     "year": 2022,
+     "related": [
+      "algorithms/00-foundations/ssl-paradigms",
+      "algorithms/30-user-behavior/tapes"
+     ]
+    },
+    {
+     "id": "algorithms/30-user-behavior/scaling-laws",
+     "title": "用户模型的规模规律：LLaTTE、Densing Law 与 SUM",
+     "short": "用户模型的规模规律",
+     "summary": "用户模型也能靠规模变强，前提是输入信息够丰富，并且系统扛得住。",
+     "time": "2023 – 2026",
+     "year": 2023,
+     "related": [
+      "algorithms/10-time-series/ttm"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "algorithms/40-self-supervised",
+   "name": "自监督",
+   "items": [
+    {
+     "id": "algorithms/40-self-supervised/timemae",
+     "title": "TimeMAE：可见与遮蔽分开编码",
+     "short": "TimeMAE",
+     "summary": "主编码器永远只看真实数据，“填空”交给另一个模块。",
+     "time": "2023",
+     "year": 2023,
+     "related": [
+      "algorithms/00-foundations/ssl-paradigms"
+     ]
+    },
+    {
+     "id": "algorithms/40-self-supervised/timedart",
+     "title": "TimeDART：自回归加扩散",
+     "short": "TimeDART",
+     "summary": "因果编码器记住过去，扩散解码器负责把加了噪声的下一段还原出来。",
+     "time": "ICML 2025",
+     "year": 2025,
+     "related": [
+      "algorithms/40-self-supervised/timemae",
+      "algorithms/40-self-supervised/lejepa"
+     ]
+    },
+    {
+     "id": "algorithms/40-self-supervised/t-jepa",
+     "title": "T-JEPA：表格上的潜空间预测",
+     "short": "T-JEPA",
+     "summary": "遮住一行里的一些列，用其余列去猜这些列的“含义”，而不是数值。",
+     "time": "ICLR 2025",
+     "year": 2025,
+     "related": [
+      "algorithms/00-foundations/ssl-paradigms",
+      "algorithms/40-self-supervised/lejepa"
+     ]
+    },
+    {
+     "id": "algorithms/40-self-supervised/mts-jepa",
+     "title": "MTS-JEPA 与按间隔条件化的 T-JEPA",
+     "short": "MTS-JEPA 与按间隔条件化的 T-JEPA",
+     "summary": "在潜空间里预测“下一段时间”，一个同时看粗细两种粒度，一个可以指定跳过多长时间。",
+     "time": "2026",
+     "year": 2026,
+     "related": [
+      "algorithms/40-self-supervised/lejepa",
+      "algorithms/50-world-models/leworldmodel"
+     ]
+    },
+    {
+     "id": "algorithms/40-self-supervised/lejepa",
+     "title": "LeJEPA 与 SIGReg：有理论保证的防坍塌",
+     "short": "LeJEPA 与 SIGReg",
+     "summary": "直接要求表示服从标准高斯分布，坍塌自然不可能发生，也就不需要 EMA 和停止梯度。",
+     "time": "2025-11",
+     "year": 2025,
+     "related": [
+      "algorithms/50-world-models/leworldmodel",
+      "algorithms/40-self-supervised/t-jepa",
+      "algorithms/40-self-supervised/mts-jepa"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "algorithms/50-world-models",
+   "name": "世界模型与分布目标",
+   "items": [
+    {
+     "id": "algorithms/50-world-models/hl-gauss",
+     "title": "HL-Gauss：把回归改成分类",
+     "short": "HL-Gauss",
+     "summary": "不直接预测一个数，而是预测它落在各个区间的概率，标签用小高斯抹开。",
+     "time": "ICML 2024",
+     "year": 2024,
+     "related": [
+      "algorithms/50-world-models/dreamerv3",
+      "algorithms/50-world-models/td-mpc2",
+      "algorithms/10-time-series/chronos"
+     ]
+    },
+    {
+     "id": "algorithms/50-world-models/dreamerv3",
+     "title": "DreamerV3：在想象中学习",
+     "short": "DreamerV3",
+     "summary": "先学一个能预测世界如何变化的模型，再在模型的“梦境”里训练策略。",
+     "time": "2023；Nature 2025",
+     "year": 2023,
+     "related": [
+      "algorithms/50-world-models/hl-gauss",
+      "algorithms/50-world-models/td-mpc2",
+      "algorithms/50-world-models/leworldmodel"
+     ]
+    },
+    {
+     "id": "algorithms/50-world-models/td-mpc2",
+     "title": "TD-MPC2：不重建观测的世界模型",
+     "short": "TD-MPC2",
+     "summary": "只学对决策有用的潜状态，规划时在潜空间里试走几步再行动。",
+     "time": "ICLR 2024",
+     "year": 2024,
+     "related": [
+      "algorithms/50-world-models/dreamerv3",
+      "algorithms/50-world-models/leworldmodel"
+     ]
+    },
+    {
+     "id": "algorithms/50-world-models/leworldmodel",
+     "title": "LeWorldModel：JEPA 式世界模型",
+     "short": "LeWorldModel",
+     "summary": "两个损失就能从像素端到端学会世界模型：预测下一潜状态，加上 SIGReg 防坍塌。",
+     "time": "2026-03",
+     "year": 2026,
+     "related": [
+      "algorithms/40-self-supervised/lejepa",
+      "algorithms/50-world-models/dreamerv3",
+      "algorithms/50-world-models/td-mpc2"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "algorithms/60-optimization-transfer",
+   "name": "优化、漂移与迁移",
+   "items": [
+    {
+     "id": "algorithms/60-optimization-transfer/revin-san",
+     "title": "RevIN 与 SAN：先归一化，再还原",
+     "short": "RevIN 与 SAN",
+     "summary": "把每条序列自己的均值和波动先拿走，让模型只学形状，最后再加回来。",
+     "time": "ICLR 2022；NeurIPS 2023",
+     "year": 2022,
+     "related": [
+      "algorithms/10-time-series/patchtst",
+      "algorithms/10-time-series/timesfm",
+      "algorithms/20-tabular/numerical-embeddings"
+     ]
+    },
+    {
+     "id": "algorithms/60-optimization-transfer/lp-ft",
+     "title": "LP-FT：先训头，再微调全身",
+     "short": "LP-FT",
+     "summary": "新加的分类头是随机的，先单独把它训好，再解冻主干，避免一开始就把好特征冲坏。",
+     "time": "ICLR 2022",
+     "year": 2022,
+     "related": [
+      "algorithms/60-optimization-transfer/plasticity"
+     ]
+    },
+    {
+     "id": "algorithms/60-optimization-transfer/plasticity",
+     "title": "可塑性丧失与 Shrink-and-Perturb",
+     "short": "可塑性丧失与 Shrink-and-Perturb",
+     "summary": "网络训练久了会“学不动”新东西，把权重缩小一点、掺一点新随机数，可以恢复活力。",
+     "time": "2019 – 2024",
+     "year": 2019,
+     "related": [
+      "algorithms/60-optimization-transfer/local-redundancy",
+      "algorithms/60-optimization-transfer/lp-ft"
+     ]
+    },
+    {
+     "id": "algorithms/60-optimization-transfer/local-redundancy",
+     "title": "Local Redundancy：不用标签测可塑性",
+     "short": "Local Redundancy",
+     "summary": "给模型一批合成数据，看它“一步之内能改变多少”，以此估计还剩多少学习能力。",
+     "time": "ICML 2026",
+     "year": 2026,
+     "related": [
+      "algorithms/60-optimization-transfer/plasticity"
+     ]
+    },
+    {
+     "id": "algorithms/60-optimization-transfer/deephit",
+     "title": "DeepHit：预测“什么时候发生”",
+     "short": "DeepHit",
+     "summary": "直接输出事件在每个时间格发生的概率，并正确利用“到观察结束还没发生”的样本。",
+     "time": "AAAI 2018",
+     "year": 2018,
+     "related": [
+      "algorithms/30-user-behavior/tapes",
+      "algorithms/30-user-behavior/time-interval"
+     ]
+    },
+    {
+     "id": "algorithms/60-optimization-transfer/sample-age",
+     "title": "Sample Age：把样本新旧当作输入",
+     "short": "Sample Age",
+     "summary": "训练时告诉模型这条样本有多旧，预测时统一填 0，表示“就按现在来”。",
+     "time": "RecSys 2016",
+     "year": 2016,
+     "related": [
+      "algorithms/30-user-behavior/lain",
+      "algorithms/60-optimization-transfer/revin-san"
+     ]
+    }
+   ]
+  }
+ ],
+ "routes": [
+  {
+   "goal": "弄懂表格任务为什么难胜过提升树",
+   "steps": [
+    "algorithms/00-foundations/gbdt",
+    "algorithms/20-tabular/numerical-embeddings",
+    "algorithms/20-tabular/tabm"
+   ]
+  },
+  {
+   "goal": "弄懂 Token 的选择如何决定模型能看到什么",
+   "steps": [
+    "algorithms/00-foundations/transformer",
+    "algorithms/10-time-series/patchtst",
+    "algorithms/10-time-series/itransformer"
+   ]
+  },
+  {
+   "goal": "弄懂潜空间预测和防坍塌",
+   "steps": [
+    "algorithms/00-foundations/ssl-paradigms",
+    "algorithms/40-self-supervised/t-jepa",
+    "algorithms/40-self-supervised/lejepa",
+    "algorithms/50-world-models/leworldmodel"
+   ]
+  },
+  {
+   "goal": "弄懂用户行为建模的结构和目标",
+   "steps": [
+    "algorithms/30-user-behavior/hstu",
+    "algorithms/30-user-behavior/pinnerformer",
+    "algorithms/30-user-behavior/tapes",
+    "algorithms/30-user-behavior/nuformer"
+   ]
+  },
+  {
+   "goal": "弄懂预训练为什么有时帮倒忙",
+   "steps": [
+    "algorithms/60-optimization-transfer/lp-ft",
+    "algorithms/60-optimization-transfer/plasticity"
+   ]
+  }
+ ]
+}

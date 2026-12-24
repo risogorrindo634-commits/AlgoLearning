@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HL-Gauss：标量怎样变成分布</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, erf = x => { const t = 1 / (1 + .3275911 * Math.abs(x)), y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-x * x); return x < 0 ? -y : y; }, Phi = x => .5 * (1 + erf(x / Math.SQRT2));
+Demo.mount({
+  title: "把 2.3 写成一组概率",
+  lead: "取值范围 −0.5 到 4.5，切成若干箱。以目标值为中心画一条高斯曲线，每个箱的概率就是曲线在箱内的面积。",
+  legend: [["a", "HL-Gauss 目标"], ["b", "Two-Hot 目标"], ["ink", "目标值 y"]],
+  controls: [{ id: "y", label: "目标值 y", min: 0, max: 4, step: .1, value: 2.3 }, { id: "m", label: "箱数", value: "5", options: [["5", "5"], ["10", "10"], ["20", "20"], ["50", "50"]] }, { id: "q", label: "σ / 箱宽", value: "0.75", options: [["0.1", "0.1"], ["0.3", "0.3"], ["0.75", "0.75（建议）"], ["2", "2"], ["5", "5"]] }], height: 330, hold: 1700,
+  frames({ y, m, q }) { m = +m; q = +q; const w = 5 / m, s = q * w, e = Array.from({ length: m + 1 }, (_, i) => -.5 + i * w), c = e.slice(0, -1).map(v => v + w / 2), F = e.map(v => Phi((v - y) / s)), p = c.map((_, i) => (F[i + 1] - F[i]) / (F[m] - F[0])), k = Math.max(0, Math.min(m - 2, Math.floor((y - c[0]) / w))), u = Math.max(0, Math.min(1, (y - c[k]) / w)), t = c.map((_, i) => i === k ? 1 - u : i === k + 1 ? u : 0), E = a => a.reduce((z, v, i) => z + v * c[i], 0), n = p.filter(v => v > .01).length, B = { y, m, w, s, e, c, p, t }; return [{ ...B, k: 0, say: `目标 y = ${fmt(y, 1)}，σ = ${fmt(q)} × ${fmt(w)} = ${fmt(s, 3)}。` }, { ...B, k: 1, say: `每个箱取曲线下的面积。概率大于 1% 的箱有 <b>${n}</b> 个。最大的一个占 ${fmt(Math.max(...p) * 100, 0)}%。` }, { ...B, k: 2, hold: 4500, say: `用箱中心加权平均还原：HL-Gauss 得到 <b>${fmt(E(p), 3)}</b>，Two-Hot 得到 ${fmt(E(t), 3)}，真值 ${fmt(y, 1)}。${q <= .3 ? "σ 太小，接近只选一个箱，还原值会被箱中心吸过去。" : q >= 2 ? "σ 很大，概率铺得很开。靠近边界时一侧被截断，还原值偏向中间。" : y < .5 || y > 3.5 ? "目标靠近边界，一侧被截断，还原值略有偏差。实际使用时要让范围留有余量。" : "相邻的箱都分到概率，还原也几乎没有误差。"}` }]; },
+  draw(g, s) { const w = g.W - 52, M = Math.max(.6, ...s.p, ...(s.k === 2 ? s.t : [])) * 1.08, A = g.axes({ x: 42, y: 28, w, h: 250, xd: [-.5, 4.5], yd: [0, M], yt: [0, .25, .5, .75, 1].filter(v => v < M), xt: [0, 1, 2, 3, 4], title: "每个箱的概率" }), b = w / s.m; s.e.forEach(v => g.line([[A.X(v), 272], [A.X(v), 278]], "soft", 1)); if (s.k >= 1) s.p.forEach((v, i) => g.rect(A.X(s.e[i]) + 1, A.Y(v), s.k === 2 ? b * .55 : b - 2, A.Y(0) - A.Y(v), "a", .75, 2)); if (s.k === 2) s.t.forEach((v, i) => g.rect(A.X(s.e[i]) + b * .6, A.Y(v), b * .35, A.Y(0) - A.Y(v), "b", .9, 2)); g.line(Array.from({ length: 301 }, (_, i) => { const x = -.5 + i / 60; return [A.X(x), A.Y(Math.min(M, Math.exp(-((x - s.y) ** 2) / 2 / s.s ** 2) / s.s / 2.5066 * s.w))]; }), "ink", 1.8, s.k ? [4, 4] : []); g.line([[A.X(s.y), 28], [A.X(s.y), 278]], "ink", 1.4, [2, 3]); if (s.k >= 1 && s.m <= 10 && g.W > 500) s.p.forEach((v, i) => v > .004 && g.text(fmt(v, 3), A.X(s.e[i]) + (s.k === 2 ? b * .28 : b / 2), A.Y(v) - 8, { size: 11, align: "center" })); g.text("取值", 42 + w / 2, 312, { size: 12, align: "center", c: "soft" }); }
+});
+</script>
+</body>
+</html>

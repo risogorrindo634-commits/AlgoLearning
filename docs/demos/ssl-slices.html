@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SIGReg：随机切片检验</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="nets.js"></script>
+<script>
+const { rng, fmt } = Demo, N = 240, r = rng(4), B = Array.from({ length: N }, () => [r.n(), r.n(), r.u(), r.u()]), kinds = { gauss: ["标准高斯", b => [b[0], b[1]]], point: ["坍缩到一点", b => [.05 * b[0], .05 * b[1]]], line: ["坍缩到一条线", b => [b[0] * .8, b[0] * .6 + .03 * b[1]]], two: ["两团", b => [(b[2] < .5 ? -1 : 1) + .12 * b[0], b[1]]], ring: ["圆环", b => { const a = 6.283 * b[2], q = 1.41 + .08 * b[0]; return [q * Math.cos(a), q * Math.sin(a)]; }], big: ["方差过大", b => [2 * b[0], 2 * b[1]]] };
+Demo.mount({
+  title: "SIGReg 怎样发现分布不对",
+  lead: "二维表示的 240 个样本。每次选一个方向，把所有点投影到这条线上，与标准正态比较。任何方向都像标准正态，整体才是标准高斯。",
+  legend: [["a", "样本与投影直方图"], ["ink", "标准正态"], ["b", "当前方向"]],
+  controls: [{ id: "k", label: "表示的分布", value: "line", options: Object.entries(kinds).map(([k, v]) => [k, v[0]]) }], height: W => W < 560 ? 580 : 310, hold: 800, tween: 400,
+  frames({ k }) { const Z = B.map(kinds[k][1]), A = Array.from({ length: 13 }, (_, i) => i * Math.PI / 12), E = A.map(a => Nets.sigreg(Z, [[Math.cos(a), Math.sin(a)]]).val); return A.map((a, i) => { const x = Z.map(z => z[0] * Math.cos(a) + z[1] * Math.sin(a)), m = x.reduce((p, q) => p + q) / N, sd = Math.sqrt(x.reduce((p, q) => p + (q - m) ** 2, 0) / N); return { Z, a, x, E, i, hold: i === 12 ? 4000 : undefined, say: `方向 ${Math.round(a * 180 / Math.PI)}°。投影的标准差 ${fmt(sd)}，统计量 <b>${fmt(E[i], 1)}</b>。${i === 12 ? `所有方向平均 <b>${fmt(E.slice(0, 12).reduce((p, q) => p + q) / 12, 1)}</b>，最大 ${fmt(Math.max(...E), 1)}。${{ gauss: "每个方向都接近 0，只剩抽样噪声。", point: "每个方向都挤在 0 附近，惩罚极大。", line: "沿线的方向看着正常，垂直于线的方向一下就露馅。只查少数几个固定方向可能漏掉。", two: "两团在横向最明显。它的均值是 0、方差接近 1，只看均值和方差的方法发现不了。", ring: "各个方向的方差都是 1，形状却不是正态，统计量也能看出来。", big: "形状对，尺度不对，同样受罚。" }[k]}` : ""}` }; }); },
+  draw(g, s, p, t) { const nar = g.W < 560, z = 250, a = Demo.lerp(p.a, s.a, t), C = q => [10 + z / 2 + Math.max(-3.4, Math.min(3.4, q[0])) / 7 * z, 28 + z / 2 - Math.max(-3.4, Math.min(3.4, q[1])) / 7 * z], u = [Math.cos(a), Math.sin(a)]; g.text("二维表示", 10, 12, { bold: true }); g.rect(10, 28, z, z, "shade", .6, 4); s.Z.forEach(q => g.dot(...C(q), "a", 2.6)); g.line([C([-3.3 * u[0], -3.3 * u[1]]), C([3.3 * u[0], 3.3 * u[1]])], "b", 2.4); const x0 = nar ? 40 : z + 60, w = g.W - x0 - 14, y0 = nar ? 312 : 28, H = Array(28).fill(0); s.x.forEach(v => { const k = Math.floor((v + 3.5) / .25); if (k >= 0 && k < 28) H[k]++; }); const A = g.axes({ x: x0, y: y0, w, h: 110, xd: [-3.5, 3.5], yd: [0, .65], xt: [-3, 0, 3], title: `投影到 ${Math.round(s.a * 180 / Math.PI)}° 方向` }); H.forEach((c, k) => { const v = Math.min(.65, c / N / .25); g.rect(A.X(-3.5 + k * .25) + .5, A.Y(v), w / 28 - 1, A.Y(0) - A.Y(v), "a", .7); }); g.line(Array.from({ length: 71 }, (_, k) => { const x = -3.5 + k / 10; return [A.X(x), A.Y(Math.exp(-x * x / 2) / 2.5066)]; }), "ink", 2); const M = Math.max(3, ...s.E) * 1.1, D = g.axes({ x: x0, y: y0 + 160, w, h: 70, xd: [0, 180], yd: [0, M], yt: [0, Math.round(M / 1.1)], xt: [0, 90, 180], title: "各方向的统计量" }); g.line(s.E.slice(0, s.i + 1).map((v, i) => [D.X(i * 15), D.Y(v)]), "b", 2.5); g.dot(D.X(s.i * 15), D.Y(s.E[s.i]), "b", 5); }
+});
+</script>
+</body>
+</html>

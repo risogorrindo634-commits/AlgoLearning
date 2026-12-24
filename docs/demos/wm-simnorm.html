@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SimNorm 防止数值失控</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, D = 16, T = 20;
+Demo.mount({
+  title: "隐状态滚动 20 步，数值会怎样",
+  lead: "16 维隐状态反复乘以同一个动力学矩阵。矩阵稍微偏大，不加约束的数值就会爆炸或衰减。SimNorm 每步把状态分组做 softmax。",
+  legend: [["b", "不归一化"], ["a", "SimNorm"]],
+  controls: [{ id: "g", label: "矩阵的放大倍数", min: .6, max: 1.6, step: .1, value: 1.2 }, { id: "V", label: "每组维数 V", value: "8", options: [["2", "2"], ["4", "4"], ["8", "8（默认）"], ["16", "16"]] }, { id: "tau", label: "softmax 温度", value: "1", options: [["0.2", "0.2"], ["1", "1（默认）"], ["5", "5"]] }], height: 360, hold: 550,
+  frames({ g, V, tau }) { V = +V; tau = +tau; const r = rng(7), W = Array.from({ length: D }, () => Array.from({ length: D }, () => r.n())); let v = Array.from({ length: D }, () => r.n()), sc = 1; for (let k = 0; k < 60; k++) { const u = W.map(w => w.reduce((s, a, i) => s + a * v[i], 0)), v2 = W[0].map((_, j) => W.reduce((s, w, i) => s + w[j] * u[i], 0)), n = Math.hypot(...v2); v = v2.map(a => a / n); sc = Math.sqrt(n); } const Q = [], base = W.map(w => w.slice()); for (let i = 0; i < D; i++) { let q = base[i].slice(); for (const p of Q) { const d = q.reduce((s, a, k) => s + a * p[k], 0); q = q.map((a, k) => a - d * p[k]); } const n = Math.hypot(...q); Q.push(q.map(a => a / n)); } const M = Q.map(q => q.map(a => a * g)), mul = z => M.map(w => w.reduce((s, a, i) => s + a * z[i], 0)), sn = z => { const o = []; for (let i = 0; i < D; i += V) { const p = z.slice(i, i + V).map(a => a / tau), m = Math.max(...p), e = p.map(a => Math.exp(a - m)), s = e.reduce((a, b) => a + b); o.push(...e.map(a => a / s)); } return o; }; let a = Array.from({ length: D }, () => r.n()), b = sn(a.map(q => 3 * q)); const A = [a], B = [b]; for (let t = 0; t < T; t++) { a = mul(a); b = sn(mul(b).map(q => 4 * q)); A.push(a); B.push(b); } const nm = z => Math.hypot(...z), eff = z => { let s = 0; for (let i = 0; i < D; i += V) s += Math.exp(-z.slice(i, i + V).reduce((q, p) => q + (p > 1e-9 ? p * Math.log(p) : 0), 0)); return s * V / D; }; return A.map((_, t) => ({ A, B, t, V, nA: A.map(nm), nB: B.map(nm), hold: t === T ? 4500 : undefined, say: `第 ${t} 步。向量长度：不归一化 <b>${fmt(nm(A[t]), nm(A[t]) > 99 ? 0 : 2)}</b>，SimNorm ${fmt(nm(B[t]))}。${t === T ? `SimNorm 每组的和恒为 1，长度只能在 ${fmt(Math.sqrt(D / V / V))} 到 ${fmt(Math.sqrt(D / V))} 之间。每组平均有 <b>${fmt(eff(B[t]), 1)}</b> 个维度在起作用（共 ${V} 个）。${tau < 1 ? "温度低，接近每组只选一个，几乎成了离散编码。" : tau > 1 ? "温度高，各维趋于平均，信息变淡。" : "数值始终有界，又能平滑地传梯度，不必像离散编码那样借助直通估计。"}` : ""}` })); },
+  draw(g, s) { const w = g.W - 60, lo = -3, hi = 3, lg = v => Math.max(lo, Math.min(hi, Math.log10(Math.max(1e-9, v)))), A = g.axes({ x: 46, y: 28, w, h: 150, xd: [0, T], yd: [lo, hi], yt: [], xt: [0, 5, 10, 15, 20], title: "向量长度（对数刻度）" }); [[-2, "0.01"], [0, "1"], [2, "100"]].forEach(([e, t]) => { g.line([[46, A.Y(e)], [46 + w, A.Y(e)]], "line", 1); g.text(t, 40, A.Y(e), { size: 11, align: "right", c: "soft" }); }); [["nA", "b"], ["nB", "a"]].forEach(([k, c]) => { const P = s[k].slice(0, s.t + 1).map((v, i) => [A.X(i), A.Y(lg(v))]); g.line(P, c, 2.6); g.dot(...P.at(-1), c, 4.5); }); const c = (g.W - 20) / D; [["不归一化的 16 个分量（超出部分截断）", s.A[s.t].map(v => Math.abs(v) / 3), "b", 226], ["SimNorm 的 16 个分量（虚线分组）", s.B[s.t], "a", 300]].forEach(([n, v, col, y]) => { g.text(n, 10, y - 10, { size: 12, c: "soft" }); v.forEach((q, i) => { g.rect(10 + i * c, y, c - 3, 40, "shade", .7, 2); const h = 40 * Math.min(1, q); g.rect(10 + i * c, y + 40 - h, c - 3, h, col, .9, 2); }); }); for (let i = s.V; i < D; i += s.V) g.line([[10 + i * c - 1.5, 296], [10 + i * c - 1.5, 344]], "ink", 1.4, [3, 3]); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LeJEPA 两项损失的拉锯</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="nets.js"></script>
+<script>
+const { rng, fmt } = Demo, S = 40, V = 3, marks = [0, 5, 15, 30, 60, 120, 250], cache = {};
+function train(lam, seed0) { return cache[[lam, seed0]] ??= (() => { const r = rng(6), U = Array.from({ length: S }, () => [r.n(), r.n()]), X = U.flatMap(u => Array.from({ length: V }, () => [u[0] + .5 * r.n(), u[1] + .5 * r.n(), 1.2 * r.n(), 1.2 * r.n()])), W = [0, 1].map(() => Array.from({ length: 4 }, () => seed0 * r.n())), q = W.flat().length, o = Nets.adam(q, { lr: .03 }), p = Float64Array.from(W.flat()), out = [], rd = rng(9), f = x => [0, 1].map(k => x.reduce((s, v, i) => s + v * p[4 * k + i], 0)); for (let t = 0; t <= 250; t++) { const Z = X.map(f), dirs = Array.from({ length: 16 }, () => { const a = rd.u() * Math.PI; return [Math.cos(a), Math.sin(a)]; }), R = Nets.sigreg(Z, dirs), n = Z.length, G = Z.map((z, i) => { const b = Math.floor(i / V) * V, c = [0, 1].map(k => (Z[b][k] + Z[b + 1][k] + Z[b + 2][k]) / 3); return [0, 1].map(k => (1 - lam) * 2 * (z[k] - c[k]) / n + lam * R.G[i][k]); }); let pr = 0; Z.forEach((z, i) => { const b = Math.floor(i / V) * V; [0, 1].forEach(k => pr += (z[k] - (Z[b][k] + Z[b + 1][k] + Z[b + 2][k]) / 3) ** 2 / n); }); if (marks.includes(t)) { const m = [0, 1].map(k => Z.reduce((s, z) => s + z[k], 0) / n), sd = Math.sqrt(Z.reduce((s, z) => s + (z[0] - m[0]) ** 2 + (z[1] - m[1]) ** 2, 0) / n / 2), sig = Math.hypot(p[0], p[1], p[4], p[5]), noi = Math.hypot(p[2], p[3], p[6], p[7]); out.push({ Z, pr, sr: R.val, sd, sig, noi }); } const g = new Float64Array(q); G.forEach((d, i) => { for (let k = 0; k < 2; k++) for (let j = 0; j < 4; j++) g[4 * k + j] += d[k] * X[i][j]; }); o(p, g); } return out; })(); }
+Demo.mount({
+  title: "LeJEPA：拉近同一样本，撑开整体分布",
+  lead: "40 个样本，每个有 3 个带噪视图。输入 4 维，前两维是样本的真实特征，后两维是每个视图各自的噪声。训练线性编码器输出二维表示，没有教师网络，没有停止梯度。",
+  legend: [["a", "视图"], ["soft", "同一样本的连线"], ["b", "对真实特征的权重"], ["c", "对噪声的权重"]],
+  controls: [{ id: "lam", label: "SIGReg 的权重 λ", value: "0.05", options: [["0", "0（不加）"], ["0.01", "0.01"], ["0.05", "0.05（默认）"], ["0.3", "0.3"], ["0.95", "0.95"]] }], height: W => W < 560 ? 500 : 310, hold: 1200,
+  frames({ lam }) { const q = train(+lam, .4); return marks.map((t, i) => { const o = q[i]; return { q, i, t, hold: t === 250 ? 4000 : undefined, say: `第 ${t} 步。预测损失 ${fmt(o.pr, 3)}，SIGReg ${fmt(o.sr, 1)}，表示的标准差 <b>${fmt(o.sd)}</b>。编码器对真实特征的权重 <b>${fmt(o.sig)}</b>，对噪声 <b>${fmt(o.noi)}</b>。${t === 250 ? +lam === 0 ? "没有撑开的力量，预测损失降到 0 的最快办法是把所有人挤到一点。<b>损失完美，表示无用</b>。" : +lam > .9 ? "几乎只要求像高斯，噪声也能凑出高斯，于是没有动力去丢弃噪声。" : +lam > .1 ? "撑开的力量偏强，噪声没有被完全丢掉，权重明显高于默认设置。" : "两股力量平衡：只有保留真实特征、丢弃噪声，才能既拉近又撑开。" : ""}` }; }); },
+  draw(g, s, p, t) { const nar = g.W < 560, z = 250, Z = s.q[s.i].Z, Z0 = p.q === s.q ? p.q[p.i].Z : Z, C = q => [10 + z / 2 + Math.max(-3.4, Math.min(3.4, q[0])) / 7 * z, 28 + z / 2 - Math.max(-3.4, Math.min(3.4, q[1])) / 7 * z], Q = Z.map((q, i) => C([Demo.lerp(Z0[i][0], q[0], t), Demo.lerp(Z0[i][1], q[1], t)])); g.text(`表示空间（第 ${s.t} 步，坐标范围固定）`, 10, 12, { bold: true }); g.rect(10, 28, z, z, "shade", .6, 4); g.line(Array.from({ length: 61 }, (_, i) => C([2 * Math.cos(i / 60 * 6.283), 2 * Math.sin(i / 60 * 6.283)])), "line", 1.5, [4, 4]); for (let i = 0; i < S; i++) g.line([Q[i * V], Q[i * V + 1], Q[i * V + 2], Q[i * V]], "soft", 1, [], .6); Q.forEach(q => g.dot(...q, "a", 3)); const x0 = nar ? 40 : z + 60, y0 = nar ? 312 : 28, M = Math.max(...s.q.flatMap(o => [o.sig, o.noi])) * 1.1, A = g.axes({ x: x0, y: y0, w: g.W - x0 - 14, h: nar ? 130 : 230, xd: [0, marks.length - 1], yd: [0, M], yt: [0, .5, 1, 1.5, 2].filter(v => v < M), title: "编码器的权重" }); marks.forEach((m, i) => g.text(m, A.X(i), A.y + A.h + 14, { size: 11, align: "center", c: "soft" })); [["sig", "b"], ["noi", "c"]].forEach(([k, c]) => { const P = s.q.slice(0, s.i + 1).map((o, i) => [A.X(i), A.Y(o[k])]); g.line(P, c, 2.6); P.forEach(q => g.dot(...q, c, 4)); }); }
+});
+</script>
+</body>
+</html>

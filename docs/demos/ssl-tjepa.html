@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>T-JEPA 的列划分</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, cols = ["年龄", "城市", "套餐", "话费", "流量", "通话", "登录", "投诉"], G = [0, 0, 1, 1, 2, 2, 2, 1], N = cols.length;
+Demo.mount({
+  title: "T-JEPA 的一步训练",
+  lead: "一行 8 列。随机划出上下文列和目标列，两者不重叠。颜色相同的列来自同一个潜在因素，彼此可以互相推断。",
+  legend: [["a", "上下文列"], ["b", "目标列"], ["c", "[REG] 标记"], ["soft", "本步未使用"]],
+  controls: [{ id: "c", label: "上下文列数", min: 1, max: 7, step: 1, value: 4 }, { id: "m", label: "目标列数", min: 1, max: 6, step: 1, value: 2 }, { id: "seed", label: "换一次随机", min: 1, max: 20, step: 1, value: 3 }], height: 340, hold: 1900,
+  frames({ c, m, seed }) { m = Math.min(m, N - c); const r = rng(seed * 11), P = Array.from({ length: N }, (_, i) => [r.u(), i]).sort((a, b) => a[0] - b[0]).map(q => q[1]), C = P.slice(0, c), T = P.slice(c, c + m), ok = T.filter(t => C.some(x => G[x] === G[t])).length; let tot = 0; for (let k = 0; k < 4000; k++) { const p = Array.from({ length: N }, (_, i) => [r.u(), i]).sort((a, b) => a[0] - b[0]).map(q => q[1]), cc = p.slice(0, c); tot += p.slice(c, c + m).filter(t => cc.some(x => G[x] === G[t])).length / m / 4000; } const B = { C, T }; return [{ ...B, k: 0, say: `随机划分：上下文 ${C.map(i => cols[i]).join("、")}；目标 ${T.map(i => cols[i]).join("、")}。` }, { ...B, k: 1, say: "上下文编码器<b>只收到</b>上下文列，其余列在进入之前就去掉，不会用占位符代替。" }, { ...B, k: 2, say: "目标编码器收到<b>全部列</b>，编码之后再取出目标列的向量。所以目标向量带有整行的语境。" }, { ...B, k: 3, say: "预测器拿到上下文表示和“要预测哪几列”，输出预测向量。两边做均方误差，梯度只传给左边。" }, { ...B, k: 4, hold: 4000, say: `本次 ${m} 个目标中有 <b>${ok}</b> 个能从上下文里找到同因素的列。随机 4000 次平均为 <b>${fmt(tot * 100, 0)}%</b>。${tot < .5 ? "上下文太少，多数题目无从推断，模型只能猜平均。" : c >= 6 ? "上下文太多，题目容易，也只剩很少的目标列。" : "难度适中。"}` }]; },
+  draw(g, s) { const c = (g.W - 12) / N, bx = (x, y, w, h, t, col, al = .85) => { g.rect(x, y, w, h, col, al, 6); g.text(t, x + w / 2, y + h / 2, { size: g.W < 460 ? 11 : 13, align: "center", c: al > .6 ? "bg" : "ink", bold: true }); }; g.text("一行数据", 6, 10, { bold: true }); cols.forEach((n, i) => { const k = s.C.includes(i) ? "a" : s.T.includes(i) ? "b" : "soft"; g.rect(6 + i * c, 22, c - 4, 34, k, k === "soft" ? .25 : .85, 5); g.text(n, 6 + (i + .5) * c - 2, 40, { size: g.W < 460 ? 11 : 13, align: "center", c: k === "soft" ? "ink" : "bg", bold: true }); g.dot(6 + (i + .5) * c - 2, 64, ["a", "b", "c"][G[i]], 3.5); }); const W = (g.W - 30) / 2, R = 18 + W; if (s.k >= 1) { g.text("上下文编码器的输入", 6, 92, { size: 12, c: "soft" }); const q = W / (s.C.length + 1); s.C.forEach((i, k) => bx(6 + k * q, 102, q - 3, 26, q > 30 ? cols[i] : cols[i][0], "a")); bx(6 + s.C.length * q, 102, q - 3, 26, q > 34 ? "REG" : "R", "c"); g.arrow(6 + W / 2, 132, 6 + W / 2, 150, "a", 2); bx(6, 152, W - 3, 32, "上下文编码器", "a"); } if (s.k >= 2) { g.text("目标编码器的输入", R, 92, { size: 12, c: "soft" }); const q = W / N; cols.forEach((n, i) => bx(R + i * q, 102, q - 2, 26, q > 30 ? n : n[0], s.T.includes(i) ? "b" : "soft", s.T.includes(i) ? .85 : .3)); g.arrow(R + W / 2, 132, R + W / 2, 150, "b", 2); bx(R, 152, W - 3, 32, "目标编码器（EMA）", "b"); g.arrow(R + W / 2, 188, R + W / 2, 246, "b", 2); bx(R, 248, W - 3, 32, `取出 ${s.T.length} 个目标向量`, "b", .35); } if (s.k >= 3) { g.arrow(6 + W / 2, 188, 6 + W / 2, 206, "a", 2); bx(6, 208, W - 3, 28, "预测器 + 列编号", "a", .35); g.arrow(6 + W / 2, 238, 6 + W / 2, 246, "a", 2); bx(6, 248, W - 3, 32, `${s.T.length} 个预测向量`, "a", .35); g.line([[6 + W / 2, 284], [6 + W / 2, 306], [R + W / 2, 306], [R + W / 2, 284]], "ink", 1.6); g.rect(g.W / 2 - 56, 294, 112, 24, "bg", 1); g.text("均方误差", g.W / 2, 306, { size: 13, align: "center", bold: true }); } }
+});
+</script>
+</body>
+</html>

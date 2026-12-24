@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>兴趣强度为什么不能归一化</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, N = ["衣服", "电子", "食品"], V = [[1, .1, .1], [.1, 1, .1], [.1, .15, 1]], C = ["b", "a", "c"], sig = v => 1 / (1 + Math.exp(-v));
+Demo.mount({
+  title: "注意力要不要除以总和",
+  lead: "一位用户点过若干衣服和电子产品。候选不同，激活的历史就不同。比较归一化和不归一化两种加总。",
+  legend: [["b", "衣服"], ["a", "电子"]],
+  controls: [{ id: "a", label: "点过几件衣服", min: 0, max: 18, step: 1, value: 18 }, { id: "e", label: "点过几件电子", min: 0, max: 18, step: 1, value: 2 }], height: 330, hold: 1700,
+  frames({ a, e }) { const H = [...Array(a).fill(0), ...Array(e).fill(1)], F = []; for (const c of [0, 1]) { const s = H.map(h => 5 * V[h].reduce((x, v, i) => x + v * V[c][i], 0) - 3), z = s.reduce((x, v) => x + Math.exp(v), 0) || 1, d = s.map(sig), S = s.map(v => Math.exp(v) / z), own = W => W.reduce((x, w, i) => x + (H[i] === c ? w : 0), 0); F.push({ c, H, d, S, D: own(d), M: own(S) }); } const M = F.map(f => [f.D, f.M]); return [{ ...F[0], M, k: 0, say: `候选是<b>衣服</b>：每件衣服得到权重 ${fmt(sig(5 * 1.02 - 3))}，电子只有 ${fmt(sig(5 * .21 - 3))}。` }, { ...F[1], M, k: 1, say: `候选换成<b>电子</b>：同样的历史，亮起来的变成那 ${e} 件电子。` }, { ...F[1], M, k: 2, hold: 4000, say: `不归一化：衣服兴趣强度 <b>${fmt(F[0].D, 1)}</b>，电子 <b>${fmt(F[1].D, 1)}</b>${Math.abs(F[0].D - F[1].D) > 3 ? "，相差很大" : ""}。做 softmax 后是 ${fmt(F[0].M)} 和 ${fmt(F[1].M)}，<b>“有多喜欢”被除掉了</b>。` }]; },
+  draw(g, s) { const w = Math.min(38, (g.W - 20) / Math.max(1, s.H.length)); g.text(`候选：${N[s.c]}`, 10, 16, { bold: true }); s.H.forEach((h, i) => { g.rect(10 + i * w, 116 - 76 * s.d[i], w - 3, 76 * s.d[i], C[h], .85, 3); g.rect(10 + i * w, 120, w - 3, 14, C[h], .35, 3); }); g.text("柱高为 DIN 的激活权重，下方色块为历史行为", 10, 150, { size: 12, c: "soft" }); if (s.k < 2) return; const L = g.W - 160, m = Math.max(1, ...s.M.map(v => v[0])); [["DIN：直接相加", 0, m], ["softmax 之后相加", 1, 1]].forEach(([t, j, q], r) => { g.text(t, 10, 180 + r * 76, { bold: true, size: 12 }); s.M.forEach((v, c) => { const y = 192 + r * 76 + c * 24; g.text(N[c], 10, y + 9, { size: 12 }); g.rect(48, y, Math.max(1, L * v[j] / q), 18, C[c], .8, 3); g.text(fmt(v[j]), 54 + L * v[j] / q, y + 9, { size: 12, bold: true }); }); }); }
+});
+</script>
+</body>
+</html>

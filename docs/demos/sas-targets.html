@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三种训练目标在预测什么</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const S = ["手机", "手机壳", "纸巾", "充电器", "耳机", "贴膜"], { rng } = Demo;
+Demo.mount({
+  title: "同一段历史，三种出题方式",
+  lead: "一位用户依次点了 6 件商品。看每种方法把哪些位置当输入、哪些当答案，以及每个答案能看到什么。",
+  legend: [["a", "能看到的输入"], ["b", "当前要预测的答案"], ["soft", "被遮住或看不到"]],
+  controls: [{ id: "m", label: "方法", value: "sas", options: [["sas", "SASRec：每个位置预测下一个"], ["bert", "BERT4Rec：随机挖空"], ["last", "只预测最后一个"]] }, { id: "r", label: "挖空比例", min: .2, max: .8, step: .2, value: .4 }, { id: "e", label: "第几轮", min: 1, max: 8, step: 1, value: 1 }], height: 214, hold: 1400,
+  frames({ m, r, e }) {
+    const q = rng(e * 7 + 1), n = S.length; let T;
+    if (m === "sas") T = S.slice(1).map((_, i) => ({ y: i + 1, see: S.map((_, j) => j <= i) }));
+    if (m === "last") T = [{ y: n - 1, see: S.map((_, j) => j < n - 1) }];
+    if (m === "bert") { const k = Math.max(1, Math.round(r * n)), M = S.map((_, i) => [q.u(), i]).sort((a, b) => a[0] - b[0]).slice(0, k).map(v => v[1]).sort((a, b) => a - b); T = M.map(y => ({ y, see: S.map((_, j) => !M.includes(j)) })); }
+    return T.map((t, i) => ({ t, T, i, hold: i === T.length - 1 ? 3200 : undefined, say: `第 ${i + 1} 道题：预测“<b>${S[t.y]}</b>”，可用 ${t.see.filter(Boolean).length} 个输入${m === "bert" && t.see.some((v, j) => v && j > t.y) ? "，<b>其中包含它之后的行为</b>" : ""}。${i === T.length - 1 ? `这段历史本轮共出 <b>${T.length}</b> 道题。${m === "sas" ? "一次前向就能同时算完，因为因果掩码保证谁也看不到自己的答案。" : m === "bert" ? "换一轮，挖的位置就变。挖得越多题越多，但线索越少。" : "其余位置的信息都浪费了。"}` : ""}` }));
+  },
+  draw(g, s) { const n = S.length, w = Math.min(120, (g.W - 20) / n), x = i => 10 + i * w; S.forEach((v, i) => { const y = s.t.y === i, see = s.t.see[i]; g.rect(x(i), 70, w - 6, 48, y ? "b" : see ? "a" : "shade", y ? .75 : see ? .3 : 1, 6); g.text(y ? "？" : see ? v : "·", x(i) + (w - 6) / 2, 94, { align: "center", bold: y, size: 13, c: see || y ? "ink" : "soft" }); g.text(i + 1, x(i) + (w - 6) / 2, 130, { align: "center", size: 11, c: "soft" }); if (see) g.line([[x(i) + (w - 6) / 2, 68], [x(i) + (w - 6) / 2, 44], [x(s.t.y) + (w - 6) / 2, 44], [x(s.t.y) + (w - 6) / 2, 66]], "a", 1.5, [], .5); }); g.text("模型的输入", 10, 20, { bold: true }); g.text("已经出过的题", 10, 160, { bold: true }); s.T.slice(0, s.i + 1).forEach((t, k) => { g.rect(x(t.y), 176, w - 6, 24, "b", .3, 5); g.text(S[t.y], x(t.y) + (w - 6) / 2, 188, { align: "center", size: 12 }); }); }
+});
+</script>
+</body>
+</html>

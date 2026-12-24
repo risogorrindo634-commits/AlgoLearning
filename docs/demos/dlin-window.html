@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>回看窗口与数据量</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="series.js"></script>
+<script>
+const { rng, fmt } = Demo, { ridge, apply, mse } = Series, H = 12, Ls = [6, 12, 24, 48, 72, 96, 144], q = rng(12), N = 3200; let v = 0; const X = Array.from({ length: N }, (_, t) => (v = v * .995 + q.n() * .04) + Math.sin(2 * Math.PI * t / 24) + .5 * Math.sin(2 * Math.PI * t / 48) + q.n() * .5), cache = {};
+function curve(n) { return cache[n] ??= Ls.map(L => { const mk = (a, b, st) => { const A = [], B = []; for (let e = a; e < b; e += st) { A.push([...X.slice(e - L, e), 1]); B.push(X.slice(e, e + H)); } return [A, B]; }, [A, B] = mk(2400 - n, 2400 - H, Math.max(1, Math.floor(n / 500))), [C, D] = mk(2420, 3180, 5), W = ridge(A, B, .5); return { L, tr: mse(A.map(x => apply(W, x)), B), te: mse(C.map(x => apply(W, x)), D) }; }); }
+Demo.mount({
+  title: "历史看得越长越好吗",
+  lead: "周期为 24 和 48 的序列，用线性层预测未来 12 步。横轴是回看窗口长度，每个点都现场求解。",
+  legend: [["b", "测试误差"], ["a", "训练误差"]],
+  controls: [{ id: "n", label: "训练样本数", min: 200, max: 2000, step: 200, value: 2000 }], height: 320, hold: 1100,
+  frames({ n }) { const R = curve(n), b = R.reduce((a, c) => c.te < a.te ? c : a); return R.map((r, i) => ({ R, i, hold: i === R.length - 1 ? 3800 : undefined, say: `回看 <b>${r.L}</b> 步：训练 ${fmt(r.tr, 3)}，测试 <b>${fmt(r.te, 3)}</b>。${r.L === 48 ? "窗口第一次容下完整的 48 步周期。" : ""}${i === R.length - 1 ? `最好的是 <b>${b.L}</b> 步（${fmt(b.te, 3)}）。${n <= 600 ? "数据少，长窗口的训练误差很低、测试误差却回升，这是过拟合。" : b.L < 144 ? "再长下去，多出来的权重开始拟合噪声，测试误差回升。" : "窗口越长，能平均的周期越多。"}` : ""}` })); },
+  draw(g, s) { const m = Math.max(...s.R.map(r => Math.max(r.te, r.tr))) * 1.08, A = g.axes({ x: 44, y: 32, w: g.W - 62, h: 240, xd: [0, Ls.length - 1], yd: [0, m], yt: [.25, .5, .75, 1].filter(v => v < m), title: "均方误差随回看窗口的变化" }); Ls.forEach((L, i) => g.text(L, A.X(i), 288, { size: 11, c: "soft", align: "center" })); g.text("回看步数", g.W - 18, 306, { size: 11, c: "soft", align: "right" }); [["tr", "a"], ["te", "b"]].forEach(([k, c]) => { const P = s.R.slice(0, s.i + 1).map((r, i) => [A.X(i), A.Y(r[k])]); g.line(P, c, 2.5); P.forEach(p => g.dot(...p, c, 4.5)); }); }
+});
+</script>
+</body>
+</html>

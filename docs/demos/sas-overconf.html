@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>负采样与过度自信</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, N = 1000, Z = Array.from({ length: N }, (_, i) => 1 / (i + 1) ** .9), z = Z.reduce((a, b) => a + b, 0), P = Z.map(v => v / z), Ks = [1, 4, 16, 64, 256, 999];
+Demo.mount({
+  title: "负样本太少，模型会过度自信",
+  lead: "1000 件商品，真实的下一次点击概率按热度递减。假设训练到最优，画出模型给前 30 名的概率。",
+  legend: [["ink", "真实概率"], ["b", "模型给出的概率"]],
+  controls: [{ id: "t", label: "校准强度 t（0 为普通 BCE）", min: 0, max: 1, step: .05, value: 0 }], height: 340, hold: 1300,
+  frames({ t }) { return Ks.map((k, i) => { const a = k / (N - 1), b = a * (t * (1 - 1 / a) + 1 / a), Q = P.map(p => b * p / (a - a * p + b * p)), sum = Q.reduce((x, y) => x + y, 0); return { k, b, Q, sum, hold: i === Ks.length - 1 ? 3500 : undefined, say: `每个正样本配 <b>${k}</b> 个负样本，β = ${fmt(b, 3)}。第 1 名真实概率 ${fmt(P[0], 3)}，模型给出 <b>${fmt(Q[0], 3)}</b>；全部商品的概率加起来是 <b>${fmt(sum, 1)}</b>（应为 1）。${Q[0] > .9 ? "前几名都接近 1，彼此几乎分不开。" : sum < 1.5 ? "已经校准。" : ""}` }; }); },
+  draw(g, s) { const A = g.axes({ x: 40, y: 34, w: g.W - 54, h: 250, xd: [0, 30], yd: [0, 1], yt: [0, .25, .5, .75, 1], xt: [1, 10, 20], title: `每个正样本配 ${s.k} 个负样本`, xl: "按热度排名" }), w = A.w / 30; for (let i = 0; i < 30; i++) { g.rect(A.X(i) + 1, A.Y(s.Q[i]), w - 2, A.Y(0) - A.Y(s.Q[i]), "b", .6, 2); g.rect(A.X(i) + 1, A.Y(P[i]), w - 2, A.Y(0) - A.Y(P[i]), "ink", .8); } g.text(`概率之和 ${fmt(s.sum, 1)}`, g.W - 16, 54, { align: "right", bold: true, c: s.sum > 1.5 ? "b" : "c" }); }
+});
+</script>
+</body>
+</html>

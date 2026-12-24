@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数值没变，含义变了</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, q = rng(9), N = 160, Z = Array.from({ length: 25 }, () => Array.from({ length: N }, () => [q.n(), q.u()]));
+Demo.mount({
+  title: "“用量 30”在年初算高，在年底只算普通",
+  lead: "每个月有 160 位用户。真正决定标签的是“在当月是否偏高”。固定阈值按第 0 月学到，另一条阈值跟着当月的均值和波动走。",
+  legend: [["b", "当月偏高的用户"], ["a", "其他用户"], ["ink", "固定阈值"], ["c", "随时间调整的阈值"]],
+  controls: [{ id: "v", label: "每月整体上涨", min: 0, max: 3, step: .5, value: 1 }, { id: "g", label: "波动每月放大 %", min: 0, max: 10, step: 1, value: 3 }], height: 340, hold: 420, tween: 250,
+  frames({ v, g }) { return Z.map((P, m) => { const mu = 20 + v * m, sd = 6 * (1 + g / 100) ** m, y = P.map(p => p[0] > .8), x = P.map(p => mu + sd * p[0]), f = 20 + 6 * .8, a = mu + sd * .8, ac = t => x.reduce((s, q, i) => s + ((q > t) === y[i]), 0) / N; return { m, x, y, P, f, a, A: ac(f), B: ac(a), hi: 20 + v * 24 + 6 * (1 + g / 100) ** 24 * 3, hold: m === 24 ? 3500 : undefined, say: `第 ${m} 月：均值 ${fmt(mu, 0)}，波动 ${fmt(sd, 1)}。固定阈值 ${fmt(f, 1)} 的准确率 <b>${fmt(ac(f) * 100, 0)}%</b>，随时间调整的阈值 ${fmt(a, 1)} 为 <b>${fmt(ac(a) * 100, 0)}%</b>。${m === 24 ? "特征调制做的事，就是让网络自己学出每个月该减多少、除多少。" : ""}` }; }); },
+  draw(g, s, p, t) { const A = g.axes({ x: 40, y: 30, w: g.W - 56, h: 190, xd: [0, s.hi], yd: [0, 1], title: `第 ${s.m} 月的用户分布`, xl: "用量" }); s.x.forEach((v, i) => g.dot(A.X(Math.max(0, Math.min(s.hi, v))), A.Y(.06 + .88 * s.P[i][1]), s.y[i] ? "b" : "a", 4, .8)); [["f", "ink"], ["a", "c"]].forEach(([k, c]) => { const z = A.X(Demo.lerp(p[k], s[k], t)); g.line([[z, 30], [z, 220]], c, 3); }); [["固定阈值", s.A, "ink"], ["随时间调整", s.B, "c"]].forEach(([n, v, c], i) => { const y = 256 + i * 34; g.text(n, 8, y + 10, { size: 12 }); g.rect(90, y, (g.W - 150) * v, 20, c, .85, 4); g.text(`${fmt(v * 100, 0)}%`, 96 + (g.W - 150) * v, y + 10, { bold: true, size: 12 }); }); }
+});
+</script>
+</body>
+</html>

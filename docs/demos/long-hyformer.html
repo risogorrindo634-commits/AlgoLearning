@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>先压缩再混合，还是边读边混</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const N = ["历史 A", "历史 B", "用户画像", "候选商品"];
+Demo.mount({
+  title: "两类信息何时相遇",
+  lead: "行是正在加工的查询向量，列是信息来源。颜色越深，表示这份信息越早进入，后面还能被反复利用。",
+  legend: [["a", "从历史读到的信息"], ["b", "从画像和候选得到的信息"]],
+  controls: [{ id: "m", label: "结构", value: "hy", options: [["old", "先压缩，后混合"], ["hy", "HyFormer：逐层交替"]] }, { id: "L", label: "层数", min: 2, max: 4, step: 1, value: 3 }], height: 290, hold: 1700,
+  frames({ m, L }) { const K = m === "hy" ? [[1, 0, .4, .4], [0, 1, .4, .4]] : [[0, 0, 0, 0], [0, 0, 0, 0]], F = [{ K: K.map((r, i) => r.map((v, j) => j < 2 ? 0 : v)), t: "起点", re: 0, say: m === "hy" ? "查询由画像、候选和历史摘要生成，<b>一开始就带着问题</b>。" : "查询只是几个可学习的向量，不知道候选是谁。" }]; let S = F[0].K.map(r => [...r]), re = 0;
+    for (let l = 1; l <= L; l++) { if (m === "hy") { S = S.map((r, i) => r.map((v, j) => j === i ? Math.min(1, v + .5) : v)); re++; F.push({ K: S.map(r => [...r]), t: `第 ${l} 层 · 读历史`, re, say: `第 ${l} 层解码：每个查询去读自己的那段历史。${l > 1 ? "<b>这次的问题已经包含另一段历史和候选的信息</b>，所以能读出上一层忽略的内容。" : "两段历史各读各的，不拼在一起。"}` }); S = S.map((r, i) => r.map((v, j) => Math.min(1, j < 2 && j !== i ? v + .35 : j > 1 ? v + .2 : v))); F.push({ K: S.map(r => [...r]), t: `第 ${l} 层 · 混合`, re, say: `第 ${l} 层增强：查询与画像、候选交换信息，两段历史在这里相遇。` }); } else { S = S.map((r, i) => r.map((v, j) => j === i ? Math.min(1, v + .5) : v)); F.push({ K: S.map(r => [...r]), t: `序列第 ${l} 层`, re, say: `序列网络第 ${l} 层：继续压缩历史，仍然不知道画像和另一段历史。` }); } }
+    if (m === "old") { S = S.map((r, i) => r.map((v, j) => j === i ? v : .5)); F.push({ K: S, t: "最后混合", re, say: "压缩结束，才与画像、候选混合。" }); } F.at(-1).say += m === "hy" ? ` 混合之后又回头读历史 <b>${L - 1}</b> 次。` : " 此后<b>不能再回头读历史</b>，压缩时丢掉的就永远丢了。"; F.at(-1).hold = 3800; return F; },
+  draw(g, s, p, t) { const w = Math.min(150, (g.W - 90) / 4), x = 80; g.text(s.t, 10, 16, { bold: true }); N.forEach((n, j) => g.text(n, x + j * w + w / 2, 50, { align: "center", size: 12, c: "soft" })); ["查询 A", "查询 B"].forEach((n, i) => { g.text(n, 10, 104 + i * 84, { size: 13 }); s.K[i].forEach((v, j) => { const z = p.K[i] ? Demo.lerp(p.K[i][j], v, t) : v; g.rect(x + j * w, 68 + i * 84, w - 6, 74, "shade", 1, 6); g.rect(x + j * w, 68 + i * 84, w - 6, 74, j < 2 ? "a" : "b", z * .85, 6); }); }); g.text("示意图：深浅只表示信息进入的先后与次数，不是实测数值", 10, 262, { size: 11, c: "soft" }); }
+});
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # AlgoLearning
 
-记录算法学习过程的仓库。主线是“如何从历史数据预测用户未来行为”，覆盖时间序列、表格学习、用户行为序列、自监督、世界模型和迁移优化，共 53 篇图解。
+记录算法学习过程的仓库。主线是“如何从历史数据预测用户未来行为”，覆盖时间序列、表格学习、用户行为序列、自监督、世界模型和迁移优化，共 61 篇图解。
 
 **[打开学习网站](https://risogorrindo634-commits.github.io/AlgoLearning/)**：从算法地图进入每一篇讲解，可以搜索正文、放大图、记录学完的篇目。
 
@@ -9,10 +9,10 @@
 ```mermaid
 flowchart LR
     ROOT["用历史数据<br/>预测未来行为"] --> F0["基础构件<br/>8 篇"]
-    F0 --> F1["时间序列<br/>10 篇"]
-    F0 --> F2["表格学习<br/>6 篇"]
-    F0 --> F3["用户行为<br/>14 篇"]
-    F0 --> F4["自监督<br/>5 篇"]
+    F0 --> F1["时间序列<br/>12 篇"]
+    F0 --> F2["表格学习<br/>8 篇"]
+    F0 --> F3["用户行为<br/>17 篇"]
+    F0 --> F4["自监督<br/>6 篇"]
     F4 --> F5["世界模型与<br/>分布目标 4 篇"]
     F1 & F2 & F3 & F4 & F5 --> F6["优化、漂移<br/>与迁移 6 篇"]
 ```
@@ -21,14 +21,14 @@ flowchart LR
 
 ## 怎么学
 
-每篇都有一句话、要解决的问题、图解、讲解、注意事项、谱系位置和自测题。“基础构件”的 8 篇、“时间序列”的 10 篇、“表格学习”的 6 篇、“用户行为”的 14 篇、“自监督”的 5 篇、“世界模型”的 4 篇和“迁移优化”的 6 篇都是长文，包含完整推导、手算例子、可运行的实现、可交互动图和参考资料。每个动图都能拖动参数，观察数据怎样流动、算法怎样运行、关键参数带来什么变化。建议先看图和动图，自己讲一遍，再读推导，最后做自测。
+每篇都有一句话、要解决的问题、图解、讲解、注意事项、谱系位置和自测题。“基础构件”的 8 篇、“时间序列”的 12 篇、“表格学习”的 8 篇、“用户行为”的 17 篇、“自监督”的 6 篇、“世界模型”的 4 篇和“迁移优化”的 6 篇都是长文，包含完整推导、手算例子、可运行的实现、可交互动图和参考资料。每个动图都能拖动参数，观察数据怎样流动、算法怎样运行、关键参数带来什么变化。建议先看图和动图，自己讲一遍，再读推导，最后做自测。
 
 时间有限时，先走这条最短路线：
 
 1. [GBDT](docs/algorithms/00-foundations/gbdt.md) → [XGBoost](docs/algorithms/00-foundations/xgboost.md) → [LightGBM](docs/algorithms/00-foundations/lightgbm.md) → [PLE 与 PLR](docs/algorithms/20-tabular/numerical-embeddings.md) → [TabM](docs/algorithms/20-tabular/tabm.md)：弄懂表格任务为什么难胜过提升树。
 2. [Transformer 与自注意力](docs/algorithms/00-foundations/transformer.md) → [PatchTST](docs/algorithms/10-time-series/patchtst.md) → [iTransformer](docs/algorithms/10-time-series/itransformer.md)：弄懂 Token 的选择如何决定模型能看到什么。
 3. [自监督三大范式](docs/algorithms/00-foundations/ssl-paradigms.md) → [T-JEPA](docs/algorithms/40-self-supervised/t-jepa.md) → [LeJEPA 与 SIGReg](docs/algorithms/40-self-supervised/lejepa.md) → [LeWorldModel](docs/algorithms/50-world-models/leworldmodel.md)：弄懂潜空间预测和防坍塌。
-4. [HSTU 与 ULTRA-HSTU](docs/algorithms/30-user-behavior/hstu.md) → [PinnerFormer](docs/algorithms/30-user-behavior/pinnerformer.md) → [TAPES](docs/algorithms/30-user-behavior/tapes.md) → [NuFormer](docs/algorithms/30-user-behavior/nuformer.md)：弄懂用户行为建模的结构和目标。
+4. [SASRec](docs/algorithms/30-user-behavior/sasrec.md) → [DIN → SIM → TWIN](docs/algorithms/30-user-behavior/din-sim.md) → [HSTU 与 ULTRA-HSTU](docs/algorithms/30-user-behavior/hstu.md) → [PinnerFormer](docs/algorithms/30-user-behavior/pinnerformer.md) → [TAPES](docs/algorithms/30-user-behavior/tapes.md) → [NuFormer](docs/algorithms/30-user-behavior/nuformer.md)：弄懂用户行为建模的结构和目标。
 5. [LP-FT](docs/algorithms/60-optimization-transfer/lp-ft.md) → [可塑性丧失与 Shrink-and-Perturb](docs/algorithms/60-optimization-transfer/plasticity.md)：弄懂预训练为什么有时帮倒忙。
 
 ## 目录与进度
@@ -52,6 +52,8 @@ flowchart LR
 
 | 学完 | 算法 | 一句话 |
 | :---: | --- | --- |
+| ☐ | [MiniRocket 与 Hydra：不训练的卷积特征](docs/algorithms/10-time-series/minirocket.md) | 用几千个固定卷积把序列变成一行特征，再训练一个线性分类器，几分钟就能得到接近最强水平的时间序列分类结果。 |
+| ☐ | [DLinear：一层线性，检验你是否真的需要 Transformer](docs/algorithms/10-time-series/dlinear.md) | 把历史拆成趋势和季节，各用一个线性层直接写出未来，就胜过了当时的一批长期预测 Transformer。 |
 | ☐ | [PatchTST：把时间序列切成“词”](docs/algorithms/10-time-series/patchtst.md) | 把相邻的若干时间点打包成一个 Token，并让每个变量各走各的。 |
 | ☐ | [iTransformer：把变量当成 Token](docs/algorithms/10-time-series/itransformer.md) | 把坐标轴倒过来，一个变量的整段历史是一个 Token，注意力用来看变量之间的关系。 |
 | ☐ | [TimeMixer：多尺度分解再混合](docs/algorithms/10-time-series/timemixer.md) | 把同一条序列看成粗细不同的几个版本，季节从细到粗传，趋势从粗到细传。 |
@@ -68,16 +70,21 @@ flowchart LR
 | 学完 | 算法 | 一句话 |
 | :---: | --- | --- |
 | ☐ | [PLE 与 PLR：给数字做嵌入](docs/algorithms/20-tabular/numerical-embeddings.md) | 不要把一个数直接乘权重，先把它展开成一个向量，网络才容易学会阈值和突变。 |
+| ☐ | [FT-Transformer：把每一列变成一个 Token](docs/algorithms/20-tabular/ft-transformer.md) | 给每个特征一个自己的方向向量，把一行表格变成一句话，再用标准 Transformer 学特征之间的关系。 |
 | ☐ | [RealMLP：把细节做对的 MLP](docs/algorithms/20-tabular/realmlp.md) | 结构仍是普通 MLP，靠一整套预处理、初始化和训练细节追近提升树。 |
 | ☐ | [TabM：一个网络里的 32 个 MLP](docs/algorithms/20-tabular/tabm.md) | 一次前向给出 k 份预测，各自算损失，推理时取平均。 |
 | ☐ | [ModernNCA：可学习的近邻投票](docs/algorithms/20-tabular/modernnca.md) | 学一个空间，让标签相同的样本靠在一起，然后按距离加权投票。 |
 | ☐ | [TabPFN：不训练就能预测的表格模型](docs/algorithms/20-tabular/tabpfn.md) | 在海量合成表格上学会“看训练集猜测试集”，遇到新表直接前向一次。 |
 | ☐ | [TabICL：先压成行，再看上下文](docs/algorithms/20-tabular/tabicl.md) | 把每行先压成一个固定长度的向量，再在行与行之间做上下文学习，规模因此能上到 50 万行。 |
+| ☐ | [时间漂移下的表格学习：切分、时间嵌入与特征调制](docs/algorithms/20-tabular/temporal-shift.md) | 数据的含义会随时间改变。先把训练和验证切对，再让模型知道“现在是什么时候”，并据此重新解释每个特征。 |
 
 ### 用户行为
 
 | 学完 | 算法 | 一句话 |
 | :---: | --- | --- |
+| ☐ | [SASRec 主线：从 GRU4Rec 到 BERT4Rec](docs/algorithms/30-user-behavior/sasrec.md) | 把一个人的行为当成一句话，让模型不断回答“下一个会是什么”。 |
+| ☐ | [DIN → SIM → TWIN：带着候选去读历史](docs/algorithms/30-user-behavior/din-sim.md) | 不要先把历史压成一个固定向量，而是拿着候选商品回头问：你过去的哪些行为和它有关？ |
+| ☐ | [LONGER 与 HyFormer：端到端读完几千条历史](docs/algorithms/30-user-behavior/longer-hyformer.md) | 不再分两阶段检索，而是用“合并、少量查询、缓存”把长序列 Transformer 的成本压到能上线，再让序列与特征边读边混。 |
 | ☐ | [PinnerFormer：预测未来 28 天而非下一步](docs/algorithms/30-user-behavior/pinnerformer.md) | 训练目标从“下一次点什么”换成“未来一段时间里会喜欢什么”，表示因此不容易过期。 |
 | ☐ | [HSTU 与 ULTRA-HSTU：生成式序列转导](docs/algorithms/30-user-behavior/hstu.md) | 去掉注意力里的 Softmax，保留“匹配了多少次”的强度，再用门控做特征交叉。 |
 | ☐ | [Alibaba LUM：三步式大用户模型](docs/algorithms/30-user-behavior/lum.md) | 先生成式预训练，再用“条件提问”取出用户兴趣，最后作为特征喂给原有排序模型。 |
@@ -102,6 +109,7 @@ flowchart LR
 | ☐ | [T-JEPA：表格上的潜空间预测](docs/algorithms/40-self-supervised/t-jepa.md) | 遮住一行里的一些列，用其余列去猜这些列的“含义”，而不是数值。 |
 | ☐ | [MTS-JEPA 与按间隔条件化的 T-JEPA](docs/algorithms/40-self-supervised/mts-jepa.md) | 在潜空间里预测“下一段时间”，一个同时看粗细两种粒度，一个可以指定跳过多长时间。 |
 | ☐ | [LeJEPA 与 SIGReg：有理论保证的防坍塌](docs/algorithms/40-self-supervised/lejepa.md) | 直接要求表示服从标准高斯分布，坍塌自然不可能发生，也就不需要 EMA 和停止梯度。 |
+| ☐ | [HEPA：预训练一个“往前看”的模型，再预测事件何时发生](docs/algorithms/40-self-supervised/hepa.md) | 先用无标签数据学会“过了 Δt 之后表示会变成什么”，再把这个预测器微调成一条不会倒退的事件概率曲线。 |
 
 ### 世界模型与分布目标
 

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>从逐步风险到累计概率</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, H = 20, q = rng(7), J = Array.from({ length: H }, () => q.n());
+Demo.mount({
+  title: "把风险连乘起来，概率就不会往回掉",
+  lead: "模型对未来每一步给出一个风险：“此前都没发生，这一步发生的概率”。逐步连乘得到“到第 k 步为止已经发生”的概率。",
+  legend: [["a", "每步风险"], ["b", "累计概率"], ["soft", "各期限独立预测的概率"]],
+  controls: [{ id: "h", label: "起始风险", min: .01, max: .2, step: .01, value: .03 }, { id: "g", label: "每步增长 %", min: 0, max: 30, step: 2, value: 10 }, { id: "s", label: "独立预测的误差", min: 0, max: .15, step: .01, value: .06 }], height: 330, hold: 500, tween: 220,
+  frames({ h, g, s }) { let S = 1; const R = Array.from({ length: H }, (_, i) => { const l = Math.min(.95, h * (1 + g / 100) ** i); S *= 1 - l; return { l, p: 1 - S, S }; }), I = R.map((r, i) => Math.max(0, Math.min(1, r.p + s * J[i]))), bad = I.filter((v, i) => i && v < I[i - 1]).length; return R.map((r, i) => ({ R, I, i, hold: i === H - 1 ? 3800 : undefined, say: `第 <b>${i + 1}</b> 步：风险 ${fmt(r.l, 3)}，仍未发生的概率 ${fmt(r.S, 3)}，累计发生概率 <b>${fmt(r.p, 3)}</b>。${i === H - 1 ? `累计曲线必然一路不降。若每个期限各自预测一个概率，则出现了 <b>${bad}</b> 处“更长时间内反而更不可能发生”的矛盾。` : ""}` })); },
+  draw(g, s) { const A = g.axes({ x: 40, y: 30, w: g.W - 56, h: 170, xd: [.5, H + .5], yd: [0, 1], yt: [0, .5, 1], title: "到第 k 步为止发生的概率" }), P = s.R.slice(0, s.i + 1); g.line(P.map((_, i) => [A.X(i + 1), A.Y(s.I[i])]), "soft", 1.8, [4, 4]); g.line(P.map((r, i) => [A.X(i + 1), A.Y(r.p)]), "b", 3); g.dot(A.X(s.i + 1), A.Y(P[s.i].p), "b", 5); const m = Math.max(.1, ...s.R.map(r => r.l)), B = g.axes({ x: 40, y: 240, w: g.W - 56, h: 64, xd: [.5, H + .5], yd: [0, m], xt: [1, 5, 10, 15, 20], title: "每步风险" }), w = B.w / H; P.forEach((r, i) => g.rect(B.X(i + .5) + 1, B.Y(r.l), w - 2, B.Y(0) - B.Y(r.l), "a", .8, 2)); }
+});
+</script>
+</body>
+</html>

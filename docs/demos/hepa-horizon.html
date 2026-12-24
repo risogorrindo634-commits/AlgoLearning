@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>训练时往前看多远</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, Bk = [[1, 2], [3, 5], [6, 11], [12, 23], [24, 47], [48, 95], [96, 200]];
+Demo.mount({
+  title: "对数均匀采样：每个量级都练到",
+  lead: "预训练每一步随机抽一个“往前看多远”。比较均匀抽取和对数均匀抽取，各个量级分别练到多少次。",
+  legend: [["soft", "均匀抽取"], ["b", "对数均匀抽取"]],
+  controls: [{ id: "K", label: "最远看多少步", min: 20, max: 200, step: 20, value: 200 }], height: 300, hold: 900, tween: 400,
+  frames({ K }) { const q = rng(1), a = new Array(7).fill(0), b = new Array(7).fill(0), f = v => Bk.findIndex(r => v <= r[1]), F = [{ a: [...a], b: [...b], n: 0, K, say: "还没有开始采样。" }]; let n = 0; for (const T of [20, 100, 400, 1000, 3000]) { while (n < T) { a[f(1 + Math.floor(q.u() * K))]++; b[f(Math.max(1, Math.min(K, Math.floor(Math.exp(q.u() * Math.log(K + 1))))))]++; n++; } const s = v => fmt((v[0] + v[1]) / n * 100, 0); F.push({ a: [...a], b: [...b], n, K, hold: T === 3000 ? 3500 : undefined, say: `抽了 ${n} 次。5 步以内的短期题目：均匀抽取占 ${s(a)}%，对数均匀占 <b>${s(b)}%</b>。${T === 3000 ? "未来 1 步和 2 步差别很大，101 步和 102 步几乎一样，所以短期值得多练。" : ""}` }); } return F; },
+  draw(g, s, p, t) { const A = g.axes({ x: 40, y: 34, w: g.W - 54, h: 210, xd: [0, 7], yd: [0, 1], yt: [0, .25, .5, .75, 1], title: `占全部采样的比例（${s.n} 次）` }), w = A.w / 7, N = Math.max(1, s.n), M = Math.max(1, p.n); Bk.forEach((r, i) => { const off = r[0] > s.K; g.text(off ? "—" : `${r[0]}–${Math.min(r[1], s.K)}`, A.X(i) + w / 2, 260, { size: 11, align: "center", c: "soft" }); [["a", "soft"], ["b", "b"]].forEach(([k, c], j) => { const v = Demo.lerp(p[k][i] / M, s[k][i] / N, t); g.rect(A.X(i) + 4 + j * (w - 8) / 2, A.Y(v), (w - 8) / 2 - 2, A.Y(0) - A.Y(v), c, .85, 3); }); }); g.text("往前看的步数", g.W - 14, 284, { size: 11, align: "right", c: "soft" }); }
+});
+</script>
+</body>
+</html>

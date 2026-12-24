@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>列数增加时的代价</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, Ns = [10, 30, 100, 300, 1000], u = v => v >= 1e9 ? fmt(v / 1e9, 1) + " 十亿" : v >= 1e6 ? fmt(v / 1e6, 1) + " 百万" : fmt(v / 1e3, 0) + " 千";
+Demo.mount({
+  title: "FT-Transformer 的计算量随列数平方增长",
+  lead: "估算一行数据做一次前向的乘法次数。注意力部分与列数的平方成正比，其余部分与列数成正比。",
+  legend: [["b", "注意力"], ["a", "投影与前馈网络"], ["soft", "三层 512 维 MLP"]],
+  controls: [{ id: "d", label: "Token 维度", min: 32, max: 384, step: 32, value: 192 }, { id: "l", label: "层数", min: 1, max: 6, step: 1, value: 3 }], height: 300, hold: 1300,
+  frames({ d, l }) { const R = Ns.map(n => { const N = n + 1; return { n, a: 2 * l * N * N * d, f: l * N * (4 * d * d + 3 * (4 / 3) * d * d), m: n * 512 + 2 * 512 * 512, map: l * 8 * N * N * 4 * 512 / 2 ** 30 }; }); return R.map((r, i) => ({ R, i, hold: i === R.length - 1 ? 3800 : undefined, say: `<b>${r.n}</b> 列：注意力 ${u(r.a)}，其余 ${u(r.f)}，合计约为 MLP 的 <b>${fmt((r.a + r.f) / r.m, 0)}</b> 倍。一批 512 行，仅保存 8 头注意力图就要 <b>${fmt(r.map, r.map < 1 ? 2 : 1)} GB</b>。${r.a > r.f ? "注意力已成为主要开销。" : ""}` })); },
+  draw(g, s) { const w = g.W - 150, m = Math.log10(Math.max(...s.R.map(r => r.a + r.f))), z = v => w * Math.max(.02, (Math.log10(v) - 4) / (m - 4)); s.R.slice(0, s.i + 1).forEach((r, i) => { const y = 34 + i * 52; g.text(`${r.n} 列`, 8, y + 14, { bold: i === s.i }); [[r.a, "b"], [r.f, "a"], [r.m, "soft"]].forEach(([v, c], j) => { g.rect(66, y + j * 13, z(v), 11, c, .85, 2); g.text(u(v), 72 + z(v), y + j * 13 + 6, { size: 10, c: "soft" }); }); }); g.text("乘法次数（对数刻度）", 66, 14, { size: 12, c: "soft" }); }
+});
+</script>
+</body>
+</html>

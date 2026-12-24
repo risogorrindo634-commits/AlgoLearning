@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一行表格怎样变成 Token</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, C = ["活跃天数", "消费金额", "套餐类型"], W = [[1.2, -.5, .3, .8], [-.4, .9, 1.1, .2]], B = [[.5, .6, -.4, .3], [-.6, .2, .5, .7], [.3, -.5, .4, .2]], E = { 0: [.9, .1, -.6, .4], 1: [-.3, 1, .5, -.7] };
+Demo.mount({
+  title: "每一列都有自己的方向和自己的底色",
+  lead: "数值列：数值 × 该列的方向向量 + 该列的偏置。类别列：查表得到向量 + 偏置。每列得到一个 4 维 Token。",
+  legend: [["a", "正"], ["b", "负"]],
+  controls: [{ id: "x", label: "活跃天数（标准化后）", min: -2, max: 2, step: .5, value: 0 }, { id: "y", label: "消费金额（标准化后）", min: -2, max: 2, step: .5, value: 1 }, { id: "c", label: "套餐类型", value: "0", options: [["0", "基础"], ["1", "高级"]] }, { id: "b", label: "使用偏置", value: true }], height: 268, hold: 1500,
+  frames({ x, y, c, b }) { const V = [x, y], R = C.map((n, i) => { const f = i < 2 ? W[i].map(w => w * V[i]) : E[c], o = b ? B[i] : [0, 0, 0, 0]; return { n, f, o, t: f.map((v, k) => v + o[k]), v: i < 2 ? fmt(V[i], 1) : c === "0" ? "基础" : "高级" }; }); return [0, 1, 2, 3].map(k => ({ R, k, hold: k === 3 ? 3500 : undefined, say: k < 3 ? `<b>${C[k]}</b> = ${R[k].v}：${k < 2 ? `方向向量乘以 ${R[k].v}` : "从表里取出对应的向量"}${b ? "，再加上这一列的偏置" : ""}。${k < 2 && V[k] === 0 ? b ? "<b>数值为 0，但偏置让 Token 仍然认得出是哪一列。</b>" : "<b>数值为 0，Token 全部变成 0，模型不知道这一列存在过。</b>" : ""}` : `三列得到三个 Token，再在最前面放一个 [CLS]，就可以交给 Transformer。${R.some(r => r.t.every(v => Math.abs(v) < 1e-9)) ? "其中一列已经消失了。" : ""}` })); },
+  draw(g, s) { const w = Math.min(44, (g.W - 90) / 13), x1 = 84, gap = (g.W - 84 - 12 * w) / 3; ["列的内容", "偏置", "Token"].forEach((t, j) => g.text(t, x1 + j * (4 * w + gap) + 2 * w, 16, { align: "center", size: 12, bold: true })); s.R.forEach((r, i) => { const y = 34 + i * 62, on = i <= s.k; g.text(r.n, 8, y + 12, { size: 12, bold: i === s.k }); g.text(r.v, 8, y + 30, { size: 12, c: "soft" }); [r.f, r.o, r.t].forEach((v, j) => { if (on || j === 0) v.forEach((q, k) => g.cell(x1 + j * (4 * w + gap) + k * w, y, w, 44, on ? q : 0, 2.2, on && w > 28 ? fmt(q, 1) : "", 11)); if (on && j) g.text(j === 1 ? "+" : "=", x1 + j * (4 * w + gap) - gap / 2, y + 22, { align: "center", bold: true }); }); }); if (s.k === 3) g.text("[CLS] + 3 个 Token → Transformer", g.W - 10, 240, { align: "right", size: 13, bold: true }); }
+});
+</script>
+</body>
+</html>

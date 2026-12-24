@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>膨胀率决定看多宽</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, L = 96, n = 40, W = [2, -1, -1, -1, 2, -1, -1, -1, 2].map((v, i) => i === 0 || i === 8 ? -1 : i === 3 || i === 4 || i === 5 ? 2 : -1), D = [1, 2, 4, 8, 11];
+Demo.mount({
+  title: "同一个核，用不同膨胀率去读",
+  lead: "两类序列：蓝色只有噪声，橙色多了一个位置随机的隆起。每个点是一条序列的 PPV。两排分得越开，这个特征越有用。",
+  legend: [["a", "只有噪声"], ["b", "含隆起"]],
+  controls: [{ id: "w", label: "隆起的宽度", min: 3, max: 30, step: 1, value: 14 }, { id: "s", label: "噪声", min: .2, max: 1.4, step: .1, value: .6 }], height: 330, hold: 1300,
+  frames({ w, s }) { const q = rng(8), G = [0, 1].map(c => Array.from({ length: n }, () => { const m = 20 + q.u() * 56, u = q.n() * 2; return Array.from({ length: L }, (_, i) => u + q.n() * s + c * 1.6 * Math.exp(-(((i - m) / (w / 2)) ** 2))); })), R = D.map(d => { const conv = x => { const o = []; for (let i = 4 * d; i < L - 4 * d; i++) o.push(W.reduce((a, v, j) => a + v * x[i + (j - 4) * d], 0)); return o; }, C = G.map(g => g.map(conv)), all = C[0].concat(C[1]).flat().sort((a, b) => a - b), th = all[Math.floor(all.length * .85)], P = C.map(g => g.map(c => c.filter(v => v > th).length / c.length)); let ok = 0; P[1].forEach(b => P[0].forEach(a => ok += b > a ? 1 : b === a ? .5 : 0)); return { d, P, auc: ok / n / n }; }), best = R.reduce((a, b) => b.auc > a.auc ? b : a); return R.map((r, i) => ({ R, i, G, hold: i === R.length - 1 ? 3500 : undefined, say: `膨胀率 <b>${r.d}</b>，感受野 ${8 * r.d + 1} 个时间点，区分度 AUC <b>${fmt(r.auc)}</b>。${i === R.length - 1 ? `最好的是膨胀率 <b>${best.d}</b>（${fmt(best.auc)}）。事先不知道该看多宽，所以 MiniRocket 把一系列膨胀率都算一遍。` : ""}` })); },
+  draw(g, s) { const w = g.W - 90, A = g.axes({ x: 36, y: 24, w: g.W - 50, h: 70, xd: [0, L - 1], yd: [-3, 5], title: "每类一个例子（已去掉各自的均值）" }); [0, 1].forEach(c => { const x = s.G[c][0], m = x.reduce((a, b) => a + b, 0) / L; g.line(x.map((v, i) => [A.X(i), A.Y(v - m)]), c ? "b" : "a", 1.5); }); const M = Math.max(.35, ...s.R.flatMap(r => r.P.flat())); s.R.slice(0, s.i + 1).forEach((r, k) => { const y = 130 + k * 38; g.text(`d=${r.d}`, 8, y, { bold: k === s.i, size: 12 }); g.line([[50, y], [50 + w, y]], "line", 1); r.P.forEach((p, c) => p.forEach(v => g.dot(50 + w * v / M, y + (c ? 7 : -7), c ? "b" : "a", 3.5, .75))); }); g.text("PPV →", 50, 322, { size: 11, c: "soft" }); }
+});
+</script>
+</body>
+</html>

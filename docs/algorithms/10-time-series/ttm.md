@@ -72,6 +72,20 @@ flowchart TB
 2. 打开解码器里的通道混合，学习目标变量之间的关系。解码器只有骨干的 10%–20% 大。
 3. 外生变量的未来值若已知，先用真实值替换预测值，再用步长为 1 的小窗口混合，修正目标变量的预测。
 
+**外生混合的窗口**。第 3 步写成公式：对预测点 $t$，把前后各 $l$ 步的外生变量取出来，窗口宽 $\Delta=2l+1$，再与基础预测一起混合，残差相加：
+
+```math
+\hat y_t^{\text{new}}=\hat y_t+g\big(\hat y_{t-l:t+l},\ z_{t-l:t+l}\big)
+```
+
+为什么要看“之后”的外生变量？因为影响可以提前发生：节日前两天就开始备货。已知的未来不必遵守因果方向， $z_{t+2}$ 在预测时点本来就是已知的。 $l$ 太小会漏掉提前和滞后的影响，太大则多出要估计的权重。
+
+[▶ 动图：外生混合窗口](../../demos/ts-exomix.html)
+
+1. 默认影响从节前 2 天延续到节后 1 天： $l=0$ 只修正节日当天， $l=2$ 时恰好盖住全部影响，误差最低。
+2. 看下方的权重：+1、+2（节日将至）为正，说明模型确实用到了未来的节日。
+3. 把“提前几天”改成 3、训练天数降到 60，窗口够了，权重却估不准。
+
 ## 手算例子
 
 8 个 Patch、特征宽 16，第一级因子 $K=4$：重排成 32 个 Patch、每个宽 4，混合后再拼回 $8\times16$。元素总数始终是 128，但时间轴的可分辨单元多了 4 倍。
@@ -118,6 +132,66 @@ net = TinyTTM(); y = net(torch.randn(3, 512), torch.tensor([0, 1, 2]))
 print(y.shape, f"{sum(p.numel() for p in net.parameters()):,} 个参数")
 ```
 
+## 关键参数实验
+
+四种分辨率的数据，周期分别是 24、12、7、5 步。逐个关掉自适应 Patch、门控、分辨率前缀和多分辨率采样，看各值多少。
+
+```python
+import torch, torch.nn as nn
+torch.set_num_threads(2)
+L, H, P, D = 64, 16, 16, 32
+class Mix(nn.Module):
+    def __init__(s, n, gate):
+        super().__init__(); s.norm, s.gate = nn.LayerNorm(n), nn.Linear(n, n) if gate else None
+        s.mlp = nn.Sequential(nn.Linear(n, 2*n), nn.GELU(), nn.Linear(2*n, n))
+    def forward(s, x):
+        h = s.mlp(s.norm(x)); return x + (h * s.gate(h).softmax(-1) if s.gate else h)
+class TTM(nn.Module):
+    def __init__(s, adaptive=True, prefix=True, gate=True):
+        super().__init__(); s.prefix = prefix; N = L//P + prefix; s.K = [4, 2, 1] if adaptive else [1, 1, 1]
+        s.emb, s.res, s.head = nn.Linear(P, D), nn.Embedding(4, D), nn.Linear(N*D, H)
+        s.t = nn.ModuleList(Mix(N*k, gate) for k in s.K); s.f = nn.ModuleList(Mix(D//k, gate) for k in s.K)
+    def forward(s, x, r, hist):                                              # 只给最近 hist 步，左侧补零
+        h = x[:, -hist:]; mu, sd = h.mean(1, keepdim=True), h.std(1, keepdim=True) + 1e-5
+        z = (x - mu)/sd; z[:, :L-hist] = 0; z = s.emb(z.unfold(1, P, P))
+        if s.prefix: z = torch.cat([s.res(r)[:, None], z], 1)
+        for k, t, f in zip(s.K, s.t, s.f):
+            B, N, d = z.shape; z = z.reshape(B, N*k, d//k); z = f(t(z.transpose(1, 2)).transpose(1, 2)).reshape(B, N, d)
+        return s.head(z.flatten(1))*sd + mu
+def batch(n, res=(0, 1, 2, 3)):
+    r = torch.tensor(res)[torch.randint(0, len(res), (n,))]; t = torch.arange(L + H).float()
+    w = 2*torch.pi*(t/torch.tensor([24., 12, 7, 5])[r][:, None] + torch.rand(n, 1))
+    x = torch.sin(w) + 0.6*torch.sin(2*w + 1) + 0.3*torch.randn(n, L + H); return x[:, :L], r, x[:, L:]
+def run(res=(0, 1, 2, 3), hist=L, **k):
+    torch.manual_seed(0); net = TTM(**k); opt = torch.optim.Adam(net.parameters(), 1e-3)
+    for _ in range(600):
+        x, r, y = batch(128, res); loss = (net(x, r, hist) - y).pow(2).mean(); opt.zero_grad(); loss.backward(); opt.step()
+    torch.manual_seed(5); x, r, y = batch(4000)
+    with torch.no_grad(): return round((net(x, r, hist) - y).pow(2).mean().item(), 3)
+print("完整", run()); print("只用一种分辨率训练", run(res=(0,)))
+for h in (64, 16, 8): print(f"历史 {h}：有前缀 {run(hist=h)}，无前缀 {run(hist=h, prefix=False)}")
+print("无自适应 Patch", run(adaptive=False), " 无门控", run(gate=False))
+```
+
+三个种子平均的测试 MSE，在四种分辨率上取平均（噪声下限 0.09）：
+
+| 版本 | MSE |
+| --- | --- |
+| 完整 | 0.108 |
+| 去掉自适应 Patch | 0.106 |
+| 去掉门控 | 0.106 |
+| 去掉分辨率前缀 | 0.109 |
+| 只用一种分辨率训练 | **0.546** |
+
+| 历史长度 | 64 | 32 | 16 | 8 |
+| --- | --- | --- | --- | --- |
+| 有前缀 | 0.108 | 0.115 | 0.127 | 0.285 |
+| 无前缀 | 0.109 | 0.120 | 0.143 | 0.449 |
+
+- **数据覆盖的分辨率是决定性的**：只见过一种分辨率，误差是完整版的 5 倍。这与论文里多分辨率采样贡献最大（37%）一致。
+- **前缀的价值随历史变短而上升**：64 步时没有差别，8 步时误差从 0.449 降到 0.285。论文在 96 步的短历史上测到 8% 的改进，512 步时只有 0%–3%。
+- **自适应 Patch 和门控在这个小任务上没有带来提升**。论文报告自适应 Patch 的提升是 1.5%–3%，本来就小，我们的规模测不出来。读这类消融时，要把 37% 和 1.5% 的部件区别对待。
+
 ## 实验结论
 
 | 版本 | 参数 | 历史长度 | Patch |
@@ -130,6 +204,37 @@ print(y.shape, f"{sum(p.numel() for p in net.parameters()):,} 个参数")
 - 论文报告的零样本 MSE：Advanced 比 Moirai 低 4%–10%，比 TimesFM 低 19%；Base 比 Chronos 低 17%–32%。
 - 这些对手都是 2024 年的早期版本，新一代的 [Chronos-2](chronos.md)、[Toto 2.0](toto.md) 需要另行比较。
 - 数据从 2.5 亿增到 10 亿只再提升 6%，而加入多分辨率采样提升 37%。**数据的多样性比数量更重要。**
+
+**消融与对比的细目**（论文附录）：
+
+| 改动 | 零样本 MSE 的变化 |
+| --- | --- |
+| 只用 Monash 数据 | 0.511 |
+| 加入多分辨率采样 | 0.322（降 37%） |
+| 再扩到 10 亿样本 | 0.303（再降 6%） |
+| 自适应 Patch | 降 1.5%–3% |
+| 分辨率前缀 | 数据少时 0%，数据多时 3%；历史只有 96 步时 8% |
+
+微调方面，只用 5% 数据时比 GPT4TS 低 15%、比 Time-LLM 低 10%；冻结骨干只训头，ETTh1（ $T=96$）为 0.36，与从头训练的 PatchTST（0.37）相当。Moirai-Base 则比 TTM-Base 略好 1%，**并不是每一个对手都输**。
+
+## 常用实现里的细节
+
+IBM 的 `granite-tsfm` 0.3 里，代码已经比论文多出不少选项：
+
+- 门控除了论文的 `softmax`，还可选 `sigmoid`、`glu`、`group_sigmoid`。softmax 门的输出之和为 1，会把整体幅度压小约 $1/D$，靠残差连接兜底；sigmoid 门没有这个问题。
+- 自适应 Patch 有一条保护：若 $D/K_i\le4$，这一级自动退回不切分，避免每个 Token 只剩三四个数。
+- 外生混合两端默认补零，也可以用 `fcm_prepend_past` 把历史真实值接在前面，让第一个预测点也有“之前”可看。
+- 论文只有点预测，代码库里已经加入多分位数输出头。论文的“局限”一节也把概率预测列为下一步。
+
+## 关键参数怎么设
+
+| 参数 | 论文的设置 | 说明 |
+| --- | --- | --- |
+| 历史长度 / Patch | 512/64、1024/128、1536/128 | 三个版本各自训练，不能互换 |
+| 特征宽度 | Patch 长度的 3 倍 | 必须能被最大的 $K$ 整除 |
+| 骨干 | 3 级，每级 2 个块 | 级数越多，最细的一级切得越细 |
+| 预训练 Dropout | 0.4 | 明显偏大，因为样本高度重复 |
+| 微调头 Dropout | 小数据 0.7，其余 0.2 | 数据越少越要压住头部 |
 
 ## 对比
 

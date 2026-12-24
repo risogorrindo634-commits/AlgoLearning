@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>外生混合窗口</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="series.js"></script>
+<script>
+const { rng, fmt } = Demo, LS = [0, 1, 2, 3, 5], H = 28;
+Demo.mount({
+  title: "TTM 的外生混合：窗口要盖住前后影响",
+  lead: "骨干给出基础预测（灰色），看不到节日。用节日标记在 ±l 天内的取值去修正它。橙色竖条是节日。",
+  legend: [["soft", "基础预测"], ["c", "真实值"], ["b", "修正后的预测"]],
+  controls: [{ id: "lead", label: "提前几天开始涨", min: 0, max: 3, step: 1, value: 2 }, { id: "lag", label: "节后延续几天", min: 0, max: 3, step: 1, value: 1 }, { id: "n", label: "训练天数", min: 60, max: 900, step: 60, value: 420 }], height: 360, hold: 1700,
+  frames({ lead, lag, n }) {
+    const mk = (T, seed) => { const r = rng(seed), h = Array.from({ length: T + 20 }, () => r.u() < .09 ? 1 : 0), b = Array.from({ length: T }, (_, t) => 10 + 2 * Math.sin(t / 7 * 6.283)); return { h, b, y: b.map((v, t) => { let s = v; for (let j = -lag; j <= lead; j++) if (h[t + 10 + j]) s += 5 * (1 - Math.abs(j) / 4.5); return s + r.n() * 1.2; }) }; }, tr = mk(n, 5), te = mk(1500, 11), ft = (D, l) => D.y.map((_, t) => [1, ...Array.from({ length: 2 * l + 1 }, (_, j) => D.h[t + 10 + j - l])]);
+    const out = LS.map(l => { const W = Series.ridge(ft(tr, l), tr.y.map((v, i) => [v - tr.b[i]]), .5), P = ft(te, l).map((x, i) => te.b[i] + Series.apply(W, x)[0]); return { l, P, w: W.map(v => v[0]).slice(1), e: P.reduce((s, v, i) => s + (v - te.y[i]) ** 2, 0) / P.length }; }), e0 = te.b.reduce((s, v, i) => s + (v - te.y[i]) ** 2, 0) / te.y.length, need = Math.max(lead, lag); let st = 0; for (let i = 0; i < 1400; i++) if (te.h.slice(i + 16, i + 30).reduce((a, b) => a + b) === 2) { st = i; break; }
+    const best = out.reduce((a, b) => b.e < a.e ? b : a);
+    return [{ te, st, out, k: -1, e0, say: `不做修正，误差 <b>${fmt(e0, 2)}</b>。骨干只知道每周的规律，节日前后的抬升全部漏掉。` }, ...out.map((o, k) => ({ te, st, out, k, e0, say: `l=${o.l}：每一天能看到前后 ${o.l} 天的节日标记，窗口宽 ${2 * o.l + 1}，误差 <b>${fmt(o.e, 2)}</b>。${o.l < need ? `真实影响延伸到 ${need} 天，窗口盖不住。` : o.l === need ? "刚好盖住全部影响。" : "多出来的权重应当是 0，但要靠数据学出来。"}` })), { te, st, out, k: LS.indexOf(best.l), e0, hold: 2600, say: `误差最低的是 <b>l=${best.l}</b>。窗口取多大由业务规律决定，不是越大越好；这一步只用节日的<b>已知未来值</b>，不需要改动骨干。` }];
+  },
+  draw(g, s) {
+    const w = g.W - 52, A = g.axes({ x: 38, y: 26, w, h: 170, xd: [0, H], yd: [4, 26], yt: [5, 15, 25], xt: [0, 7, 14, 21, 28], title: "28 天的预测" }), L = f => f.slice(s.st, s.st + H + 1).map((v, i) => [A.X(i), A.Y(v)]); for (let i = 0; i <= H; i++) if (s.te.h[s.st + i + 10]) g.rect(A.X(i - .3), 26, A.X(.6) - A.X(0), 170, "b", .22, 2);
+    g.line(L(s.te.b), "soft", 1.6, [5, 4]); L(s.te.y).forEach(q => g.dot(...q, "c", 3.2)); if (s.k >= 0) g.line(L(s.out[s.k].P), "b", 2.3);
+    if (s.k >= 0) { const o = s.out[s.k], c = Math.min(46, w / o.w.length); g.text("各天标记的权重（负：节日已过，正：节日将至）", 38, 238, { size: 12, bold: true }); g.line([[38, 325], [38 + c * o.w.length, 325]], "line", 1); o.w.forEach((v, i) => { const h = Math.max(-18, v * 15); g.rect(40 + i * c, h > 0 ? 325 - h : 325, c - 6, Math.abs(h), "a", .85, 2); g.text((i - o.l > 0 ? "+" : "") + (i - o.l), 40 + i * c + c / 2 - 3, 344, { size: 11, align: "center", c: "soft" }); }); }
+  }
+});
+</script>
+</body>
+</html>

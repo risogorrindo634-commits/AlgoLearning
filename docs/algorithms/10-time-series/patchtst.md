@@ -85,11 +85,51 @@ flowchart TB
 3. 依赖调回 0，混合一直落后，因为它只能多学到噪声。
 4. 混合的误差在 80 条附近有个鼓包。此时样本数与每个输出的输入个数（72）接近，正是最容易过拟合的位置。
 
-### 4. 自监督版本
+### 4. 历史该给多长
+
+论文里，历史从 24 步加到 720 步，PatchTST 的误差在四个数据集上几乎一路下降（T=96，MSE）：
+
+| 历史 $L$ | 24 | 48 | 96 | 192 | 336 | 720 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Weather | 0.222 | 0.212 | 0.178 | 0.160 | 0.152 | 0.147 |
+| Traffic | 0.766 | 0.671 | 0.477 | 0.401 | 0.367 | 0.365 |
+| ETTh1 | 0.464 | 0.410 | 0.393 | 0.382 | 0.375 | 0.376 |
+
+注意最后一列：336 之后，Traffic 几乎不动，ETTh1 已经略微回升。历史不是免费的，用最小二乘可以把代价算清楚。
+
+设真实关系是线性的，噪声方差为 $\sigma^2$，用 $n$ 条样本估计 $L$ 个权重。训练误差与测试误差的期望是：
+
+```math
+\mathbb E[\text{训练}]=\sigma^2\Big(1-\frac Ln\Big),\qquad \mathbb E[\text{测试}]=\sigma^2\Big(1+\frac{L}{n-L-1}\Big)
+```
+
+第二式在特征服从高斯分布时严格成立。每多一个输入，训练误差就更“好看”一点，测试误差的惩罚项却在变大， $L$ 接近 $n$ 时趋于无穷。所以加长历史有两个相反的作用：看到更多规律（降低 $\sigma^2$），以及多出要估计的权重。Patch 缓解的正是第二项：所有 Patch 共用一个投影矩阵，历史加长时，投影不增加参数。
+
+[▶ 动图：回看窗口要多长](../../demos/ts-lookback.html)
+
+1. 默认 240 条训练样本：误差在 $L=48$ 最低（0.279），加到 144 反而升到 0.430，两条线明显分开。
+2. 把样本数拖到 960，最优窗口右移。数据多了，才养得起更长的历史。
+3. 取消“84 步的长周期”，再看最优点往左移多少：没有长规律可看时，长历史只剩代价。
+
+### 5. 自监督版本
 
 - 历史 512，Patch 长度 12，**不重叠**。重叠的话，被遮的内容会从邻居那里泄漏。
 - 随机遮 40% 的 Patch，填 0，用均方误差重建。
 - 之后可以线性探针，也可以先训头再全量微调。
+
+把训练流程写成伪代码，与监督版只差目标：
+
+```text
+重复直到收敛：
+    取一批序列，变量维并入批次维
+    每条序列减均值、除标准差
+    切成不重叠的 Patch，得到 N 个长度为 12 的向量
+    随机选 40% 的位置，把整个 Patch 置 0           # 位置编码保留，模型知道缺的是哪一段
+    z = 编码器(线性投影(Patch) + 位置编码)
+    x_hat = 线性层(z)                               # 每个 Token 还原自己的 12 个点
+    损失 = 只在被遮的位置上求均方误差
+下游：丢掉还原层，换成预测头；先只训头 10 轮，再全部一起训 20 轮
+```
 
 ## 手算例子
 
@@ -128,11 +168,98 @@ x2 = x.clone(); x2[..., 0] += torch.randn(2, 336)           # 改动变量 0
 print(torch.allclose(net(x2)[..., 1:], y[..., 1:], atol=1e-5))  # True：其他变量不受影响
 ```
 
+## 关键参数实验
+
+上面的代码验证了形状与独立性。下面真正训练一遍，把“切不切 Patch”和“混不混通道”拆开看。数据是 8 个变量，各有自己的相位，带 24 步和 80 步两个周期，外加自相关噪声；前 1000 步训练，后 500 步测试。
+
+```python
+import torch, torch.nn as nn, math
+torch.set_num_threads(2)
+
+def series(C=8, T=1600, seed=0):
+    g = torch.Generator().manual_seed(seed); t = torch.arange(T).float()
+    ph = torch.rand(C, 2, generator=g) * 6.28; amp = 0.5 + torch.rand(C, 2, generator=g)
+    x = amp[:, :1]*torch.sin(2*math.pi*t/24 + ph[:, :1]) + amp[:, 1:]*torch.sin(2*math.pi*t/80 + ph[:, 1:])
+    e = torch.randn(C, T, generator=g); r = torch.zeros(C, T)
+    for i in range(1, T): r[:, i] = 0.8*r[:, i-1] + 0.4*e[:, i]
+    return (x + r).T                                             # T, C
+
+class Net(nn.Module):
+    def __init__(self, L, H, C, P, S, mix, d=32):
+        super().__init__(); self.P, self.S, self.mix = P, S, mix
+        n = (L - P)//S + 1; k = C if mix else 1                  # 混合：一个 Token 装下所有变量的同一段
+        self.emb, self.pos = nn.Linear(P*k, d), nn.Parameter(torch.randn(n, d)*.02)
+        lay = nn.TransformerEncoderLayer(d, 4, 2*d, 0.1, "gelu", batch_first=True, norm_first=True)
+        self.enc, self.head = nn.TransformerEncoder(lay, 2, enable_nested_tensor=False), nn.Linear(n*d, H*k)
+    def forward(self, x):                                        # x: B, L, C
+        B, L, C = x.shape; mu, sd = x.mean(1, keepdim=True), x.std(1, keepdim=True) + 1e-5
+        z = ((x - mu)/sd).transpose(1, 2).unfold(2, self.P, self.S)          # B, C, n, P
+        z = z.transpose(1, 2).flatten(2) if self.mix else z.flatten(0, 1)
+        y = self.head(self.enc(self.emb(z) + self.pos).flatten(1))
+        y = y.view(B, -1, C) if self.mix else y.view(B, C, -1).transpose(1, 2)
+        return y*sd + mu
+
+X, H = series(), 24
+def run(L=96, P=16, S=8, mix=False, seed=0):
+    torch.manual_seed(seed); net = Net(L, H, 8, P, S, mix); opt = torch.optim.AdamW(net.parameters(), 2e-3)
+    W = lambda i: (torch.stack([X[j:j+L] for j in i]), torch.stack([X[j+L:j+L+H] for j in i]))
+    for _ in range(250):
+        x, y = W(torch.randint(0, 1000 - L - H, (16,)).tolist())
+        loss = (net(x) - y).pow(2).mean(); opt.zero_grad(); loss.backward(); opt.step()
+    net.eval(); x, y = W(range(1100 - L, 1600 - H - L, 6))
+    with torch.no_grad(): return round(loss.item(), 3), round((net(x) - y).pow(2).mean().item(), 3)
+
+print("通道独立 (训练, 测试)", run()); print("通道混合 (训练, 测试)", run(mix=True))
+for L in (24, 48, 192): print(f"历史 {L}", run(L=L, P=8, S=8))    # 其余各行改参数即可复现
+```
+
+三个随机种子的平均（测试误差的波动在 0.02 以内）：
+
+| 设置 | 训练 MSE | 测试 MSE |
+| --- | --- | --- |
+| Patch + 通道独立 | 0.541 | **0.612** |
+| 逐点 + 通道独立 | 0.530 | 0.624 |
+| Patch + 通道混合 | 0.233 | 0.797 |
+| 逐点 + 通道混合 | 0.126 | 0.889 |
+
+混合模型把训练误差压到不足一半，测试误差反而高出三成，这就是上一节“权重多 $M^2$ 倍、样本少 $M$ 倍”的实际后果。这里的 8 个变量互不相关，混合只能学到巧合；真有依赖时结论会改变，见上面的通道动图。
+
+两个旋钮各自的影响：
+
+| Patch 长度（ $S=P/2$） | 4 | 16 | 32 | 48 | | 历史 $L$ | 24 | 48 | 96 | 192 | 336 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 测试 MSE | 0.624 | 0.612 | 0.606 | 0.603 | | 测试 MSE | 1.798 | 0.942 | 0.609 | **0.577** | 0.583 |
+
+- **Patch 长度不敏感**：从 4 到 48 只差 3%。论文在 2 到 40 之间扫描，结论也是变化很小，8 或 16 通常就好。选它主要看速度。
+- **历史长度极敏感**：24 步看不到 80 步的周期，误差是 192 步的三倍。336 步训练误差更低，测试误差却回升。
+
+## 常用实现里的细节
+
+对照 NeuralForecast 3.4 的 `patchtst.py`，有几处与上面的手写版不同，迁移结果时容易踩坑：
+
+| 细节 | 库里的默认值 | 影响 |
+| --- | --- | --- |
+| 归一化减什么 | `revin_subtract_last=True`，减**最后一个值**而不是均值 | 水平漂移时更稳，但最后一点若是异常值，整段预测会跟着平移 |
+| 残差注意力 | `res_attention=True` | 上一层的注意力分数会加到这一层，属于论文正文没有强调的改动 |
+| 归一化层 | `batch_normalization=False`，即 LayerNorm | 不同实现的选择不一致，复现论文数字时先核对这一项 |
+| 学习率 | `1e-4`，训练 5000 步 | 比多数小模型保守，数据少时要配合早停 |
+
 ## 实验结论
 
 - 与当时最好的 Transformer 基线相比，PatchTST/64 的 MSE 平均降低约 21.0%，MAE 降低 16.7%。
 - 消融中，Patch 和通道独立单独使用都有帮助，两者一起用在大数据集上最好。
 - 读这些数字要留意：对比的基线多用较短的历史窗口，窗口变长本身也贡献了一部分提升。后来 [TimeMixer](timemixer.md) 统一把历史设为 96，差距就小得多。
+
+**消融表**（历史 336， $T=96$，MSE）。最后一列说明实例归一化也有贡献，但不是主因：
+
+| 数据集 | 完整 | 去掉实例归一化 |
+| --- | --- | --- |
+| Weather | **0.152** | 0.156 |
+| Traffic | **0.367** | 0.425 |
+
+通道独立不是 PatchTST 专属的技巧。论文附录把它加到别的模型上，Weather（ $T=96$）的结果是：Informer 从 0.300 降到 0.174，Autoformer 从 0.266 降到 0.227，FEDformer 从 0.217 降到 0.214。原模型越容易过拟合，收益越大。
+
+另外，论文提到在大数据集上，如果只做通道独立而不切 Patch，48GB 显存的 A40 即使批次为 1 也会溢出。两个设计因此不只是各自有用，**Patch 是通道独立能跑起来的前提**。
 
 ## 什么时候用，什么时候别用
 

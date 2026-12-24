@@ -43,6 +43,14 @@ flowchart TB
 
 每个尺度用移动平均拆成两部分：趋势 $t_m=\text{MovingAvg}(x_m)$，季节 $s_m=x_m-t_m$。这一步没有可学习参数。论文也试过用傅里叶变换来分解，效果更差。
 
+**窗口该取多长**。移动平均与上面的池化是同一个算子，长度为 $k$ 时，周期 $p$ 的波动保留 $\left|\frac{\sin(\pi k/p)}{k\sin(\pi/p)}\right|$。 $k$ 是 $p$ 的整数倍时恰好为 0，季节被完整剔除； $k$ 太短则漏进趋势，太长又会把趋势本身的弯折抹平。
+
+[▶ 动图：移动平均的窗口怎么选](../../demos/ts-decomp-window.html)
+
+1. 默认周期 24：窗口从 1 加到 25，残留比例从 100% 降到几乎 0，趋势误差同步降到最低。
+2. 把周期改成 12：残留比例在窗口 13 和 25 处都接近 0，整数个周期都行。改成 36，默认的 25 就不够长了。Autoformer 与 TimeMixer 的常用默认值 25，是为小时级数据的日周期准备的，换数据时要跟着主周期改。
+3. 把“趋势弯曲程度”调到 3，长窗口开始抹平弯折，误差不降反升。
+
 ### 3. PDM：两个相反的传递方向
 
 ```math
@@ -125,6 +133,72 @@ print("TimeMixer", F.mse_loss(net(d[:, :96]), d[:, 96:]).item())
 print("重复昨天 ", F.mse_loss(d[:, 72:96], d[:, 96:]).item())
 ```
 
+## 关键参数实验
+
+论文说“细到粗传季节、粗到细传趋势”是最好的方向。我们在两种合成数据上检验：一种是慢变化与日波动**相加**，另一种是慢变化决定日波动的**幅度**，即相乘。
+
+```python
+import torch, torch.nn as nn, torch.nn.functional as F
+torch.set_num_threads(2)
+def mavg(x, k): return F.avg_pool1d(F.pad(x[:, None], (k//2, k//2), mode="replicate"), k, 1)[:, 0]
+
+class Mixer(nn.Module):
+    def __init__(s, L=96, T=24, M=3, k=25, season="细到粗", trend="粗到细", fmm=True):
+        super().__init__(); s.M, s.k, s.season, s.trend, s.fmm = M, k, season, trend, fmm
+        n = [L // 2**m for m in range(M + 1)]
+        mlp = lambda a, b: nn.Sequential(nn.Linear(a, b), nn.GELU(), nn.Linear(b, b))
+        s.f = nn.ModuleDict({w: nn.ModuleList([mlp(n[m], n[m+1]) if d == "细到粗" else mlp(n[m+1], n[m]) for m in range(M)])
+                             for w, d in (("s", season), ("t", trend)) if d})
+        s.pred = nn.ModuleList(nn.Linear(a, T) for a in n)
+    def mix(s, v, w, d):
+        if d == "细到粗":
+            for m in range(s.M): v[m+1] = v[m+1] + s.f[w][m](v[m])              # 传下去的是已经混合过的结果
+        elif d == "粗到细":
+            for m in reversed(range(s.M)): v[m] = v[m] + s.f[w][m](v[m+1])
+        return v
+    def forward(s, x):
+        mu, sd = x.mean(1, keepdim=True), x.std(1, keepdim=True) + 1e-5; xs = [(x - mu)/sd]
+        for _ in range(s.M): xs.append(F.avg_pool1d(xs[-1][:, None], 2)[:, 0])
+        t = [mavg(v, min(s.k, v.shape[1]//2*2 - 1)) for v in xs]
+        se = s.mix([a - b for a, b in zip(xs, t)], "s", s.season); t = s.mix(t, "t", s.trend)
+        ys = [p(a + b) for p, a, b in zip(s.pred, se, t)]
+        return (sum(ys) if s.fmm else ys[0]) * sd + mu
+
+def make(n, seed, kind):
+    torch.manual_seed(seed); t = torch.arange(120.); r = lambda: torch.rand(n, 1)
+    slow = torch.sin(2*torch.pi*(t/(100 + 100*r()) + r()))                       # 慢变化
+    amp = 1 if kind == "相加" else 1 + torch.tanh(3*slow)                        # 相乘：慢变化决定日波动的幅度
+    return amp*torch.sin(2*torch.pi*(t/24 + r())) + slow + 0.4*torch.randn(n, 120)
+
+def run(kind, n, seed=0, **k):
+    tr, te = make(n, 1, kind), make(2000, 2, kind); torch.manual_seed(seed)
+    net = Mixer(**k); opt = torch.optim.AdamW(net.parameters(), 1e-3, weight_decay=1e-2)
+    for _ in range(800):
+        d = tr[torch.randint(0, n, (64,))]; loss = F.mse_loss(net(d[:, :96]), d[:, 96:]); opt.zero_grad(); loss.backward(); opt.step()
+    with torch.no_grad(): return round(F.mse_loss(net(te[:, :96]), te[:, 96:]).item(), 3)
+
+for name, k in (("完整", {}), ("方向对调", dict(season="粗到细", trend="细到粗")), ("不混合", dict(season=None, trend=None))):
+    print(name, [run(kind, n, **k) for kind, n in (("相加", 400), ("相乘", 400), ("相乘", 4000))])
+```
+
+三个种子平均的测试 MSE：
+
+| 版本 | 相加，400 条 | 相乘，400 条 | 相乘，4000 条 |
+| --- | --- | --- | --- |
+| 完整 | 0.399 | 0.519 | 0.362 |
+| 两个方向对调 | 0.302 | **0.426** | **0.314** |
+| 不混合 | 0.301 | 0.554 | 0.502 |
+| 去掉季节混合 | 0.300 | 0.465 | 0.412 |
+| 去掉趋势混合 | 0.406 | 0.536 | 0.366 |
+| 只用最细尺度预测 | **0.291** | 0.457 | 0.398 |
+| $M=0$，只剩一个线性层 | 0.295 | 0.543 | 0.501 |
+
+这张表与论文的结论**不完全一致**，值得仔细看：
+
+- **数据可加时，多尺度混合有害**。最优预测本来就是线性的， $M=0$ 的单个线性层已经够用，混合网络多出的参数只会过拟合。
+- **数据相乘时，混合才有价值**：不混合 0.502，完整 0.362。幅度信息在慢变化里，波形在日波动里，要靠非线性把两者相乘，这是逐尺度的线性头做不到的。
+- **方向没有普适的优劣**。我们的数据上对调更好，因为“慢变化决定日波动的幅度”恰好需要把粗尺度的信息送给季节项。论文在自己的数据集上得到相反的结果。把方向当成要在验证集上选的超参数，比当成定律更稳妥。
+
 ## 实验结论
 
 - 历史统一为 96 时，Weather 的 MSE 为 0.240（PatchTST 0.265），Solar 为 0.216（PatchTST 0.287），ECL 为 0.182（PatchTST 0.216）。
@@ -141,7 +215,32 @@ print("重复昨天 ", F.mse_loss(d[:, 72:96], d[:, 96:]).item())
 | 两个方向对调 | 13.012 |
 | 去掉季节混合 | 13.051 |
 
-方向对调后比完全不混合还差，说明“细到粗传季节、粗到细传趋势”不是随意的选择。
+M4 上方向对调后比完全不混合还差。但把论文同一张表的另外两个数据集也列出来，图景更复杂：
+
+| 版本 | PEMS04（MAE） | ETTm1（MSE） |
+| --- | --- | --- |
+| 完整模型 | **19.21** | **0.390** |
+| 不做分解，只从细到粗混合 | 21.51 | 0.395 |
+| 去掉整个 PDM | 24.87 | 0.405 |
+| 去掉 FMM | 21.67 | 0.402 |
+| 去掉季节混合 | 24.49 | 0.411 |
+| 两个方向对调 | 22.27 | 0.412 |
+
+PEMS04 上，方向对调（22.27）明显好于不混合（24.87）；ETTm1 上各版本只差 1%–6%。可以确定的是完整模型在三个数据集上都最好，至于每个部件贡献多少，要看数据。
+
+**速度是它更稳固的优势**。历史从 192 加到 3072 时，TimeMixer 的显存从 1003 MiB 增到 1411 MiB，每步从 0.007 秒增到 0.016 秒；PatchTST 从 1919 MiB 增到 16119 MiB，从 0.018 秒增到 0.094 秒。
+
+## 关键参数怎么设
+
+| 参数 | 论文的设置 | 说明 |
+| --- | --- | --- |
+| 尺度数 $M$ | 长期预测 3，短期预测 1 | 预测越长，粗尺度越有用；历史必须够长，每加一个尺度就减半 |
+| 层数 | 长期 2，PEMS 5，M4 为 4 | 论文以 2 层作为精度与速度的折中 |
+| 宽度 | 多数为 16 或 32，PEMS 与 Solar 为 128 | 参数集中在时间轴的线性层，宽度可以很小 |
+| 分解窗口 | 常用实现默认 25 | 应与数据的主周期匹配，见上面的动图 |
+| 学习率 | 长期 $10^{-2}$，PEMS $10^{-3}$ | 明显高于 Transformer 类模型 |
+
+论文附录承认的局限：线性混合层的参数随历史长度增长，历史很长时会变大；只研究了时间方向的混合；没有理论上的最优性分析。
 
 ## 对比
 

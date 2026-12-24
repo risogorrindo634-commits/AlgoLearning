@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>回看窗口要多长</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="series.js"></script>
+<script>
+const { rng, fmt } = Demo, LS = [6, 12, 24, 48, 72, 96, 144], H = 12;
+const make = (T, noise, seed, slow) => { const r = rng(seed), x = []; let a = 0; for (let t = 0; t < T; t++) { a = .7 * a + r.n() * noise; x.push(Math.sin(t / 24 * 6.2832) + (slow ? Math.sin(t / 84 * 6.2832 + 1) : 0) + a); } return x; };
+const wins = (x, L, n, r) => { const X = [], Y = []; for (let i = 0; i < n; i++) { const s = Math.floor(r.u() * (x.length - 144 - H)) + 144; const h = x.slice(s - L, s); X.push([...h, 1]); Y.push(x.slice(s, s + H)); } return [X, Y]; };
+Demo.mount({
+  title: "历史给多长：信息变多，参数也变多",
+  lead: "同一个线性预测器，只改变能看到的历史长度 L。蓝线是训练误差，橙线是没见过的数据上的误差。",
+  legend: [["a", "训练误差"], ["b", "测试误差"], ["c", "测试误差最低的 L"]],
+  controls: [{ id: "n", label: "训练样本数", min: 60, max: 960, step: 60, value: 240 }, { id: "noise", label: "噪声", min: .1, max: .6, step: .1, value: .3 }, { id: "slow", label: "还有一个 84 步的长周期", value: true }], height: 350, hold: 1000,
+  frames({ n, noise, slow }) {
+    const tr = make(3000, noise, 3, slow), te = make(3000, noise, 9, slow), out = LS.map(L => { const [X, Y] = wins(tr, L, n, rng(5)), [U, V] = wins(te, L, 400, rng(6)), W = Series.ridge(X, Y, .3); return { L, a: Series.mse(X.map(x => Series.apply(W, x)), Y), b: Series.mse(U.map(x => Series.apply(W, x)), V) }; });
+    const best = out.reduce((p, q) => q.b < p.b ? q : p), x = te.slice(500, 500 + 144 + H);
+    return [...out.map((o, k) => ({ out, k, x, best, say: `L=${o.L}：每个预测点要学 <b>${o.L}</b> 个权重，训练样本 ${n} 条。训练误差 ${fmt(o.a, 3)}，测试误差 <b>${fmt(o.b, 3)}</b>。${o.L < 24 ? "还没覆盖一个 24 步的日周期。" : slow && o.L < 84 ? "覆盖了日周期，还没覆盖 84 步的长周期。" : o.b - o.a > .5 * o.a ? "两条线明显分开，开始记噪声。" : "该看见的周期都已在窗口里。"}` })),
+      { out, k: LS.length - 1, x, best, end: 1, hold: 2600, say: `最好的是 <b>L=${best.L}</b>（${fmt(best.b, 3)}）。${best.L === 144 ? "数据充足时，历史越长越好。" : `继续加到 144，误差变成 ${fmt(out[6].b, 3)}：多出来的历史没有带来足够的新信息，却多了要估计的权重。`}` }];
+  },
+  draw(g, s) {
+    const w = g.W - 50, T = 144 + H, A = g.axes({ x: 38, y: 24, w, h: 100, xd: [0, T], yd: [-3.4, 3.4], yt: [-2, 0, 2], title: "一条序列，阴影是能看到的历史" }), L = LS[s.k];
+    g.rect(A.X(144 - L), 24, A.X(L) - A.X(0), 100, "a", .13, 3); g.rect(A.X(144), 24, A.X(H) - A.X(0), 100, "b", .16, 3); g.line(s.x.map((v, i) => [A.X(i), A.Y(v)]), "ink", 1.4);
+    const m = Math.max(...s.out.map(o => o.b)) * 1.12, B = g.axes({ x: 38, y: 170, w, h: 140, xd: [-.3, LS.length - .7], yd: [0, m], yt: [0, m / 2, m], title: "误差随 L 的变化" });
+    LS.forEach((l, i) => g.text(l, B.X(i), 326, { size: 11, align: "center", c: "soft" }));
+    for (const [f, c] of [["a", "a"], ["b", "b"]]) { const p = s.out.slice(0, s.k + 1).map((o, i) => [B.X(i), B.Y(o[f])]); g.line(p, c, 2); p.forEach(q => g.dot(...q, c, 4)); }
+    if (s.end) { const i = LS.indexOf(s.best.L); g.dot(B.X(i), B.Y(s.best.b), "c", 7); }
+  }
+});
+</script>
+</body>
+</html>

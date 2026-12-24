@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XGBoost 扫描分裂点</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, lerp } = Demo;
+// 12 个用户：x 为近 30 天活跃天数，y 为是否流失，F 为上一轮的对数几率。两个用户缺 x。
+const rows = [[1, 1, .2], [2, 1, -.4], [3, 1, .5], [5, 0, .1], [6, 1, -.2], [9, 1, 0], [12, 0, -.3], [15, 0, .4], [18, 0, -.6], [24, 0, -.1], [null, 1, -.3], [null, 1, .3]].map(([x, y, F]) => { const p = 1 / (1 + Math.exp(-F)); return { x, y, p, g: p - y, h: p * (1 - p) }; });
+const seen = rows.filter(r => r.x !== null), miss = rows.filter(r => r.x === null), S = (a, k) => a.reduce((s, r) => s + r[k], 0);
+Demo.mount({
+  title: "XGBoost：从左到右扫描，找增益最大的切点",
+  lead: "用近 30 天活跃天数预测流失。每根柱是一个用户的一阶导 g，柱子朝上表示预测偏高，朝下表示预测偏低。另有 2 人缺失这一列。",
+  legend: [["a", "归到左叶"], ["b", "归到右叶"], ["c", "增益"]],
+  controls: [{ id: "lam", label: "λ", min: 0, max: 3, step: .5, value: 1 }, { id: "gam", label: "γ", min: 0, max: 3, step: .25, value: 0 }, { id: "dir", label: "缺失值", value: "left", options: [["left", "默认走左"], ["right", "默认走右"]] }],
+  height: 410,
+  frames({ lam, gam, dir }) {
+    const q = (G, H) => G * G / (H + lam), G = S(rows, "g"), H = S(rows, "h"), other = dir === "left" ? "right" : "left";
+    const at = (k, d) => { const L = seen.slice(0, k).concat(d === "left" ? miss : []), GL = S(L, "g"), HL = S(L, "h"); return { k, GL, HL, GR: G - GL, HR: H - HL, gain: .5 * (q(GL, HL) + q(G - GL, H - HL) - q(G, H)) - gam }; };
+    const all = seen.slice(1).map((_, i) => at(i + 1, dir)), alt = seen.slice(1).map((_, i) => at(i + 1, other)), best = all.reduce((a, b) => b.gain > a.gain ? b : a), ob = Math.max(...alt.map(a => a.gain));
+    const out = [{ k: 0, all: [], say: `先算每个用户的 g = p − y 与 h = p(1−p)。节点合计 <b>G = ${fmt(G)}</b>，<b>H = ${fmt(H)}</b>。不分裂时最优输出为 −G/(H+λ) = ${fmt(-G / (H + lam))}。` }];
+    all.forEach((a, i) => out.push({ ...a, all: all.slice(0, i + 1), say: `切在 ${seen[i].x} 与 ${seen[i + 1].x} 天之间。左：G=${fmt(a.GL)}，H=${fmt(a.HL)}；右：G=${fmt(a.GR)}，H=${fmt(a.HR)}。增益 = <b>${fmt(a.gain, 3)}</b>。只需把一个用户从右边挪到左边，做一次加减。` }));
+    out.push({ ...best, all, best, hold: 2500, say: best.gain > 0 ? `最佳切点在 ${fmt((seen[best.k - 1].x + seen[best.k].x) / 2, 1)} 天，增益 <b>${fmt(best.gain, 3)}</b>。左叶输出 <b>${fmt(-best.GL / (best.HL + lam))}</b>（流失风险升），右叶 <b>${fmt(-best.GR / (best.HR + lam))}</b>。让缺失值走另一边，最好只有 ${fmt(ob, 3)}${ob > best.gain ? "，更好，所以 XGBoost 会学到走另一边" : "，所以缺失值走这边更好"}。` : `所有切点的增益都不大于 0：带来的改善抵不过 γ=${gam}，这个节点不分裂。` });
+    return out;
+  },
+  draw(g, s, p, t) {
+    const w = g.W - 46, n = seen.length, bw = Math.min(34, w / (n + 3) - 6), slot = w / (n + 2.6), cx = i => 38 + slot * (i + .5), k = lerp(p.k, s.k, t), dir = this_dir();
+    const Y = g.axes({ x: 38, y: 26, w, h: 150, xd: [0, 1], yd: [-1, 1], yt: [-1, 0, 1], title: "每个用户的一阶导 g" });
+    seen.forEach((r, i) => { g.rect(cx(i) - bw / 2, Y.Y(0), bw, Y.Y(r.g) - Y.Y(0), i < s.k ? "a" : "b", .9, 4); g.text(r.x, cx(i), 192, { size: 12, align: "center", c: "soft" }); });
+    miss.forEach((r, i) => { const x = 38 + slot * (n + 1 + i * .95); g.rect(x - bw / 2, Y.Y(0), bw, Y.Y(r.g) - Y.Y(0), s.k ? (dir === "left" ? "a" : "b") : "soft", .9, 4); g.text("缺失", x, 192, { size: 11, align: "center", c: "soft" }); });
+    g.text("活跃天数（已排序）", 38, 210, { size: 11, c: "soft" });
+    if (s.k) { const x = 38 + slot * k; g.line([[x, 24], [x, 390]], "ink", 1.5, [5, 4]); }
+    const top = Math.max(.6, ...s.all.map(a => a.gain)), lo = Math.min(0, ...s.all.map(a => a.gain)), B = g.axes({ x: 38, y: 250, w, h: 130, xd: [0, 1], yd: [Math.floor(lo * 5) / 5, Math.ceil(top * 5) / 5], yt: [0, Math.ceil(top * 5) / 5], title: "每个切点的增益" }), pts = s.all.map(a => [38 + slot * a.k, B.Y(a.gain)]);
+    if (pts.length > 1) g.line(pts, "c", 2.5); pts.forEach((q, i) => g.dot(...q, "c", s.best && s.best.k === i + 1 ? 8 : 5));
+    if (s.best && s.best.gain > 0) g.text(`最大增益 ${fmt(s.best.gain, 3)}`, Math.min(38 + slot * s.best.k + 12, g.W - 110), B.Y(s.best.gain) - 14, { bold: true });
+  }
+});
+function this_dir() { return document.querySelector("select").value; }
+</script>
+</body>
+</html>

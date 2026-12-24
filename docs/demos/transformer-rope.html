@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>旋转位置编码</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, lerp } = Demo;
+Demo.mount({
+  title: "RoPE：把位置变成旋转角度",
+  lead: "圆盘里蓝色是查询 q，橙色是键 k。位置 m 处的向量旋转 m·θ。看两者一起后移时，点积变不变。",
+  legend: [["a", "q，位于位置 m"], ["b", "k，位于位置 n"], ["c", "点积随距离的变化"]],
+  controls: [{ id: "gap", label: "间隔 m−n", min: 0, max: 8, step: 1, value: 2 }, { id: "th", label: "频率 θ（度）", min: 5, max: 60, step: 5, value: 25 }], height: W => W < 560 ? 430 : 300,
+  frames({ gap, th }) { const base = 20, dot = Math.cos((gap * th - base) * Math.PI / 180); return Array.from({ length: 9 }, (_, n) => ({ n, m: n + gap, th, gap, base, dot, say: n ? `k 在位置 ${n}，q 在位置 ${n + gap}。与上一步相比，两者都多转了 ${th}°，<b>夹角不变，点积仍是 ${fmt(dot, 3)}</b>。注意力分数只取决于相对距离 ${gap}。` : `k 在位置 0 不旋转，q 在位置 ${gap}，旋转 ${gap}×${th}° = ${gap * th}°。点积 <b>${fmt(dot, 3)}</b>。点“播放”让两者一起后移。` })); },
+  draw(g, s, p, t) {
+    const narrow = g.W < 560, R = 92, cx = narrow ? g.W / 2 : 130, cy = 130, n = lerp(p.n, s.n, t), m = lerp(p.m, s.m, t), rad = d => d * Math.PI / 180, at = (a, r) => [cx + r * Math.cos(rad(a)), cy - r * Math.sin(rad(a))];
+    g.line(Array.from({ length: 73 }, (_, i) => at(i * 5, R)), "line", 1.5); g.line([[cx - R, cy], [cx + R, cy]], "line", 1); g.line([[cx, cy - R], [cx, cy + R]], "line", 1);
+    const qa = m * s.th, ka = n * s.th + s.base; g.line(Array.from({ length: 25 }, (_, i) => at(lerp(ka, qa, i / 24), 34)), "soft", 1.5, [4, 3]);
+    g.arrow(cx, cy, ...at(qa, R), "a", 3.5); g.arrow(cx, cy, ...at(ka, R), "b", 3.5); const a = at(qa, R + 15), b = at(ka, R + (Math.abs(qa - ka) % 360 < 14 ? 30 : 15)); g.text(`q@${s.m}`, ...a, { align: "center", bold: true }); g.text(`k@${s.n}`, ...b, { align: "center", bold: true });
+    const A = narrow ? { x: 40, y: 280, w: g.W - 54, h: 110 } : { x: 320, y: 40, w: g.W - 336, h: 200 }, X = g.axes({ ...A, xd: [-8, 8], yd: [-1, 1], xt: [-8, -4, 0, 4, 8], yt: [-1, 0, 1], title: "同一对 q、k 的点积与相对距离" });
+    g.line(Array.from({ length: 129 }, (_, i) => { const d = -8 + i / 8; return [X.X(d), X.Y(Math.cos(rad(d * s.th - s.base)))]; }), "c", 2.5); g.dot(X.X(s.gap), X.Y(s.dot), "c", 7); g.text(`距离 ${s.gap}：${fmt(s.dot, 3)}`, X.X(s.gap) + (s.gap > 4 ? -12 : 12), X.Y(s.dot) + (s.dot > .5 ? 16 : -14), { size: 12, align: s.gap > 4 ? "right" : "left" });
+  }
+});
+</script>
+</body>
+</html>

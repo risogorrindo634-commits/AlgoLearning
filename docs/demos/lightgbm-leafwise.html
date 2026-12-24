@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>按层生长与按叶生长</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, r = rng(11), N = 260;
+const pts = Array.from({ length: N }, () => { const x = r.u(), y = r.u(); return { x, y, v: (x > .55 && y > .5 ? 1.6 + 1.4 * Math.sin(9 * x) * Math.cos(8 * y) : .1) + r.n() * .12 }; });
+const sse = a => { const m = a.reduce((s, p) => s + p.v, 0) / a.length; return a.reduce((s, p) => s + (p.v - m) ** 2, 0); };
+function split(n) { let best = { gain: 0 }; for (const k of ["x", "y"]) { const a = [...n.pts].sort((p, q) => p[k] - q[k]); let L = 0; const T = a.reduce((s, p) => s + p.v, 0); for (let i = 1; i < a.length; i++) { L += a[i - 1].v; if (i < 6 || a.length - i < 6) continue; const gain = L * L / i + (T - L) ** 2 / (a.length - i) - T * T / a.length; if (gain > best.gain) best = { gain, k, c: (a[i - 1][k] + a[i][k]) / 2 }; } } return best; }
+function node(p, b, d) { const n = { pts: p, b, d, sse: sse(p) }; n.s = split(n); return n; }
+function cut(n) { const { k, c } = n.s, [x0, y0, x1, y1] = n.b; return [node(n.pts.filter(p => p[k] <= c), k === "x" ? [x0, y0, c, y1] : [x0, y0, x1, c], n.d + 1), node(n.pts.filter(p => p[k] > c), k === "x" ? [c, y0, x1, y1] : [x0, c, x1, y1], n.d + 1)]; }
+function grow(mode, max) { let L = [node(pts, [0, 0, 1, 1], 0)]; const out = [L]; while (L.length < max) { const c = L.filter(n => n.s.gain > 0); const n = mode === "leaf" ? c.reduce((a, b) => b.s.gain > a.s.gain ? b : a) : c.reduce((a, b) => b.d < a.d ? b : a); const i = L.indexOf(n); L = [...L.slice(0, i), ...cut(n), ...L.slice(i + 1)]; L.fresh = i; out.push(L); } return out; }
+Demo.mount({
+  title: "同样的叶子数，按层生长与按叶生长差多少",
+  lead: "真实规律只在右上角起伏，其余区域几乎是常数。颜色越深表示该叶预测值越高。",
+  legend: [["a", "叶子预测值（深浅）"], ["b", "刚刚切开的叶子"]], controls: [{ id: "max", label: "叶子数上限", min: 4, max: 20, step: 2, value: 12 }], height: W => Math.min((W - 24) / 2, 380) + 72, hold: 900,
+  frames({ max }) { const A = grow("level", max), B = grow("leaf", max), e = L => L.reduce((s, n) => s + n.sse, 0) / N, d = L => Math.max(...L.map(n => n.d)); return A.map((L, i) => ({ A: L, B: B[i], ea: e(L), eb: e(B[i]), e0: e(A[0]), da: d(L), db: d(B[i]), say: i ? `第 ${i} 次分裂，共 ${i + 1} 片叶子。按层：均方误差 <b>${fmt(e(L), 3)}</b>，最深 ${d(L)} 层。按叶：<b>${fmt(e(B[i]), 3)}</b>，最深 ${d(B[i])} 层。${i === max - 1 ? "按叶把名额集中在起伏大的区域，误差更低，代价是树更深，样本少时更容易过拟合。" : ""}` : "两边从同一个根节点出发。按层生长先切最浅的叶子；按叶生长每次切增益最大的叶子。" })); },
+  draw(g, s, p, t) {
+    const sz = Math.min((g.W - 24) / 2, 380), pane = (L, x, name, e, d) => { g.text(name, x, 10, { bold: true }); L.forEach((n, i) => { const [a, b, c, e2] = n.b, m = n.pts.reduce((q, z) => q + z.v, 0) / n.pts.length, X = x + a * sz, Y = 24 + (1 - e2) * sz, w = (c - a) * sz, h = (e2 - b) * sz; g.rect(X, Y, w, h, "a", Math.max(.05, Math.min(.85, m / 3.2))); g.box(X, Y, w, h, "bg", 1.5); }); if (L.fresh !== undefined) for (const n of [L[L.fresh], L[L.fresh + 1]]) { const [a, b, c, e2] = n.b; g.box(x + a * sz + 1, 25 + (1 - e2) * sz, (c - a) * sz - 2, (e2 - b) * sz - 2, "b", 2.5); } pts.forEach(q => g.dot(x + q.x * sz, 24 + (1 - q.y) * sz, "ink", 1.6, .35)); g.text(`误差 ${fmt(e, 3)}   深度 ${d}`, x, sz + 40, { size: 13 }); g.rect(x, sz + 54, sz, 10, "shade", 1, 5); g.rect(x, sz + 54, sz * Math.min(1, e / s.e0), 10, "b", 1, 5); };
+    pane(s.A, 0, "按层（传统做法）", s.ea, s.da); pane(s.B, sz + 24, "按叶（LightGBM）", s.eb, s.db);
+  }
+});
+</script>
+</body>
+</html>

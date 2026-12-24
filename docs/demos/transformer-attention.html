@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自注意力逐步计算</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, names = ["登录", "浏览", "加购", "投诉", "浏览", "付费"], n = 6;
+// 四维分别表示：登录、浏览、购买意向、负面情绪。Q 与 K 是手工设定的，便于看懂；真实模型由训练得到。
+const K = [[2, 0, 0, 0], [0, 2, .5, 0], [0, .5, 2, 0], [0, 0, 0, 2], [0, 2, .5, 0], [0, 0, 2, 0]], Q = [[1, 1, 0, 0], [0, 1.5, 1, 0], [0, 1.5, 2, 0], [0, 0, 1, 2.5], [0, 1.5, 1.5, 0], [0, 1, 2.5, .5]], V = [0, 1, 5, -4, 1, 8];
+const softmax = a => { const m = Math.max(...a), e = a.map(v => Math.exp(v - m)), s = e.reduce((x, y) => x + y, 0); return e.map(v => v / s); };
+Demo.mount({
+  title: "自注意力：一个查询怎样取回信息",
+  lead: "6 个用户行为，每个行为有 4 维的 Q 和 K，V 用一个数表示。矩阵是全部位置两两之间的分数，橙框是当前查询。",
+  legend: [["a", "正分数或权重"], ["b", "负分数与当前查询行"]],
+  controls: [{ id: "q", label: "查询者", value: "5", options: names.map((s, i) => [String(i), `${i + 1} ${s}`]) }, { id: "causal", label: "因果掩码", value: true }, { id: "scale", label: "除以 √d", value: true }], height: W => W < 560 ? 540 : 352,
+  frames({ q, causal, scale }) {
+    q = +q; const S = Q.map(a => K.map(k => a.reduce((s, v, i) => s + v * k[i], 0))), Z = S.map(r => r.map(v => scale ? v / 2 : v)), M = Z.map((r, i) => r.map((v, j) => causal && j > i ? -Infinity : v)), P = M.map(softmax), out = P.map(r => r.reduce((s, p, j) => s + p * V[j], 0)), b = { q, V }, top = P[q].indexOf(Math.max(...P[q]));
+    return [{ ...b, M: S, sel: -1, max: 6, say: `先算所有 Q 与 K 的点积。第 ${q + 1} 行回答：“${names[q]}”和每个行为有多相关。例如与“${names[2]}”的点积是 <b>${fmt(S[q][2])}</b>。` },
+      { ...b, M: Z, max: 6, say: scale ? "除以 √d = √4 = 2，让分数的波动不随维度变大。取消勾选后可以看到权重变得更极端。" : "跳过缩放。维度越大，分数的波动越大，下一步的权重会更接近只选一个。" },
+      { ...b, M, max: 6, say: causal ? `加因果掩码：把未来位置设为负无穷。第 ${q + 1} 个行为只能看到前 ${q + 1} 个。` : "没有掩码，每个位置都能看到全部行为，包括未来。做预测任务时这就是信息泄漏。" },
+      { ...b, M: P, P: P[q], max: 1, say: `对每一行做 Softmax，权重和为 1。“${names[q]}”最关注第 ${top + 1} 个行为“<b>${names[top]}</b>”，权重 <b>${fmt(P[q][top])}</b>。` },
+      { ...b, M: P, P: P[q], out, max: 1, hold: 2500, say: `用权重对 V 求和：${P[q].map((p, j) => p > .005 ? `${fmt(p)}×${V[j] < 0 ? `(${fmt(V[j], 0)})` : V[j]}` : "").filter(Boolean).join(" + ")} = <b>${fmt(out[q])}</b>。所有行同时计算，互不等待。` }];
+  },
+  draw(g, s) {
+    const narrow = g.W < 560, size = Math.min(narrow ? g.W - 48 : g.W * .54, 330) / 6.4, h = Math.min(size, 44), ox = 44, oy = 46;
+    names.forEach((t, j) => g.text(t, ox + size * (j + .5), 32, { align: "center", size: 12, c: "soft" })); g.text("被查询的 K →", ox, 10, { size: 12, c: "soft" });
+    s.M.forEach((r, i) => { g.text(names[i], ox - 8, oy + h * (i + .5), { align: "right", size: 12, c: i === s.q ? "ink" : "soft", bold: i === s.q }); r.forEach((v, j) => v === -Infinity ? (g.rect(ox + j * size, oy + i * h, size - 2, h - 2, "shade", 1, 3), g.text("−∞", ox + (j + .5) * size, oy + (i + .5) * h, { align: "center", size: 11, c: "soft" })) : g.cell(ox + j * size, oy + i * h, size, h, v, s.max, fmt(v, s.P ? 2 : 1))); });
+    g.box(ox - 2, oy + s.q * h - 1, size * 6 + 1, h, "b", 2, 4);
+    const x0 = narrow ? 44 : ox + size * 6 + 74, y0 = narrow ? oy + 6 * h + 52 : oy, w = g.W - x0 - 50, rh = narrow ? 24 : h;
+    g.text("权重 × V", x0, y0 - 16, { bold: true });
+    names.forEach((t, j) => { const y = y0 + rh * (j + .5); g.text(t, x0 - 8, y, { align: "right", size: 12, c: "soft" }); g.rect(x0, y - 7, w, 14, "shade", 1, 7); if (s.P) g.rect(x0, y - 7, w * s.P[j], 14, "a", 1, 7); g.text(`V=${fmt(V[j], 0)}`, x0 + w + 6, y, { size: 12 }); });
+    if (s.out) g.text(`输出 = ${fmt(s.out[s.q])}`, x0, y0 + rh * 6 + 18, { bold: true, size: 15 });
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>线性注意力与 Delta 规则</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, lerp } = Demo, names = ["体育", "音乐", "游戏", "美食"], norm = v => { const s = Math.hypot(...v); return v.map(x => x / s); }, dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+const log = [[0, 5], [1, 3], [2, 6], [0, 7], [1, 1], [3, 4], [0, 2], [2, 2]];
+Demo.mount({
+  title: "同一张记忆表，三种写法",
+  lead: "依次写入用户对各主题的最新兴趣分。每次写入后，用每个主题的键去读，看读出的是不是最新值。",
+  legend: [["ink", "正确的最新值"], ["b", "线性注意力：只累加"], ["c", "门控：先整体衰减再累加"], ["a", "DeltaNet：写入差值"]],
+  controls: [{ id: "mix", label: "键的相似度", min: 0, max: .6, step: .1, value: 0 }, { id: "alpha", label: "门控衰减 α", min: .5, max: 1, step: .1, value: .8 }], height: 330, hold: 1400,
+  frames({ mix, alpha }) {
+    const K = names.map((_, i) => norm(names.map((_, j) => i === j ? 1 : mix))), S = [0, 1, 2].map(() => [0, 0, 0, 0]), truth = [null, null, null, null], read = () => S.map(s => K.map(k => dot(s, k))), out = [{ truth: [...truth], R: read(), at: -1, say: `状态初始为 0。任意两个主题的键的余弦相似度是 ${fmt(dot(K[0], K[1]))}。${mix ? "键不正交，写一个会影响其他几个。" : "键两两正交，互不干扰。"}` }];
+    log.forEach(([i, v]) => { const k = K[i], old = dot(S[2], k); S[0] = S[0].map((s, j) => s + v * k[j]); S[1] = S[1].map((s, j) => alpha * s + v * k[j]); S[2] = S[2].map((s, j) => s + (v - old) * k[j]); const again = truth[i] !== null; truth[i] = v; const R = read(), err = R.map(r => Math.sqrt(r.reduce((s, x, j) => s + (truth[j] === null ? 0 : (x - truth[j]) ** 2), 0) / truth.filter(x => x !== null).length)); out.push({ truth: [...truth], R, at: i, err, say: `写入“${names[i]} = ${v}”${again ? "（更新旧值）" : ""}。DeltaNet 先读出旧值 ${fmt(old)}，只写入差值 <b>${fmt(v - old)}</b>。读回误差：累加 ${fmt(err[0])}，门控 ${fmt(err[1])}，DeltaNet <b>${fmt(err[2])}</b>。` }); }); return out;
+  },
+  draw(g, s, p, t) {
+    const w = g.W - 40, A = g.axes({ x: 32, y: 26, w, h: 250, xd: [0, 4], yd: [0, 16], yt: [0, 4, 8, 12, 16], title: "用每个主题的键读出的值" }), slot = w / 4, bw = Math.min(26, slot / 4.6);
+    names.forEach((n, i) => { const x = 32 + slot * i; if (i === s.at) g.rect(x + 3, 20, slot - 6, 258, "a", .1, 6); g.text(n, x + slot / 2, 294, { align: "center", bold: i === s.at }); ["b", "c", "a"].forEach((c, m) => { const v = Math.max(0, lerp(p.R[m][i], s.R[m][i], t)); g.rect(x + slot / 2 + (m - 1.5) * bw + 1, A.Y(0), bw - 2, A.Y(v) - A.Y(0), c, 1, 4); }); if (s.truth[i] !== null) { g.line([[x + slot / 2 - bw * 1.9, A.Y(s.truth[i])], [x + slot / 2 + bw * 1.9, A.Y(s.truth[i])]], "ink", 2.5, [5, 3]); g.text(`应为 ${s.truth[i]}`, x + slot / 2, 314, { align: "center", size: 12, c: "soft" }); } });
+  }
+});
+</script>
+</body>
+</html>

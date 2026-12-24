@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>梯度提升逐轮拟合</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, lerp, fmt } = Demo, r = rng(7), N = 48;
+const xs = Array.from({ length: N }, (_, i) => i / (N - 1) * 10);
+const truth = x => Math.sin(x) * 1.2 + (x > 6 ? 2 : 0), ys = xs.map(x => truth(x) + r.n() * .25), mean = a => a.reduce((s, v) => s + v, 0) / a.length;
+/** 用平方误差长一棵小树，返回每个样本的叶子均值。x 已排序。 */
+function tree(res, lo, hi, depth, out, cuts) {
+  const n = hi - lo, sum = (a, b) => { let s = 0; for (let i = a; i < b; i++) s += res[i]; return s; }, S = sum(lo, hi);
+  let best = 1e-9, k = -1, L = 0;
+  if (depth && n >= 4) for (let i = lo + 1; i < hi; i++) { L += res[i - 1]; if (i - lo < 2 || hi - i < 2) continue; const g = L * L / (i - lo) + (S - L) ** 2 / (hi - i) - S * S / n; if (g > best) [best, k] = [g, i]; }
+  if (k < 0) { for (let i = lo; i < hi; i++) out[i] = S / n; return; }
+  cuts.push((xs[k - 1] + xs[k]) / 2); tree(res, lo, k, depth - 1, out, cuts); tree(res, k, hi, depth - 1, out, cuts);
+}
+Demo.mount({
+  title: "梯度提升：每棵树只学上一轮剩下的误差",
+  lead: "48 个带噪数据点。上图是累加后的预测，下图是当前残差和正在拟合它的新树。",
+  legend: [["a", "数据点与残差"], ["b", "累加预测 F(x)"], ["c", "本轮新树 h(x)"]],
+  controls: [{ id: "eta", label: "学习率 η", min: .1, max: 1, step: .1, value: .5 }, { id: "depth", label: "树深", min: 1, max: 4, step: 1, value: 2 }],
+  height: 440,
+  frames({ eta, depth }) {
+    const m = mean(ys); let F = ys.map(() => m); const mse = F => mean(ys.map((y, i) => (y - F[i]) ** 2)), losses = [mse(F)];
+    const out = [{ F, res: ys.map((y, i) => y - F[i]), h: null, losses: [...losses], say: `第 0 步：先用全体均值 <b>${fmt(m)}</b> 当预测。均方误差 <b>${fmt(losses[0], 3)}</b>。下图的残差就是负梯度。` }];
+    for (let k = 1; k <= 12; k++) {
+      const res = ys.map((y, i) => y - F[i]), h = [], cuts = []; tree(res, 0, N, depth, h, cuts);
+      out.push({ F, res, h, cuts, losses: [...losses], say: `第 ${k} 轮：用一棵深 ${depth} 的树拟合残差。它在 ${cuts.length} 处切开（${cuts.slice(0, 3).map(c => "x=" + fmt(c, 1)).join("、")}${cuts.length > 3 ? "…" : ""}），每段输出该段残差的均值。` });
+      F = F.map((f, i) => f + eta * h[i]); losses.push(mse(F));
+      out.push({ F, res: ys.map((y, i) => y - F[i]), h: null, losses: [...losses], say: `把新树乘以 η=${eta} 加进预测。均方误差 <b>${fmt(losses[k - 1], 3)} → ${fmt(losses[k], 3)}</b>，残差整体缩小。${losses[k] < .05 ? "误差已低于噪声方差 0.0625，再学就是在背噪声了。" : ""}` });
+    }
+    return out;
+  },
+  draw(g, s, p, t) {
+    const w = g.W - 44, mix = (a, b) => a.map((v, i) => lerp(v, b[i], t)), F = mix(p.F, s.F), R = mix(p.res, s.res);
+    const A = g.axes({ x: 34, y: 26, w, h: 165, xd: [0, 10], yd: [-2, 4], yt: [-2, 0, 2, 4], xt: [], title: "预测 F(x) 与数据" });
+    xs.forEach((x, i) => g.dot(A.X(x), A.Y(ys[i]), "a", 4)); step(g, A, F, "b", 2.5);
+    const B = g.axes({ x: 34, y: 226, w, h: 105, xd: [0, 10], yd: [-2.6, 2.6], yt: [-2, 0, 2], xt: [0, 2, 4, 6, 8, 10], title: "残差 y − F(x) 与新树" });
+    xs.forEach((x, i) => { g.line([[B.X(x), B.Y(0)], [B.X(x), B.Y(R[i])]], "a", 1.5, [], .5); g.dot(B.X(x), B.Y(R[i]), "a", 3.5); });
+    if (s.h) step(g, B, s.h, "c", 3, t);
+    const L = s.losses, C = g.axes({ x: 34, y: 372, w, h: 48, xd: [-.4, 12.6], yd: [0, Math.max(...L)], title: `训练误差（第 ${L.length - 1} 轮：${fmt(L.at(-1), 3)}）` });
+    L.forEach((v, i) => g.rect(C.X(i) - 5, C.Y(v), 10, C.y + C.h - C.Y(v), "b", i === L.length - 1 ? 1 : .45, 2));
+  }
+});
+function step(g, A, v, c, w, alpha = 1) { const pts = []; v.forEach((y, i) => { const l = i ? (xs[i - 1] + xs[i]) / 2 : 0, r = i < N - 1 ? (xs[i] + xs[i + 1]) / 2 : 10; pts.push([A.X(l), A.Y(y)], [A.X(r), A.Y(y)]); }); g.line(pts, c, w, [], alpha); }
+</script>
+</body>
+</html>

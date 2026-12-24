@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>对比学习与坍塌</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, lerp, fmt } = Demo, U = 8;
+Demo.mount({
+  title: "对比学习：拉近同一用户，推开不同用户",
+  lead: "8 个用户，各有两个视图，表示被限制在圆上。每一步都是对 InfoNCE 的真实梯度下降，连线连接同一用户的两个视图。",
+  legend: [["a", "视图 1"], ["b", "视图 2"]],
+  controls: [{ id: "neg", label: "使用负样本", value: true }, { id: "tau", label: "温度 τ", min: .1, max: 1, step: .1, value: .3 }], height: W => W < 560 ? 500 : 340, tween: 260, hold: 60,
+  frames({ neg, tau }) {
+    const r = rng(8), a = Array.from({ length: 2 * U }, () => r.u() * 1.9 + .3), pair = i => (i + U) % (2 * U), out = [];
+    for (let st = 0; st <= 60; st++) {
+      let loss = 0; const grad = a.map(() => 0);
+      for (let i = 0; i < 2 * U; i++) { const js = a.map((_, j) => j).filter(j => j !== i && (neg || j === pair(i))), e = js.map(j => Math.exp(Math.cos(a[i] - a[j]) / tau)), S = e.reduce((x, y) => x + y, 0); loss += neg ? -Math.log(e[js.indexOf(pair(i))] / S) : 1 - Math.cos(a[i] - a[pair(i)]); if (neg) js.forEach((j, k) => { const w = (e[k] / S - (j === pair(i) ? 1 : 0)) / tau, d = -Math.sin(a[i] - a[j]); grad[i] += w * d; grad[j] -= w * d; }); else { const d = Math.sin(a[i] - a[pair(i)]); grad[i] += d; grad[pair(i)] -= d; } }
+      loss /= 2 * U; const align = a.slice(0, U).reduce((s, v, i) => s + 1 - Math.cos(v - a[i + U]), 0) / U, R = Math.hypot(a.reduce((s, v) => s + Math.cos(v), 0), a.reduce((s, v) => s + Math.sin(v), 0)) / (2 * U);
+      if (st % 3 === 0) out.push({ a: [...a], loss, align, spread: 1 - R, hist: [...(out.at(-1)?.hist ?? []), loss], say: `第 ${st} 步，损失 <b>${fmt(loss, 3)}</b>。同一用户两视图的平均距离 ${fmt(align, 3)}，整体分散度 <b>${fmt(1 - R)}</b>（1 表示均匀铺开，0 表示全挤在一起）。${st === 60 ? (neg ? "同一用户重合，不同用户铺满整个圆。" : "损失很低，但用户没有被推开：初始挤在一侧，结束时仍挤在一侧。真实的共享网络没有任何力量阻止它们缩成一点，这就是坍塌。") : ""}` });
+      grad.forEach((d, i) => a[i] -= .12 * Math.max(-2, Math.min(2, d)));
+    } return out;
+  },
+  draw(g, s, p, t) {
+    const narrow = g.W < 560, R = Math.min(140, g.W * (narrow ? .34 : .26)), cx = narrow ? g.W / 2 : R + 24, cy = 170, at = (a, r = R) => [cx + r * Math.cos(a), cy - r * Math.sin(a)], a = s.a.map((v, i) => lerp(p.a[i], v, t)); g.line(Array.from({ length: 73 }, (_, i) => at(i * Math.PI / 36)), "line", 1.5);
+    for (let i = 0; i < U; i++) g.line([at(a[i]), at(a[i + U])], "soft", 1.5); a.forEach((v, i) => g.dot(...at(v), i < U ? "a" : "b", i < U ? 10 : 6)); for (let i = 0; i < U; i++) g.text(i + 1, ...at(a[i], R + 16), { align: "center", size: 12, c: "soft" });
+    const x = narrow ? 8 : 2 * R + 84, y0 = narrow ? 330 : 40, w = g.W - x - 8, M = Math.max(...s.hist, .1), H = g.axes({ x, y: y0, w, h: narrow ? 60 : 110, xd: [0, 20], yd: [0, M], title: "损失" }); g.line(s.hist.map((v, i) => [H.X(i), H.Y(v)]), "ink", 2);
+    [["两视图距离", s.align], ["整体分散度", s.spread]].forEach(([n, v], i) => { const y = y0 + (narrow ? 84 : 166) + i * (narrow ? 40 : 54); g.text(n, x, y, { size: 12, c: "soft" }); g.text(fmt(v), x + w, y, { align: "right", bold: true }); g.rect(x, y + 12, w, 10, "shade", 1, 5); g.rect(x, y + 12, w * Math.max(0, Math.min(1, v)), 10, "c", 1, 5); });
+  }
+});
+</script>
+</body>
+</html>

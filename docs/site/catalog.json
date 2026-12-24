@@ -9,11 +9,56 @@
      "title": "GBDT：梯度提升树",
      "short": "GBDT",
      "summary": "一棵接一棵地种小树，每棵新树只负责修正前面所有树加起来还剩下的误差。",
-     "time": "2001 起；XGBoost 2016、LightGBM 2017",
-     "year": 2001,
+     "time": "1999 – 2001（Friedman）；XGBoost 2016、LightGBM 2017、CatBoost 2018",
+     "year": 1999,
      "related": [
+      "algorithms/00-foundations/xgboost",
+      "algorithms/00-foundations/lightgbm",
+      "algorithms/00-foundations/catboost",
       "algorithms/20-tabular/tabm",
       "algorithms/20-tabular/numerical-embeddings"
+     ]
+    },
+    {
+     "id": "algorithms/00-foundations/xgboost",
+     "title": "XGBoost：二阶目标与系统优化",
+     "short": "XGBoost",
+     "summary": "把任意损失近似成二次函数，叶子值和分裂增益都有闭式解，再用系统设计让它跑得快。",
+     "time": "KDD 2016",
+     "year": 2016,
+     "related": [
+      "algorithms/00-foundations/gbdt",
+      "algorithms/00-foundations/lightgbm",
+      "algorithms/00-foundations/catboost",
+      "algorithms/20-tabular/tabm",
+      "algorithms/20-tabular/realmlp"
+     ]
+    },
+    {
+     "id": "algorithms/00-foundations/lightgbm",
+     "title": "LightGBM：直方图、按叶生长、GOSS 与 EFB",
+     "short": "LightGBM",
+     "summary": "分裂增益只依赖每个箱里的梯度之和，所以可以少看样本、少看特征，而几乎不损失精度。",
+     "time": "NeurIPS 2017",
+     "year": 2017,
+     "related": [
+      "algorithms/00-foundations/xgboost",
+      "algorithms/00-foundations/gbdt",
+      "algorithms/00-foundations/catboost"
+     ]
+    },
+    {
+     "id": "algorithms/00-foundations/catboost",
+     "title": "CatBoost：有序提升与对称树",
+     "short": "CatBoost",
+     "summary": "给样本排一个随机的先后顺序，编码和残差都只用前面的样本计算，切断标签泄漏。",
+     "time": "NeurIPS 2018（预印本 2017）",
+     "year": 2018,
+     "related": [
+      "algorithms/00-foundations/xgboost",
+      "algorithms/00-foundations/lightgbm",
+      "algorithms/00-foundations/gbdt",
+      "algorithms/00-foundations/transformer"
      ]
     },
     {
@@ -27,7 +72,8 @@
       "algorithms/10-time-series/patchtst",
       "algorithms/10-time-series/itransformer",
       "algorithms/20-tabular/tabpfn",
-      "algorithms/30-user-behavior/hstu"
+      "algorithms/30-user-behavior/hstu",
+      "algorithms/00-foundations/linear-attention-deltanet"
      ]
     },
     {
@@ -38,6 +84,7 @@
      "time": "2020 – 2024",
      "year": 2020,
      "related": [
+      "algorithms/00-foundations/transformer",
       "algorithms/30-user-behavior/nuformer",
       "algorithms/10-time-series/tirex"
      ]
@@ -50,7 +97,8 @@
      "time": "ICLR 2020",
      "year": 2020,
      "related": [
-      "algorithms/20-tabular/tabm"
+      "algorithms/20-tabular/tabm",
+      "algorithms/00-foundations/gbdt"
      ]
     },
     {
@@ -61,6 +109,9 @@
      "time": "2018 – 2023",
      "year": 2018,
      "related": [
+      "algorithms/30-user-behavior/coles-mlem",
+      "algorithms/40-self-supervised/timemae",
+      "algorithms/40-self-supervised/timedart",
       "algorithms/40-self-supervised/t-jepa",
       "algorithms/40-self-supervised/mts-jepa",
       "algorithms/40-self-supervised/lejepa",
@@ -653,6 +704,8 @@
    "goal": "弄懂表格任务为什么难胜过提升树",
    "steps": [
     "algorithms/00-foundations/gbdt",
+    "algorithms/00-foundations/xgboost",
+    "algorithms/00-foundations/lightgbm",
     "algorithms/20-tabular/numerical-embeddings",
     "algorithms/20-tabular/tabm"
    ]

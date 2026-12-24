@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>两个阶段的标准要一致</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, N = 1000, q0 = rng(11), E = Array.from({ length: N }, () => q0.n()), O = Array.from({ length: N }, () => q0.n()), topk = (v, k) => new Set(v.map((x, i) => [x, i]).sort((a, b) => b[0] - a[0]).slice(0, k).map(x => x[1])), R = [0, .2, .4, .6, .8, .9, .97, 1];
+Demo.mount({
+  title: "粗筛与精排用不同的尺子，会漏掉真正重要的行为",
+  lead: "每个点是一条历史行为。横轴是粗筛（GSU）打的分，纵轴是精排（ESU）打的分。粗筛只放行横轴最高的若干条。",
+  legend: [["c", "两边都认为重要"], ["b", "重要但被粗筛漏掉"], ["a", "放行了但不重要"], ["line", "其余"]],
+  controls: [{ id: "k", label: "粗筛放行几条", min: 50, max: 500, step: 50, value: 100 }], height: 380, hold: 1300, tween: 300,
+  frames({ k }) { const best = topk(E, 100); return R.map((r, i) => { const G = E.map((e, j) => r * e + Math.sqrt(1 - r * r) * O[j]), S = topk(G, k), hit = [...best].filter(j => S.has(j)).length; return { r, G, S, best, hit, th: Math.min(...[...S].map(j => G[j])), hold: i === R.length - 1 ? 3500 : undefined, say: `两把尺子的相关系数 <b>${r}</b>：放行 ${k} 条，找回精排心目中前 100 条里的 <b>${hit}</b> 条。${r === .6 && k === 100 ? "TWIN 论文测得原来的粗筛只找回 40 条，大约就是这种情形。" : r === 1 ? "粗筛改用与精排相同的目标注意力，一条都不会漏。" : ""}` }; }); },
+  draw(g, s) { const A = g.axes({ x: 36, y: 30, w: g.W - 52, h: 310, xd: [-3.4, 3.4], yd: [-3.4, 3.4], yt: [-2, 0, 2], title: `尺子的相关系数 ${s.r}`, xl: "粗筛分数" }); g.rect(A.X(s.th), 30, A.X(3.4) - A.X(s.th), 310, "a", .08); g.text("精排分数", 40, 40, { size: 11, c: "soft" }); s.G.forEach((v, i) => { const b = s.best.has(i), p = s.S.has(i); g.dot(A.X(Math.max(-3.3, Math.min(3.3, v))), A.Y(Math.max(-3.3, Math.min(3.3, E[i]))), b && p ? "c" : b ? "b" : p ? "a" : "line", b || p ? 4 : 2.6); }); }
+});
+</script>
+</body>
+</html>

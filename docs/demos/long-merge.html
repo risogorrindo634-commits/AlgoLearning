@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>合并与少量查询省下多少计算</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo;
+Demo.mount({
+  title: "LONGER 的三步省算",
+  lead: "方阵表示一层注意力要算的格子：行是查询，列是被读取的历史。面积就是计算量。",
+  legend: [["b", "需要计算的注意力"], ["line", "省掉的部分"]],
+  controls: [{ id: "L", label: "历史长度", min: 256, max: 4096, step: 256, value: 2048 }, { id: "K", label: "每几条合并", min: 1, max: 8, step: 1, value: 4 }, { id: "k", label: "保留几个近期查询", min: 16, max: 512, step: 16, value: 96 }], height: W => Math.min(300, W - 40) + 60, hold: 1900,
+  frames({ L, K, k }) { const n = Math.ceil(L / K), q = Math.min(k, n), F = [[L, L, `原始做法：${L} 条历史两两相看，要算 <b>${fmt(L * L / 1e6)} 百万</b>格。`], [n, n, `相邻 ${K} 条合并成 1 个 Token，长度变为 ${n}，注意力只剩 <b>1/${fmt((L / n) ** 2, 0)}</b>。合并用小型网络完成，不是简单平均。`], [q, n, `第一层只让最近的 ${q} 个 Token 当查询，去读全部 ${n} 个。剩 <b>${fmt(q * n / 1e6, 3)} 百万</b>格，是原来的 <b>${fmt(q * n / L / L * 100, 2)}%</b>。远处的历史仍然能被读到。`], [q, q, `第二层起，只在这 ${q} 个查询之间互看，每层 ${fmt(q * q / 1e6, 4)} 百万格。历史再长，这几层也不会变贵。`]]; return F.map(([r, c, say], i) => ({ r, c, L, i, say, hold: i === 3 ? 3500 : undefined })); },
+  draw(g, s, p, t) { const z = Math.min(300, g.W - 40), f = v => Math.max(3, z * v / s.L), h = Demo.lerp(f(p.r), f(s.r), t), w = Demo.lerp(f(p.c), f(s.c), t), x = (g.W - z) / 2; g.text(["全量自注意力", "合并之后", "第一层：交叉注意力", "第二层起：查询之间"][s.i], x, 14, { bold: true }); g.rect(x, 28, z, z, "line", .5, 4); g.rect(x + z - w, 28 + z - h, w, h, "b", .85, 3); g.text(`${s.r} 行 × ${s.c} 列`, x + z, 44 + z, { align: "right", size: 13, bold: true }); g.text("越靠右下越近期", x, 44 + z, { size: 12, c: "soft" }); }
+});
+</script>
+</body>
+</html>

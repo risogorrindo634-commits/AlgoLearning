@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hydra：核与核竞争</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, L = 60, q = rng(6), noise = Array.from({ length: L }, () => q.n() * .25), SR = { a: noise.map((v, i) => v + (i < 30 ? 1.3 * Math.sin(i * .5) : 1.1 * Math.cos(Math.PI * i))), b: noise.map((v, i) => v + 1.3 * Math.sin(i * .5)), c: noise.map((v, i) => v + 1.1 * Math.cos(Math.PI * i)) }, K = Array.from({ length: 8 }, () => { const w = Array.from({ length: 9 }, () => q.n()), m = w.reduce((a, b) => a + b, 0) / 9, z = w.map(v => v - m), s = z.reduce((a, b) => a + Math.abs(b), 0); return z.map(v => v / s); }), col = i => ["a", "b", "c", "ink", "soft"][i % 5];
+Demo.mount({
+  title: "每个时刻只给最像的那个核记一分",
+  lead: "一组随机卷积核同时扫过序列。每个时刻，响应最大的核获胜并累计自己的响应。最后得到一张“哪种形状出现了多少”的统计表。",
+  legend: [["ink", "序列"], ["b", "当前位置"]],
+  controls: [{ id: "s", label: "序列", value: "a", options: [["a", "先慢波，后快抖"], ["b", "全是慢波"], ["c", "全是快抖"]] }, { id: "k", label: "每组几个核", min: 1, max: 8, step: 1, value: 4 }], height: 340, hold: 260, tween: 120,
+  frames({ s, k }) { const x = SR[s], F = [], win = [], tot = new Array(k).fill(0), cnt = new Array(k).fill(0); for (let i = 4; i < L - 4; i++) { const r = K.slice(0, k).map(w => w.reduce((a, v, j) => a + v * x[i + j - 4], 0)), m = r.indexOf(Math.max(...r)); win.push(m); tot[m] += Math.max(0, r[m]); cnt[m]++; if (i % 2 === 0 || i === L - 5) F.push({ x, i, k, win: [...win], tot: [...tot], cnt: [...cnt], say: `位置 ${i}：核 <b>${m + 1}</b> 响应最大（${fmt(r[m])}），由它得分。` }); } const z = F.at(-1); z.hold = 3800; z.say = k === 1 ? "只有 1 个核就没有竞争，得到的是正响应的总和，更接近 ROCKET 的做法。" : `统计完成。得分最多的是核 <b>${z.tot.indexOf(Math.max(...z.tot)) + 1}</b>。各核获胜次数：${z.cnt.join("、")}。换一条序列，这张表会明显不同，线性分类器看的就是它。`; return F; },
+  draw(g, s) { const w = g.W - 50, A = g.axes({ x: 36, y: 26, w, h: 120, xd: [0, L - 1], yd: [-2.6, 2.6], yt: [0], title: "序列" }); g.rect(A.X(s.i - 4), 26, A.X(8) - A.X(0), 120, "b", .13); g.line(s.x.map((v, i) => [A.X(i), A.Y(v)]), "ink", 1.7); g.text("获胜的核", 36, 164, { size: 12, c: "soft" }); s.win.forEach((m, j) => { g.rect(A.X(j + 4) - w / L / 2, 174, w / L - 1, 18, col(m), m > 4 ? .5 : .85, 2); if (w / L > 9) g.text(m + 1, A.X(j + 4), 184, { size: 9, align: "center", c: "bg" }); }); const M = Math.max(1, ...s.tot), b = w / s.k; s.tot.forEach((v, m) => { const h = 90 * v / M; g.rect(36 + m * b + 4, 312 - h, b - 8, h, col(m), m > 4 ? .5 : .85, 4); g.text(`核 ${m + 1}`, 36 + m * b + b / 2, 326, { align: "center", size: 12 }); g.text(fmt(v, 1), 36 + m * b + b / 2, 304 - h, { align: "center", size: 11, bold: true }); }); }
+});
+</script>
+</body>
+</html>

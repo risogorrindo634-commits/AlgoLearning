@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>调制的三个旋钮</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, q = rng(5), X = Array.from({ length: 1500 }, () => Math.exp(q.n() * .7) - 1.2), yj = (x, l) => x >= 0 ? Math.abs(l) < 1e-6 ? Math.log(x + 1) : ((x + 1) ** l - 1) / l : Math.abs(2 - l) < 1e-6 ? -Math.log(1 - x) : -((1 - x) ** (2 - l) - 1) / (2 - l), mean = v => v.reduce((a, b) => a + b, 0) / v.length, sd = v => { const m = mean(v); return Math.sqrt(mean(v.map(x => (x - m) ** 2))); }, sk = v => { const m = mean(v), s = sd(v); return mean(v.map(x => ((x - m) / s) ** 3)); };
+Demo.mount({
+  title: "先改形状，再缩放，再平移",
+  lead: "一列右偏的特征依次经过 Yeo-Johnson 变换（λ）、缩放（γ）、平移（β）。在模型里，这三个数由“现在是什么时间”算出来。",
+  legend: [["soft", "原始分布"], ["b", "当前分布"]],
+  controls: [{ id: "l", label: "λ 形状", min: -1, max: 2, step: .1, value: -.2 }, { id: "g", label: "γ 缩放", min: .3, max: 2.5, step: .1, value: 1.5 }, { id: "b", label: "β 平移", min: -2, max: 2, step: .1, value: 0 }], height: 320, hold: 1700,
+  frames({ l, g, b }) { const Y = X.map(x => yj(x, l)), G = Y.map(v => v * g), B = G.map(v => v + b), S = v => `均值 ${fmt(mean(v))}，标准差 ${fmt(sd(v))}，偏度 <b>${fmt(sk(v))}</b>`; return [{ v: X, l, n: "原始", say: `原始特征右偏严重：${S(X)}。` }, { v: Y, l, n: `λ = ${l}`, say: `${l === 1 ? "λ=1 时什么也不变。" : l < 1 ? "λ<1 压缩右尾、拉长左侧。" : "λ>1 拉长右尾。"}${S(Y)}。只有这一步能改变偏度。` }, { v: G, l, n: `γ = ${g}`, say: `乘以 γ：${S(G)}。` }, { v: B, l, n: `β = ${b}`, hold: 3500, say: `加上 β：${S(B)}。λ=1、γ=1、β=0 时等于不调制，所以训练可以<b>从“什么都不改”开始</b>。` }]; },
+  draw(g, s) { const lo = -4, hi = 5, n = 45, H = v => { const h = new Array(n).fill(0); v.forEach(x => { const k = Math.floor((x - lo) / (hi - lo) * n); if (k >= 0 && k < n) h[k]++; }); return h; }, a = H(X), b = H(s.v), m = Math.max(...a, ...b), A = g.axes({ x: 16, y: 34, w: g.W - 32, h: 170, xd: [lo, hi], yd: [0, m], xt: [-4, -2, 0, 2, 4], title: s.n }), w = A.w / n; a.forEach((v, i) => g.rect(A.x + i * w, A.Y(v), w - 1, A.Y(0) - A.Y(v), "soft", .25)); b.forEach((v, i) => g.rect(A.x + i * w, A.Y(v), w - 1, A.Y(0) - A.Y(v), "b", .65)); const B = g.axes({ x: 16, y: 244, w: g.W - 32, h: 56, xd: [-2, 4], yd: [-3, 4], title: "变换曲线（λ）" }), P = []; for (let x = -2; x <= 4; x += .1) P.push([B.X(x), B.Y(Math.max(-3, Math.min(4, yj(x, s.l))))]); g.line([[B.X(-2), B.Y(-2)], [B.X(4), B.Y(4)]], "line", 1.5); g.line(P, "b", 2.5); }
+});
+</script>
+</body>
+</html>

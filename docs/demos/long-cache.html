@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>把用户部分算一次</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo;
+Demo.mount({
+  title: "候选共用一份缓存",
+  lead: "线上要给同一位用户的很多候选打分。因果掩码规定历史看不到候选，所以历史那部分的结果对所有候选都一样。",
+  legend: [["a", "用户历史的计算"], ["b", "候选自己的计算"]],
+  controls: [{ id: "n", label: "历史 Token 数", min: 64, max: 1024, step: 64, value: 512 }, { id: "q", label: "查询数", min: 16, max: 256, step: 16, value: 96 }, { id: "c", label: "候选数", min: 10, max: 1000, step: 10, value: 300 }], height: 300, hold: 1500,
+  frames({ n, q, c }) { const Q = Math.min(q, n), user = Q * n + Q * Q, one = n + Q + 2, full = c * (user + one), cache = user + c * one, D = [1, Math.ceil(c / 4), Math.ceil(c / 2), c]; return D.map((d, i) => ({ d, c, user, one, a: d * (user + one), b: user + d * one, M: full, hold: i === 3 ? 3800 : undefined, say: `已打分 <b>${d}</b> 个候选。不缓存：每个候选都把历史重算一遍，累计 ${fmt(d * (user + one) / 1e6, 1)} 百万格。缓存：历史只算一次，累计 <b>${fmt((user + d * one) / 1e6, 1)}</b> 百万格。${i === 3 ? `总量是原来的 <b>1/${fmt(full / cache, 0)}</b>。若让历史看到候选，这份缓存就失效了。` : ""}` })); },
+  draw(g, s, p, t) { const L = g.W - 30, v = (a, b) => Demo.lerp(a, b, t); [["每个候选都重算", v(p.a, s.a), v(p.d, s.d) * s.user], ["历史只算一次", v(p.b, s.b), s.user]].forEach(([n, tot, u], i) => { const y = 40 + i * 90; g.text(n, 14, y - 14, { bold: true }); g.rect(14, y, L, 34, "shade", 1, 5); g.rect(14, y, Math.max(2, L * tot / s.M), 34, "b", .85, 5); g.rect(14, y, Math.max(1, L * u / s.M), 34, "a", .85, 5); }); const w = Math.min(14, L / 50); g.text(`候选 ${s.d} / ${s.c}`, 14, 218, { bold: true, size: 12 }); for (let i = 0; i < 50; i++) g.rect(14 + i * w, 232, w - 2, 22, i < s.d / s.c * 50 ? "b" : "line", .8, 2); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一张随时间推进的概率面</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, L = 60, H = 24, q = rng(13), E = Array.from({ length: L + H }, () => q.n());
+Demo.mount({
+  title: "越接近事件，概率面越早变亮",
+  lead: "一台设备从某天起缓慢衰退，跌破阈值时出事。这里用一条简单规则代替神经网络，在每个时刻给出未来 1 到 24 步内出事的概率。横轴是现在的时刻，纵轴是往前看多远。",
+  legend: [["ink", "观测到的指标"], ["b", "预测概率高"], ["c", "真实边界：事件就在这一步"]],
+  controls: [{ id: "s", label: "开始衰退", min: 5, max: 40, step: 5, value: 20 }, { id: "r", label: "衰退速度", min: .02, max: .08, step: .01, value: .03 }, { id: "n", label: "观测噪声", min: 0, max: .5, step: .05, value: .15 }], height: 370, hold: 160, tween: 90,
+  frames({ s, r, n }) { const h = t => Math.max(0, (t - s) * r), T = Math.ceil(s + 1 / r), O = E.map((e, t) => 1 - h(t) + n * e), Z = []; for (let t = 0; t < Math.min(L, T); t++) { const W = O.slice(Math.max(0, t - 7), t + 1), m = W.reduce((a, b) => a + b, 0) / W.length, dg = Math.max(0, 1 - m), lag = (W.length - 1) / 2 * r * (dg > .05 ? 1 : 0); let S = 1; Z.push(Array.from({ length: H }, (_, k) => { const f = dg + lag + (dg > .05 ? r * (k + 1) : r * .25 * (k + 1)), l = 1 / (1 + Math.exp(-(f - 1.02) / .05)) * .75; S *= 1 - l; return 1 - S; })); } const w = Z.findIndex(p => p[11] > .5), F = []; for (let t = 0; t < Z.length; t += 2) F.push(t); if (F.at(-1) !== Z.length - 1) F.push(Z.length - 1); return F.map((t, i) => ({ t, O, Z, T, hold: i === F.length - 1 ? 3800 : undefined, say: `时刻 <b>${t}</b>：未来 6 步内出事的概率 ${fmt(Z[t][5])}，12 步内 <b>${fmt(Z[t][11])}</b>，24 步内 ${fmt(Z[t][23])}。${i === F.length - 1 ? T >= L + 1 ? "这段时间内没有出事。" : `事件发生在第 ${T} 步。“12 步内”的概率在第 <b>${w}</b> 步首次过半，提前了 <b>${T - w}</b> 步。` : ""}` })); },
+  draw(g, s) { const w = g.W - 56, A = g.axes({ x: 40, y: 28, w, h: 90, xd: [0, L], yd: [-.6, 1.8], yt: [0, 1], title: "指标" }); g.line([[40, A.Y(0)], [40 + w, A.Y(0)]], "b", 1.2, [4, 4]); g.line(s.O.slice(0, s.t + 1).map((v, i) => [A.X(i), A.Y(v)]), "ink", 1.8); const B = g.axes({ x: 40, y: 156, w, h: 180, xd: [0, L], yd: [0, H], yt: [0, 12, 24], xt: [0, 20, 40, 60], title: "未来 k 步内出事的概率", xl: "" }), c = w / L, r = 180 / H; for (let t = 0; t <= s.t; t++) s.Z[t].forEach((p, k) => g.rect(B.X(t), B.Y(k + 1), c + .3, r + .3, "b", p)); const P = []; for (let k = 0; k <= H; k++) if (s.T - k >= 0 && s.T - k <= L) P.push([B.X(s.T - k), B.Y(k)]); if (P.length > 1) g.line(P, "c", 2.5); }
+});
+</script>
+</body>
+</html>

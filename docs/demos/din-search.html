@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>从一万条历史里挑一百条</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, T = 2000, names = ["服饰", "数码", "食品", "图书", "运动", "家居"];
+Demo.mount({
+  title: "先检索，再精算",
+  lead: "每一格是一次历史行为，左上最早，右下最近。候选商品属于“运动”。看三种挑法各能找回多少条相关行为。",
+  legend: [["line", "其他类目"], ["a", "与候选同类目"], ["b", "被选中"]],
+  controls: [{ id: "k", label: "最多挑几条", min: 20, max: 300, step: 20, value: 100 }, { id: "gap", label: "多久没买运动用品", min: 0, max: 1500, step: 100, value: 600 }], height: W => Math.ceil(T / Math.floor((W - 16) / 9)) * 9 + 40, hold: 1900,
+  frames({ k, gap }) { const q = rng(5), H = Array.from({ length: T }, (_, i) => i < T - gap && q.u() < .07 ? 4 : [0, 1, 2, 3, 5][Math.floor(q.u() * 5)]), R = H.map((h, i) => h === 4 ? i : -1).filter(i => i >= 0), F = (sel, say, hold) => { const S = new Set(sel), hit = R.filter(i => S.has(i)).length; return { H, S, hold, say: say(hit, sel.length) }; }; return [F([], () => `${T} 条历史里有 <b>${R.length}</b> 条与候选相关，散落在各处。逐条做注意力要算 ${T} 次。`), F(Array.from({ length: k }, (_, i) => T - k + i), h => `<b>只看最近 ${k} 条</b>：找回 ${h} 条，占 ${fmt(h / R.length * 100, 0)}%。${h ? "" : "最近没买过运动用品，兴趣就像不存在一样。"}`), F(R.slice(-k), (h, n) => `<b>按类目检索</b>：直接查“用户 → 类目 → 行为列表”，取最近 ${n} 条，<b>全部相关</b>，找回 ${fmt(h / R.length * 100, 0)}%。后面的精排只需算 ${n} 次，是原来的 1/${fmt(T / n, 0)}。`, 3800)]; },
+  draw(g, s) { const c = Math.floor((g.W - 16) / 9); g.text(`${T} 条历史行为`, 8, 12, { bold: true }); s.H.forEach((h, i) => { const x = 8 + i % c * 9, y = 26 + Math.floor(i / c) * 9; g.rect(x, y, 8, 8, s.S.has(i) ? "b" : h === 4 ? "a" : "line", s.S.has(i) && h !== 4 ? .35 : 1, 1); }); }
+});
+</script>
+</body>
+</html>

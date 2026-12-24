@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>交叉熵与负采样各在推谁</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, n = 12, P = [.28, .2, .14, .1, .08, .06, .05, .03, .02, .02, .01, .01], pick = q => { let u = q.u(); for (let i = 0; i < n; i++) if ((u -= P[i]) < 0) return i; return n - 1; }, sig = v => 1 / (1 + Math.exp(-v));
+function sim(kind, k, lr, T) { const q = rng(3), s = new Array(n).fill(0), out = [[...s]]; for (let t = 0; t < T; t++) { const y = pick(q); if (kind === "ce") { const m = Math.max(...s), e = s.map(v => Math.exp(v - m)), Z = e.reduce((a, b) => a + b, 0); s.forEach((_, i) => s[i] -= lr * (e[i] / Z - (i === y))); } else { s[y] += lr * (1 - sig(s[y])); for (let j = 0; j < k; j++) { let c = Math.floor(q.u() * (n - 1)); if (c >= y) c++; s[c] -= lr * sig(s[c]); } } out.push([...s]); } return out; }
+Demo.mount({
+  title: "一次训练，哪些商品的分数会动",
+  lead: "12 件商品，直接对分数做随机梯度下降，没有神经网络。左边是交叉熵，右边是负采样的二元交叉熵。",
+  legend: [["ink", "真实概率"], ["a", "交叉熵"], ["b", "负采样 BCE"]],
+  controls: [{ id: "k", label: "每次几个负样本", min: 1, max: 11, step: 1, value: 1 }, { id: "lr", label: "步长", min: .02, max: .3, step: .02, value: .1 }], height: 330, hold: 900, tween: 400,
+  frames({ k, lr }) { const T = [0, 1, 10, 50, 200, 1000, 4000], A = sim("ce", 0, lr, 4000), B = sim("bce", k, lr, 4000); return T.map((t, i) => { const e = A[t].map(Math.exp), Z = e.reduce((a, b) => a + b, 0), a = e.map(v => v / Z), b = B[t].map(sig), err = v => v.reduce((s, x, i) => s + Math.abs(x - P[i]), 0) / 2; return { t, a, b, hold: i === T.length - 1 ? 3500 : undefined, say: `第 ${t} 步。${t === 1 ? `交叉熵一步推动了<b>全部 12 件</b>，负采样只动了 <b>${1 + k}</b> 件。` : t === 0 ? "起点：所有分数为 0。" : `概率之和：交叉熵 <b>1.00</b>，负采样 <b>${fmt(b.reduce((x, y) => x + y, 0))}</b>。与真实概率的总偏差：${fmt(err(a))} 对 ${fmt(err(b))}。`}${i === T.length - 1 ? `${b.reduce((x, y) => x + y, 0) > 1.3 ? "两边的<b>排序</b>都大致正确，但负采样给出的数不能直接当概率用。" : "负样本多到接近全部商品时，负采样也校准了。"}` : ""}` }; }); },
+  draw(g, s, p, t) { const w = (g.W - 90) / 2; [["交叉熵", s.a, p.a, "a", 34], ["负采样 BCE", s.b, p.b, "b", 74 + w]].forEach(([n0, v, u, c, x]) => { const A = g.axes({ x, y: 34, w, h: 250, xd: [0, n], yd: [0, 1], yt: [0, .5, 1], title: n0 }), W = w / n; v.forEach((q, i) => { const z = Demo.lerp(u[i], q, t); g.rect(A.X(i) + 1, A.Y(z), W - 2, A.Y(0) - A.Y(z), c, .6, 2); g.line([[A.X(i), A.Y(P[i])], [A.X(i) + W, A.Y(P[i])]], "ink", 2); }); }); g.text(`第 ${s.t} 步`, g.W / 2, 310, { align: "center", c: "soft" }); }
+});
+</script>
+</body>
+</html>

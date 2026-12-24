@@ -38,14 +38,19 @@ flowchart LR
         IT["iTransformer"]
         FM["TimesFM / Moirai<br/>Chronos / Toto"]
         TX["TiRex"]
+        DL["DLinear"]
     end
     subgraph TB["表格"]
         NE["PLE / PLR"]
+        FT["FT-Transformer"]
         TM["TabM"]
         PF["TabPFN"]
         TI["TabICL"]
     end
     subgraph U["用户行为"]
+        SR["SASRec"]
+        DI["DIN → SIM → TWIN"]
+        LO["LONGER → HyFormer"]
         HS["HSTU"]
         NU["NuFormer"]
         PN["PinnerFormer"]
@@ -55,10 +60,15 @@ flowchart LR
     subgraph S["自监督与世界模型"]
         TJ["T-JEPA"]
         LJ["LeJEPA / SIGReg"]
+        HE["HEPA"]
         LW["LeWorldModel"]
         DR["DreamerV3 / TD-MPC2"]
     end
-    TR --> PT & IT & PF & HS & PN
+    TR --> PT & IT & PF & HS & PN & SR & FT
+    DL -.->|"质疑后的回应"| PT
+    FT --> NE
+    SR -.-> HS
+    DI -.->|"端到端取代两阶段"| LO
     PT --> FM
     LA -.-> TX
     LA --> NU
@@ -70,7 +80,7 @@ flowchart LR
     SSL --> CO & TJ
     PN -.->|"预测一段未来"| TP
     TJ -.->|"换一种防坍塌"| LJ
-    LJ --> LW
+    LJ --> LW & HE
     DR -.->|"潜空间推演"| LW
 ```
 
@@ -97,11 +107,14 @@ flowchart TB
     PT --> TX["TimeXer 2024<br/>两者兼用"]
     IT --> TX
     Q1 -->|"不用注意力"| ML["TimeMixer 2024<br/>TTM 2024"]
+    Q1 -->|"一层线性"| DL["DLinear 2022"]
+    DL -.->|"基线"| PT
     PT --> Q2{"怎么输出未来"}
     Q2 -->|"逐段续写"| TF["TimesFM 2024"]
     Q2 -->|"混合分布"| MO["Moirai 2024"]
     Q2 -->|"占位 + 分位数"| CH["Chronos-2"]
     Q2 -->|"连续块掩码 + 分位数"| TO["TiRex 2025<br/>Toto 2.0 2026"]
+    CL["任务是给整段序列分类"] --> RK["Rocket 2019 → MiniRocket 2020<br/>Hydra 2022"]
 ```
 
 ### 3. 表格学习：三条追赶提升树的路
@@ -111,11 +124,12 @@ flowchart TB
     G["对手：GBDT"] --> A["补输入<br/>让网络看得见阈值"]
     G --> B["补集成<br/>让单网有多份意见"]
     G --> C["补参照<br/>让模型参考其他样本"]
-    A --> A1["PLE / PLR 2022"] --> A2["RealMLP 2024"]
+    A --> A0["FT-Transformer 2021<br/>一列一个 Token"] --> A1["PLE / PLR 2022"] --> A2["RealMLP 2024"]
     B --> B1["BatchEnsemble 2020"] --> B2["TabM 2025"]
     A1 --> B2
     C --> C1["ModernNCA 2025<br/>每个数据集训练"]
     C --> C2["TabPFN 2022–2026<br/>合成先验，免训练"] --> C3["TabICL 2025<br/>先压行，再比较"]
+    G --> D["补时间<br/>让模型知道现在是何时"] --> D1["时间切分、时间嵌入 2025"] --> D2["特征调制 2025"]
 ```
 
 ### 4. 用户行为：改结构、改目标、改条件
@@ -124,6 +138,9 @@ flowchart TB
 flowchart LR
     U["用户事件流"] --> S["改结构"]
     U --> O["改目标"]
+    U --> B0["起点"]
+    B0 --> B1["GRU4Rec 2015 → SASRec 2018<br/>BERT4Rec 2019<br/>预测下一个"]
+    B0 --> B2["DIN 2017 → SIM 2020 → TWIN 2023<br/>带着候选读历史"]
     U --> C["改条件"]
     U --> P["改范式与规模"]
     S --> S1["HSTU 2024 → ULTRA-HSTU 2026"]
@@ -131,6 +148,8 @@ flowchart LR
     S --> S3["OneTrans 2025"]
     S --> S4["FAT 2025"]
     S --> S5["NuFormer 2.0 2026"]
+    S --> S6["LONGER 2025 → HyFormer 2026"]
+    B2 -.-> S6
     O --> O1["CoLES 2022 → MLEM 2024<br/>区分用户"]
     O --> O2["PinnerFormer 2022<br/>未来一段时间"]
     O --> O3["TAPES 2026<br/>先挑目标再联合预测"]
@@ -152,6 +171,7 @@ flowchart LR
     J --> T["T-JEPA 2025<br/>EMA + REG"]
     J --> MT["MTS-JEPA 2026<br/>EMA + 码本 + 重建"]
     J --> L["LeJEPA 2025<br/>SIGReg，不需要 EMA"]
+    L --> HP["HEPA 2026<br/>预测未来表示<br/>输出事件概率曲线"]
 ```
 
 ### 6. 世界模型与分布目标
@@ -183,12 +203,13 @@ flowchart TB
 ```mermaid
 timeline
     title 从通用构件到用户行为基础模型
-    2017 – 2020 : Transformer : DeepHit : BatchEnsemble
-    2022 : PinnerFormer : CoLES : PLE 与 PLR : TabPFN v1 : LP-FT : RevIN
-    2023 : PatchTST : TimeMAE : DreamerV3 : SAN
+    2015 – 2020 : GRU4Rec : Transformer : DIN : SASRec : BERT4Rec : DeepHit : BatchEnsemble : SIM : MiniRocket
+    2021 : FT-Transformer
+    2022 : PinnerFormer : CoLES : PLE 与 PLR : TabPFN v1 : LP-FT : RevIN : DLinear : Hydra
+    2023 : PatchTST : TimeMAE : DreamerV3 : SAN : TWIN : gSASRec
     2024 : iTransformer : TimesFM : Moirai : HSTU : TD-MPC2 : HL-Gauss : RealMLP
-    2025 : TabM : TabICL : T-JEPA : LUM : RankMixer : OneTrans : LeJEPA
-    2026 : LeWorldModel : Toto 2.0 : LAIN : TAPES : NuFormer 2.0
+    2025 : TabM : TabICL : T-JEPA : LUM : RankMixer : OneTrans : LeJEPA : LONGER : 时间漂移与特征调制
+    2026 : LeWorldModel : Toto 2.0 : LAIN : TAPES : NuFormer 2.0 : HyFormer : HEPA
 ```
 
 ## 五、与 panel-lab 八个假设的对应
@@ -219,7 +240,7 @@ timeline
 | TabArena 证实了按时间切分的结论 | 按时间切分的结论来自 **TabReD**（arXiv:2406.19380）。TabArena（arXiv:2506.16791）明确排除了带时间依赖的数据 |
 | CoLES / EBES 的 R² 引用 arXiv:2603.15713 | 该论文研究的是事件序列的嵌入感知特征发现，其中测得 CoLES 时间动态 R² 约 0.33；读到的部分未提及 EBES |
 
-**核对范围**：基础构件一族的 XGBoost、LightGBM、CatBoost、Transformer、Gated DeltaNet、BatchEnsemble、MAE、I-JEPA 均对照过论文，其中 XGBoost、LightGBM 与 scikit-learn 提升树的手写实现和官方库逐点比对过。时间序列一族的 PatchTST、iTransformer、TimeMixer、TimeXer、TTM、Moirai、TimesFM 1.0、Chronos、Chronos-2、TiRex 逐节查阅过正文、消融和附录，但只画成曲线、没有给出数字的结果无法核对；Toto 2.0 的长跨度稳定性一节之后（含讨论部分）没有读到。同族还对照过 7 个 Python 包的源码：neuralforecast、granite-tsfm、uni2ts、timesfm、chronos-forecasting、tirex-ts、toto-ts（只含 1.0 的结构）和它们的默认参数；TimesFM 3.0、Chronos-3 和 Moirai 2.0 没有找到论文，结构描述只依据源码与模型页。TabM、TabICL、PinnerFormer、ULTRA-HSTU、LUM、GTS-LUM、NuFormer、TAPES、RankMixer、OneTrans、FAT、LAIN、TIN/TdPE、Densing Law、TimeMAE、TimeDART、T-JEPA、MTS-JEPA、LeWorldModel、Local Redundancy、SAN、LP-FT、Shrink-and-Perturb 对照过论文正文（少数长文只读到前面大部分）。LeJEPA、LLaTTE、SUM、OneRec、PinRec 只对照过摘要。其余算法依据通行认识和调研地图撰写，附有原文链接，尚未逐条核对。
+**核对范围**：基础构件一族的 XGBoost、LightGBM、CatBoost、Transformer、Gated DeltaNet、BatchEnsemble、MAE、I-JEPA 均对照过论文，其中 XGBoost、LightGBM 与 scikit-learn 提升树的手写实现和官方库逐点比对过。时间序列一族的 PatchTST、iTransformer、TimeMixer、TimeXer、TTM、Moirai、TimesFM 1.0、Chronos、Chronos-2、TiRex 逐节查阅过正文、消融和附录，但只画成曲线、没有给出数字的结果无法核对；Toto 2.0 的长跨度稳定性一节之后（含讨论部分）没有读到。同族还对照过 7 个 Python 包的源码：neuralforecast、granite-tsfm、uni2ts、timesfm、chronos-forecasting、tirex-ts、toto-ts（只含 1.0 的结构）和它们的默认参数；TimesFM 3.0、Chronos-3 和 Moirai 2.0 没有找到论文，结构描述只依据源码与模型页。TabM、TabICL、PinnerFormer、ULTRA-HSTU、LUM、GTS-LUM、NuFormer、TAPES、RankMixer、OneTrans、FAT、LAIN、TIN/TdPE、Densing Law、TimeMAE、TimeDART、T-JEPA、MTS-JEPA、LeWorldModel、Local Redundancy、SAN、LP-FT、Shrink-and-Perturb 对照过论文正文（少数长文只读到前面大部分）。LeJEPA、LLaTTE、SUM、OneRec、PinRec 只对照过摘要。2026 年 12 月补充的 8 篇（MiniRocket 与 Hydra、DLinear、FT-Transformer、时间漂移、SASRec 主线、DIN → SIM → TWIN、LONGER 与 HyFormer、HEPA）均对照过论文正文，其中 TWIN 和 HyFormer 的线上实验数字没有读到，文中未引用。其余算法依据通行认识和调研地图撰写，附有原文链接，尚未逐条核对。
 
 **未单独成篇**：Sundial、Time-MoE、ContiFormer、Neural Hawkes 等在调研地图中只被简要提及；TabReD、TabArena、EBES 是评测基准而不是算法。
 

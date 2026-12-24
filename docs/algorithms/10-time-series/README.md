@@ -1,6 +1,8 @@
 # 时间序列：从“一个模型一份数据”到“一个模型预测一切”
 
-这一族的 10 篇分成两段。前 5 篇回答“一份数据上怎样预测得更准”，后 5 篇回答“怎样训练一个模型，直接用到没见过的数据上”。
+这一族共 12 篇。主体的 10 篇分成两段，前 5 篇回答“一份数据上怎样预测得更准”，后 5 篇回答“怎样训练一个模型，直接用到没见过的数据上”。
+
+另外两篇是对照：[DLinear](dlinear.md) 用一层线性检验复杂模型是否真的有用；[MiniRocket 与 Hydra](minirocket.md) 处理另一类任务，给整段序列判类别。
 
 ## 五个必答题
 
@@ -18,6 +20,8 @@
 
 | 模型 | 骨干 | Token | 跨变量 | 输出 | 能否零样本 |
 | --- | --- | --- | --- | --- | --- |
+| [MiniRocket 与 Hydra](minirocket.md) | 固定卷积 + 线性分类 | 无 | 随机组合通道 | 类别 | 否 |
+| [DLinear](dlinear.md) | 线性层 | 无 | 无 | 点 | 否 |
 | [PatchTST](patchtst.md) | Transformer | 时间段 | 无 | 点 | 否 |
 | [iTransformer](itransformer.md) | Transformer | 变量 | 注意力 | 点 | 否 |
 | [TimeMixer](timemixer.md) | MLP | 多尺度序列 | 可选 | 点 | 否 |

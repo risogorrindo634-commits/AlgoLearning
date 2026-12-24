@@ -125,6 +125,33 @@
    "name": "时间序列",
    "items": [
     {
+     "id": "algorithms/10-time-series/minirocket",
+     "title": "MiniRocket 与 Hydra：不训练的卷积特征",
+     "short": "MiniRocket 与 Hydra",
+     "summary": "用几千个固定卷积把序列变成一行特征，再训练一个线性分类器，几分钟就能得到接近最强水平的时间序列分类结果。",
+     "time": "Rocket 2019；MiniRocket 2020；Hydra 2022",
+     "year": 2019,
+     "related": [
+      "algorithms/10-time-series/ttm",
+      "algorithms/00-foundations/gbdt",
+      "algorithms/20-tabular/tabpfn",
+      "algorithms/40-self-supervised/timemae"
+     ]
+    },
+    {
+     "id": "algorithms/10-time-series/dlinear",
+     "title": "DLinear：一层线性，检验你是否真的需要 Transformer",
+     "short": "DLinear",
+     "summary": "把历史拆成趋势和季节，各用一个线性层直接写出未来，就胜过了当时的一批长期预测 Transformer。",
+     "time": "2022，AAAI 2023",
+     "year": 2022,
+     "related": [
+      "algorithms/10-time-series/timemixer",
+      "algorithms/10-time-series/ttm",
+      "algorithms/10-time-series/patchtst"
+     ]
+    },
+    {
      "id": "algorithms/10-time-series/patchtst",
      "title": "PatchTST：把时间序列切成“词”",
      "short": "PatchTST",
@@ -267,6 +294,22 @@
      ]
     },
     {
+     "id": "algorithms/20-tabular/ft-transformer",
+     "title": "FT-Transformer：把每一列变成一个 Token",
+     "short": "FT-Transformer",
+     "summary": "给每个特征一个自己的方向向量，把一行表格变成一句话，再用标准 Transformer 学特征之间的关系。",
+     "time": "2021，NeurIPS 2021",
+     "year": 2021,
+     "related": [
+      "algorithms/00-foundations/transformer",
+      "algorithms/20-tabular/numerical-embeddings",
+      "algorithms/40-self-supervised/t-jepa",
+      "algorithms/30-user-behavior/fat",
+      "algorithms/20-tabular/tabpfn",
+      "algorithms/20-tabular/tabm"
+     ]
+    },
+    {
      "id": "algorithms/20-tabular/realmlp",
      "title": "RealMLP：把细节做对的 MLP",
      "short": "RealMLP",
@@ -324,6 +367,20 @@
      "related": [
       "algorithms/20-tabular/tabpfn"
      ]
+    },
+    {
+     "id": "algorithms/20-tabular/temporal-shift",
+     "title": "时间漂移下的表格学习：切分、时间嵌入与特征调制",
+     "short": "时间漂移下的表格学习",
+     "summary": "数据的含义会随时间改变。先把训练和验证切对，再让模型知道“现在是什么时候”，并据此重新解释每个特征。",
+     "time": "时间切分与时间嵌入 2025；特征调制 2025，NeurIPS 2025",
+     "year": 2025,
+     "related": [
+      "algorithms/60-optimization-transfer/revin-san",
+      "algorithms/60-optimization-transfer/sample-age",
+      "algorithms/20-tabular/tabm",
+      "algorithms/20-tabular/realmlp"
+     ]
     }
    ]
   },
@@ -331,6 +388,50 @@
    "id": "algorithms/30-user-behavior",
    "name": "用户行为",
    "items": [
+    {
+     "id": "algorithms/30-user-behavior/sasrec",
+     "title": "SASRec 主线：从 GRU4Rec 到 BERT4Rec",
+     "short": "SASRec 主线",
+     "summary": "把一个人的行为当成一句话，让模型不断回答“下一个会是什么”。",
+     "time": "GRU4Rec 2015；SASRec 2018；BERT4Rec 2019；gSASRec 2023",
+     "year": 2015,
+     "related": [
+      "algorithms/00-foundations/transformer",
+      "algorithms/00-foundations/ssl-paradigms",
+      "algorithms/30-user-behavior/hstu",
+      "algorithms/30-user-behavior/pinnerformer",
+      "algorithms/30-user-behavior/generative-rec"
+     ]
+    },
+    {
+     "id": "algorithms/30-user-behavior/din-sim",
+     "title": "DIN → SIM → TWIN：带着候选去读历史",
+     "short": "DIN → SIM → TWIN",
+     "summary": "不要先把历史压成一个固定向量，而是拿着候选商品回头问：你过去的哪些行为和它有关？",
+     "time": "DIN 2017；SIM 2020；TWIN 2023",
+     "year": 2017,
+     "related": [
+      "algorithms/30-user-behavior/sasrec",
+      "algorithms/30-user-behavior/hstu",
+      "algorithms/30-user-behavior/lum",
+      "algorithms/30-user-behavior/longer-hyformer"
+     ]
+    },
+    {
+     "id": "algorithms/30-user-behavior/longer-hyformer",
+     "title": "LONGER 与 HyFormer：端到端读完几千条历史",
+     "short": "LONGER 与 HyFormer",
+     "summary": "不再分两阶段检索，而是用“合并、少量查询、缓存”把长序列 Transformer 的成本压到能上线，再让序列与特征边读边混。",
+     "time": "LONGER 2025；HyFormer 2026",
+     "year": 2025,
+     "related": [
+      "algorithms/30-user-behavior/din-sim",
+      "algorithms/30-user-behavior/sasrec",
+      "algorithms/30-user-behavior/rankmixer",
+      "algorithms/30-user-behavior/onetrans",
+      "algorithms/30-user-behavior/scaling-laws"
+     ]
+    },
     {
      "id": "algorithms/30-user-behavior/pinnerformer",
      "title": "PinnerFormer：预测未来 28 天而非下一步",
@@ -561,6 +662,20 @@
       "algorithms/40-self-supervised/t-jepa",
       "algorithms/40-self-supervised/mts-jepa"
      ]
+    },
+    {
+     "id": "algorithms/40-self-supervised/hepa",
+     "title": "HEPA：预训练一个“往前看”的模型，再预测事件何时发生",
+     "short": "HEPA",
+     "summary": "先用无标签数据学会“过了 Δt 之后表示会变成什么”，再把这个预测器微调成一条不会倒退的事件概率曲线。",
+     "time": "2026",
+     "year": 2026,
+     "related": [
+      "algorithms/40-self-supervised/lejepa",
+      "algorithms/40-self-supervised/mts-jepa",
+      "algorithms/60-optimization-transfer/deephit",
+      "algorithms/50-world-models/leworldmodel"
+     ]
     }
    ]
   },
@@ -730,6 +845,8 @@
   {
    "goal": "弄懂用户行为建模的结构和目标",
    "steps": [
+    "algorithms/30-user-behavior/sasrec",
+    "algorithms/30-user-behavior/din-sim",
     "algorithms/30-user-behavior/hstu",
     "algorithms/30-user-behavior/pinnerformer",
     "algorithms/30-user-behavior/tapes",

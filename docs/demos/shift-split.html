@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>训练集该留到哪一天</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, W = 60, q = rng(17), D = Array.from({ length: W }, () => Array.from({ length: 80 }, () => [q.n(), q.u()]));
+Demo.mount({
+  title: "划分方式决定训练数据有多旧",
+  lead: "共 60 周，最后 12 周是测试期。规律随时间移动。用训练周求出最佳阈值，再到测试期检查准确率。",
+  legend: [["a", "训练"], ["c", "验证"], ["b", "测试"], ["line", "没有用上"]],
+  controls: [{ id: "v", label: "规律每周移动", min: 0, max: .1, step: .01, value: .05 }, { id: "n", label: "训练周数", min: 12, max: 36, step: 4, value: 28 }], height: 300, hold: 1700,
+  frames({ v, n }) { const fit = w => { let b = [0, 0]; for (let t = -2; t < 6; t += .05) { let c = 0, m = 0; w.forEach(k => D[k].forEach(([z, u]) => { const x = z * 1.2 + v * k; c += (x > t) === ((z > .3) !== (u < .05)); m++; })); if (c > b[1]) b = [t, c]; } return b[0]; }, acc = t => { let c = 0, m = 0; for (let k = 48; k < 60; k++) D[k].forEach(([z, u]) => { c += (z * 1.2 + v * k > t) === ((z > .3) !== (u < .05)); m++; }); return c / m; }, R = (a, b) => Array.from({ length: Math.max(0, b - a) }, (_, i) => a + i), F = [["常见做法：验证夹在中间", R(36 - n, 36), R(36, 48), "训练数据离测试期隔着 12 周。"], ["改进：训练紧贴测试，验证放在前面", R(48 - n, 48), R(Math.max(0, 48 - n - 12), 48 - n), "训练一直用到最后一天。验证期换到前面，与训练期的间隔仍与测试期相同。"], ["随机抽取验证", R(48 - n, 48).filter(k => k % 4), R(48 - n, 48).filter(k => !(k % 4)), "训练同样很新，但验证集与训练集混在一起，选参数时结果起伏更大。"]].map(([t, a, b, say]) => { const th = fit(a); return { t, a: new Set(a), b: new Set(b), th, acc: acc(th), s: say }; }); return F.map((f, i) => ({ F, i, hold: i === 2 ? 3800 : undefined, say: `<b>${f.t}</b>。${f.s}学到的阈值 ${fmt(f.th)}，测试准确率 <b>${fmt(f.acc * 100, 1)}%</b>。${i === 2 && v === 0 ? "规律不移动时，三种划分没有差别。" : ""}` })); },
+  draw(g, s) { const w = (g.W - 20) / W; s.F.slice(0, s.i + 1).forEach((f, r) => { const y = 34 + r * 90; g.text(f.t, 10, y - 14, { bold: r === s.i, size: 13 }); for (let k = 0; k < W; k++) g.rect(10 + k * w, y, w - 1, 26, k >= 48 ? "b" : f.a.has(k) ? "a" : f.b.has(k) ? "c" : "line", .85, 2); g.rect(10, y + 34, (g.W - 90) * f.acc, 12, "ink", .75, 3); g.text(`${fmt(f.acc * 100, 1)}%`, 16 + (g.W - 90) * f.acc, y + 40, { size: 12, bold: true }); }); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DLinear：先拆开，再各乘一个矩阵</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="series.js"></script>
+<script>
+const { rng, fmt } = Demo, { ridge, apply } = Series, T = 72, H = 24, q = rng(3), n = 900, lv = (() => { let v = 0; return Array.from({ length: n }, () => v += q.n() * .05); })(), X = lv.map((v, t) => v + Math.sin(2 * Math.PI * t / 24) + .4 * Math.sin(2 * Math.PI * t / 12 + 1) + q.n() * .22), avg = (x, k) => x.map((_, i) => { let s = 0; for (let j = -(k - 1) / 2; j <= (k - 1) / 2; j++) s += x[Math.max(0, Math.min(x.length - 1, i + j))]; return s / k; }), mse = (a, b) => a.reduce((s, v, i) => s + (v - b[i]) ** 2, 0) / a.length;
+Demo.mount({
+  title: "DLinear 的一次预测",
+  lead: "历史 72 小时，预测 24 小时。滑动平均得到趋势，剩下的是季节。两部分各用一个线性层，相加就是答案。权重在网页里现场求解。",
+  legend: [["ink", "历史与真实未来"], ["a", "趋势"], ["c", "季节"], ["b", "预测"]],
+  controls: [{ id: "k", label: "滑动平均窗口", min: 3, max: 49, step: 2, value: 25 }, { id: "o", label: "预测起点", min: 0, max: 100, step: 4, value: 20 }], height: 390, hold: 1700,
+  frames({ k, o }) { const A = [], B = []; for (let i = 0; i + T + H < 700; i += 3) { const x = X.slice(i, i + T), t = avg(x, k); A.push([...t, ...x.map((v, j) => v - t[j]), 1]); B.push(X.slice(i + T, i + T + H)); } const W = ridge(A, B, 1), x = X.slice(720 + o, 720 + o + T), y = X.slice(720 + o + T, 720 + o + T + H), t = avg(x, k), s = x.map((v, j) => v - t[j]), z = x.map(() => 0), P = apply(W, [...t, ...s, 1]), Pt = apply(W, [...t, ...z, 1]), Ps = apply(W, [...z, ...s, 0]), S = { x, y, t, s, P, Pt, Ps }, sd = Math.sqrt(mse(s, s.map(() => 0))); return [{ ...S, k: 0, say: "原始历史：水平在漂移，上面叠着一天一次的起伏。" }, { ...S, k: 1, say: `窗口为 ${k} 的滑动平均得到<b>趋势</b>。${k < 13 ? "窗口比一天短，起伏混进了趋势。" : k > 23 && k < 27 ? "窗口约等于一天，起伏正好被抵消。" : ""}` }, { ...S, k: 2, say: `减去趋势，剩下<b>季节</b>，波动幅度 ${fmt(sd)}。` }, { ...S, k: 3, say: "两个线性层分别外推：趋势往前延伸，季节按时刻重复。" }, { ...S, k: 4, hold: 3500, say: `相加得到预测，误差 <b>${fmt(mse(P, y), 3)}</b>；直接重复昨天的误差是 ${fmt(mse(x.slice(-24), y), 3)}。把窗口从 3 拉到 49，误差变化并不大：<b>拆分只是换一种写法</b>。` }]; },
+  draw(g, s) { const w = g.W - 50, lo = Math.min(...s.x, ...s.y) - .3, hi = Math.max(...s.x, ...s.y) + .3, A = g.axes({ x: 36, y: 26, w, h: 200, xd: [0, T + H], yd: [lo, hi], title: "原始尺度" }), B = g.axes({ x: 36, y: 262, w, h: 100, xd: [0, T + H], yd: [-2, 2], yt: [0], xt: [0, 24, 48, 72], title: "季节部分" }), pl = (a, v, o, c, l, d) => g.line(v.map((q, i) => [a.X(i + o), a.Y(q)]), c, l, d); g.line([[A.X(T), 26], [A.X(T), 362]], "line", 2); pl(A, s.x, 0, "ink", 1.8); if (s.k >= 1) pl(A, s.t, 0, "a", 2.5); if (s.k >= 2) pl(B, s.s, 0, "c", 2); if (s.k >= 3) { pl(A, s.Pt, T, "a", 2.5, [5, 4]); pl(B, s.Ps, T, "c", 2, [5, 4]); } if (s.k >= 4) { pl(A, s.y, T, "ink", 1.5); pl(A, s.P, T, "b", 3); } }
+});
+</script>
+</body>
+</html>

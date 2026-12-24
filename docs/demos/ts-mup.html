@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>μP：宽度变了，学习率为什么不用变</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, WS = [16, 32, 64, 128, 256, 512], D = 8;
+/* 三层网络 f = v·relu(U·relu(Wx))，用 Adam 第一步（方向为梯度的符号）更新，精确计算输出改变了多少 */
+function probe(w, lr, mup, seed) {
+  const r = rng(seed), k = w / 16, x = Array.from({ length: D }, () => r.n()), W = Array.from({ length: w * D }, () => r.n() / Math.sqrt(D)), U = Array.from({ length: w * w }, () => r.n() / Math.sqrt(w)), v = Array.from({ length: w }, () => r.n() / Math.sqrt(w) / (mup ? Math.sqrt(k) : 1)), l2 = mup ? lr / k : lr, l3 = mup ? lr / k : lr;
+  const f = (W, U, v) => { const h = new Float64Array(w), q = new Float64Array(w); for (let i = 0; i < w; i++) { let s = 0; for (let j = 0; j < D; j++) s += W[i * D + j] * x[j]; h[i] = Math.max(0, s); } for (let i = 0; i < w; i++) { let s = 0; for (let j = 0; j < w; j++) s += U[i * w + j] * h[j]; q[i] = Math.max(0, s); } return [q.reduce((s, a, i) => s + a * v[i], 0), h, q]; }, [y, h, q] = f(W, U, v), gh = new Float64Array(w); for (let i = 0; i < w; i++) if (q[i] > 0) for (let j = 0; j < w; j++) gh[j] += v[i] * U[i * w + j];
+  const sg = Math.sign, W2 = W.map((a, n) => { const i = Math.floor(n / D); return a + (h[i] > 0 ? lr * sg(gh[i] * x[n % D]) : 0); }), U2 = U.map((a, n) => { const i = Math.floor(n / w); return a + (q[i] > 0 && h[n % w] > 0 ? l2 * sg(v[i]) : 0); }), v2 = v.map((a, i) => a + (q[i] > 0 ? l3 : 0)); return Math.abs(f(W2, U2, v2)[0] - y);
+}
+Demo.mount({
+  title: "同一个学习率，走一步，输出变了多少",
+  lead: "三层网络，宽度从 16 加到 512，做一步 Adam 更新，精确计算网络输出的改变量。改变量过大，训练就会发散。",
+  legend: [["b", "普通参数化"], ["a", "μP"]],
+  controls: [{ id: "e", label: "学习率", value: "0.01", options: [["0.003", "0.003"], ["0.01", "0.01"], ["0.03", "0.03"]] }], height: 330, hold: 1300,
+  frames({ e }) {
+    const lr = +e, out = WS.map(w => { let a = 0, b = 0; const R = w > 200 ? 6 : 20; for (let s = 0; s < R; s++) { a += probe(w, lr, false, s + 1) / R; b += probe(w, lr, true, s + 1) / R; } return { w, a, b }; });
+    return out.map((o, k) => ({ out, k, hold: k === 5 ? 3600 : undefined, say: `宽 ${o.w}：普通参数化一步改变 <b>${fmt(o.a, 2)}</b>，μP 改变 <b>${fmt(o.b, 2)}</b>。${k < 5 ? "" : `宽度放大 32 倍，普通参数化的改变量放大 <b>${fmt(o.a / out[0].a, 0)}</b> 倍，必须重新调小学习率；μP 只变为 ${fmt(o.b / out[0].b, 1)} 倍，小模型上选好的学习率可以直接用。`}` }));
+  },
+  draw(g, s) { const all = s.out.flatMap(o => [o.a, o.b]).map(Math.log10), lo = Math.floor(Math.min(...all) * 2) / 2 - .2, hi = Math.max(...all) + .3, yt = [-2, -1, 0, 1, 2, 3].filter(v => v > lo && v < hi), A = g.axes({ x: 50, y: 28, w: g.W - 70, h: 240, xd: [0, 5], yd: [lo, hi], title: "一步更新后输出的改变量（对数刻度）" }); yt.forEach(v => { g.line([[50, A.Y(v)], [g.W - 20, A.Y(v)]], "line", .8); g.text(10 ** v, 44, A.Y(v), { size: 11, align: "right", c: "soft" }); }); WS.forEach((n, i) => g.text(n, A.X(i), 286, { size: 11, align: "center", c: "soft" })); g.text("网络宽度", 50 + (g.W - 70) / 2, 310, { size: 12, align: "center", c: "soft" }); for (const [f, c] of [["a", "b"], ["b", "a"]]) { const p = s.out.slice(0, s.k + 1).map((o, i) => [A.X(i), A.Y(Math.log10(o[f]))]); g.line(p, c, 2.4); p.forEach(q => g.dot(...q, c, 5)); } }
+});
+</script>
+</body>
+</html>

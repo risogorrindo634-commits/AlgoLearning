@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>移动平均的窗口怎么选</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, T = 144, KS = [1, 5, 9, 13, 17, 21, 25, 29, 37, 49], gain = (k, p) => Math.abs(Math.sin(Math.PI * k / p) / (k * Math.sin(Math.PI / p)));
+Demo.mount({
+  title: "分解窗口 k：太短漏进季节，太长抹平趋势",
+  lead: "用长度为 k 的移动平均提取趋势，剩下的当作季节。逐步加大 k，看提取的趋势离真实趋势有多远。",
+  legend: [["line", "观测"], ["c", "真实趋势"], ["b", "提取的趋势"], ["a", "周期的残留比例"]],
+  controls: [{ id: "p", label: "真实周期", min: 6, max: 36, step: 6, value: 24 }, { id: "bend", label: "趋势弯曲程度", min: 0, max: 3, step: 1, value: 1 }, { id: "noise", label: "噪声", min: 0, max: .8, step: .2, value: .2 }], height: 380, hold: 1300,
+  frames({ p, bend, noise }) {
+    const r = rng(4), tr = Array.from({ length: T }, (_, t) => .012 * (t - 72) + (bend ? .8 * Math.sin(t / T * 6.283 * bend) : 0)), x = tr.map((v, t) => v + Math.sin(t / p * 6.283) + noise * r.n());
+    const out = KS.map(k => { const m = x.map((_, t) => { let s = 0; for (let j = -(k >> 1); j <= k >> 1; j++) s += x[Math.max(0, Math.min(T - 1, t + j))]; return s / k; }); let e = 0; for (let t = 24; t < T - 24; t++) e += (m[t] - tr[t]) ** 2; return { k, m, e: Math.sqrt(e / (T - 48)), g: gain(k, p) }; }), best = out.reduce((a, b) => b.e < a.e ? b : a);
+    return [...out.map((o, i) => ({ x, tr, out, i, p, say: `窗口 k=${o.k}：周期 ${p} 的波动还残留 <b>${fmt(o.g * 100, 0)}%</b> 在趋势里，趋势误差 <b>${fmt(o.e, 3)}</b>。${o.k === 1 ? "等于不分解，季节全部当成趋势。" : o.g < .06 ? "窗口约等于整数个周期，正负抵消得最干净。" : o.k < p ? "窗口不足一个周期，正负不能抵消。" : "窗口超过一个周期，多出的零头又带回一点波动。"}` })), { x, tr, out, i: KS.indexOf(best.k), p, hold: 2800, say: `误差最小的是 <b>k=${best.k}</b>，真实周期是 ${p}。${bend === 3 ? "趋势弯得厉害时，长窗口会把弯折抹平，最优窗口因此偏短。" : best.k > 1.5 * p ? `它约等于 ${Math.round(best.k / p)} 个周期：整数个周期都能抵消季节，更长的窗口还能多平均掉一些噪声。` : p !== 24 ? "窗口约等于一个周期时最好。" : "TimeMixer 与 Autoformer 的常用默认值 25，正是为小时级数据的 24 步日周期准备的。"}` }];
+  },
+  draw(g, s) {
+    const w = g.W - 52, o = s.out[s.i], A = g.axes({ x: 40, y: 24, w, h: 160, xd: [0, T], yd: [-3, 3], yt: [-2, 0, 2], xt: [0, 48, 96, 144], title: `窗口 k=${o.k}` });
+    g.line(s.x.map((v, i) => [A.X(i), A.Y(v)]), "line", 1.4); g.line(s.tr.map((v, i) => [A.X(i), A.Y(v)]), "c", 2, [5, 4]); g.line(o.m.map((v, i) => [A.X(i), A.Y(v)]), "b", 2.4); g.rect(A.X(72 - o.k / 2), 24, A.X(o.k) - A.X(0), 160, "b", .12, 3);
+    const B = g.axes({ x: 40, y: 232, w, h: 110, xd: [1, 50], yd: [0, 1], yt: [0, .5, 1], xt: [1, 13, 25, 37, 49], title: `周期 ${s.p} 的波动通过移动平均后剩下的比例` }); g.line(Array.from({ length: 99 }, (_, i) => [B.X(1 + i / 2), B.Y(gain(1 + i / 2, s.p))]), "a", 2); g.dot(B.X(o.k), B.Y(o.g), "b", 6);
+  }
+});
+</script>
+</body>
+</html>

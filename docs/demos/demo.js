@@ -31,7 +31,7 @@
     /** 建立坐标系，返回 数据 → 像素 的换算。 */
     axes({ x, y, w, h, xd, yd, title, xt = [], yt = [], xl }) {
       const X = v => x + (v - xd[0]) / (xd[1] - xd[0]) * w, Y = v => y + h - (v - yd[0]) / (yd[1] - yd[0]) * h;
-      for (const v of yt) { this.line([[x, Y(v)], [x + w, Y(v)]], "line", 1); this.text(String(v).replace("-", "−"), x - 6, Y(v), { c: "soft", size: 11, align: "right" }); }
+      for (const v of yt) { this.line([[x, Y(v)], [x + w, Y(v)]], "line", 1); this.text(String(typeof v === "number" ? Number(v.toPrecision(3)) : v).replace("-", "−"), x - 6, Y(v), { c: "soft", size: 11, align: "right" }); }
       this.line([[x, y + h], [x + w, y + h]], "soft", 1);
       for (const v of xt) this.text(String(v).replace("-", "−"), X(v), y + h + 12, { c: "soft", size: 11, align: "center" });
       if (title) this.text(title, x, y - 12, { size: 13, bold: true }); if (xl) this.text(xl, x + w, y + h + 12, { c: "soft", size: 11, align: "right" });

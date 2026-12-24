@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分位数不能相加</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, M = 6000, Z = 1.2816;
+Demo.mount({
+  title: "每周的 90% 分位数加起来，不是总量的 90% 分位数",
+  lead: "每周销量的不确定性相同。逐周累加，比较“分位数之和”与“总量的真实分位数”。",
+  legend: [["b", "各周 90% 分位数之和"], ["a", "总量真正的 90% 分位数"], ["c", "总量的分布"]],
+  controls: [{ id: "rho", label: "相邻两周误差的相关 ρ", min: 0, max: 1, step: .1, value: .2 }, { id: "sd", label: "每周的标准差", min: 1, max: 5, step: 1, value: 3 }], height: 350, hold: 1300,
+  frames({ rho, sd }) {
+    const r = rng(6), S = new Float64Array(M), e = Array.from({ length: M }, () => r.n()), out = [];
+    for (let h = 1; h <= 8; h++) { for (let i = 0; i < M; i++) { if (h > 1) e[i] = rho * e[i] + Math.sqrt(1 - rho * rho) * r.n(); S[i] += 20 + sd * e[i]; } const o = Array.from(S).sort((a, b) => a - b), q = o[Math.floor(.9 * M)], s = h * (20 + Z * sd), bins = new Array(40).fill(0), lo = h * 20 - 4.2 * sd * h ** .5 * (rho > .7 ? 1.6 : 1), hi = 2 * h * 20 - lo; o.forEach(v => { const k = Math.floor((v - lo) / (hi - lo) * 40); if (k >= 0 && k < 40) bins[k]++; }); out.push({ h, q, s, bins, lo: Math.min(lo, h * 20 - Z * sd * h * 1.15), hi: Math.max(hi, s + 1), blo: lo, bhi: hi, cov: o.filter(v => v <= s).length / M }); }
+    return out.map((o, k) => ({ o, hold: k === 7 ? 3400 : undefined, say: `${o.h} 周合计：分位数之和 <b>${fmt(o.s, 1)}</b>，真实的 90% 分位数 <b>${fmt(o.q, 1)}</b>。按前者备货，实际有 <b>${fmt(o.cov * 100, 1)}%</b> 的把握不缺货，而不是 90%。${k < 7 ? "" : rho >= 1 ? "误差完全同步时，两者才相等。" : `多备了 ${fmt(o.s - o.q, 1)}。各周的误差有高有低、互相抵消，总量没有那么不确定。`}` }));
+  },
+  draw(g, s) { const o = s.o, A = g.axes({ x: 30, y: 30, w: g.W - 44, h: 250, xd: [o.lo, o.hi], yd: [0, Math.max(...o.bins) * 1.25], xt: [Math.ceil(o.lo), 20 * o.h, Math.floor(o.hi)], title: `${o.h} 周总量的分布` }), c = (o.bhi - o.blo) / 40; o.bins.forEach((v, i) => { const x = A.X(o.blo + i * c); g.rect(x, A.Y(v), A.X(o.blo + (i + 1) * c) - x - 1, 280 - A.Y(v), "c", .55, 1); }); for (const [v, k, t, y] of [[o.s, "b", "分位数之和", 44], [o.q, "a", "真实分位数", 62]]) { g.line([[A.X(v), 34], [A.X(v), 280]], k, 2.4); g.text(t, A.X(v) - 6, y, { size: 12, align: "right", bold: true }); } }
+});
+</script>
+</body>
+</html>

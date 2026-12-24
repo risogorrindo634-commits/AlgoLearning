@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>未来的外生变量是预报还是实况</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, SG = [0, .25, .5, .75, 1, 1.5, 2], EPS = .3;
+Demo.mount({
+  title: "用实况训练、用预报上线，会发生什么",
+  lead: "主变量 y 依赖未来的外生变量 z，例如电价依赖明天的气温。上线时只有 z 的预报，带误差 σ。比较三种训练方式。",
+  legend: [["soft", "不用外生变量"], ["b", "训练用实况，上线用预报"], ["a", "训练和上线都用预报"]],
+  controls: [{ id: "beta", label: "依赖强度 β", min: 0, max: 2, step: .5, value: 1 }, { id: "n", label: "训练样本数", min: 50, max: 1000, step: 50, value: 400 }], height: 340, hold: 1300,
+  frames({ beta, n }) {
+    const out = SG.map((sg, j) => { const r = rng(20 + j), D = m => Array.from({ length: m }, () => { const z = r.n(); return [z, z + sg * r.n(), beta * z + EPS * r.n()]; }), tr = D(n), te = D(6000), fit = c => tr.reduce((s, d) => s + d[c] * d[2], 0) / tr.reduce((s, d) => s + d[c] ** 2, 0), wa = fit(0), wf = fit(1), e = w => te.reduce((s, d) => s + (d[2] - w * d[1]) ** 2, 0) / te.length; return { sg, wa, wf, no: e(0), bad: e(wa), ok: e(wf) }; });
+    return out.map((o, k) => ({ out, k, hold: k === SG.length - 1 ? 3000 : undefined, say: `预报误差 σ=${o.sg}。用实况学到的权重是 ${fmt(o.wa)}，误差 <b>${fmt(o.bad, 3)}</b>；用预报学到的权重是 ${fmt(o.wf)}，误差 <b>${fmt(o.ok, 3)}</b>；完全不用是 ${fmt(o.no, 3)}。${!beta ? "z 本来就没有用，三者一样。" : o.sg === 0 ? "预报完美时两者相同。" : o.bad > o.no * 1.02 ? "<b>用实况训练的模型过分相信预报，已经不如不用。</b>" : o.sg >= 1 ? "实况训练的模型几乎白用了外生变量。" : "用预报训练的模型学会了打折扣。"}` }));
+  },
+  draw(g, s) {
+    const m = Math.max(...s.out.map(o => Math.max(o.bad, o.no))) * 1.1, A = g.axes({ x: 44, y: 28, w: g.W - 60, h: 250, xd: [0, 2], yd: [0, m], xt: [0, .5, 1, 1.5, 2], yt: [0, m / 2, m], title: "上线后的均方误差" });
+    for (const [f, c, d] of [["no", "soft", [5, 4]], ["bad", "b"], ["ok", "a"]]) { const p = s.out.slice(0, s.k + 1).map(o => [A.X(o.sg), A.Y(o[f])]); g.line(p, c, 2.2, d || []); p.forEach(q => g.dot(...q, c, 4)); } g.text("预报误差 σ", 44 + (g.W - 60) / 2, 316, { align: "center", size: 12, c: "soft" });
+  }
+});
+</script>
+</body>
+</html>

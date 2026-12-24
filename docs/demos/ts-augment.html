@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>三种时间序列数据增强</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, T = 160;
+Demo.mount({
+  title: "TiRex 的三种数据增强",
+  lead: "同一条干净的序列，依次施加三种增强。它们都在模拟真实数据里常见、而合成数据里少见的现象。",
+  legend: [["line", "原序列"], ["a", "增强后"], ["b", "被改动最大的地方"]],
+  controls: [{ id: "amp", label: "幅度变化的强度", min: 0, max: 2, step: .5, value: 1 }, { id: "cut", label: "截断的分位点 %", min: 50, max: 100, step: 5, value: 75 }, { id: "gap", label: "尖峰间隔", min: 10, max: 60, step: 10, value: 30 }], height: 300, hold: 2800,
+  frames({ amp, cut, gap }) {
+    const r = rng(5), x = Array.from({ length: T }, (_, t) => Math.sin(t / 20 * 6.283) + .4 * Math.sin(t / 7 * 6.283) + .15 * r.n()), kn = [1, 1 + amp * r.u(), Math.max(.1, 1 - amp * .5 * r.u()), 1 + amp * r.u()], m = x.map((_, t) => { const u = t / T * 3, i = Math.floor(u); return kn[i] + (kn[Math.min(3, i + 1)] - kn[i]) * (u - i); }), A = x.map((v, t) => v * m[t]), c = [...x].sort((a, b) => a - b)[Math.min(T - 1, Math.floor(cut / 100 * T))], B = x.map(v => Math.min(v, c)), n = B.filter((v, i) => v < x[i]).length, S = x.map((v, t) => v + (t % gap < 3 && t >= 3 ? 3.2 * [.6, 1, .5][t % gap] : 0));
+    return [{ x, y: x, say: "原序列：两个固定周期加一点噪声，太规整，真实数据很少这样。" }, { x, y: A, m, say: `<b>幅度调制</b>：乘上一条分段变化的包络（${kn.map(v => fmt(v, 1)).join(" → ")}）。模型必须学会：同一规律的波动大小会随时间改变。${amp ? "" : "强度为 0，没有变化。"}` }, { x, y: B, c, say: `<b>截断</b>：超过第 ${cut} 百分位（${fmt(c)}）的值全部压平，影响 ${n} 个点。对应传感器量程、库存上限、接口限流。${n ? "被压平的一段并不是“稳定”，而是看不见了。" : ""}` }, { x, y: S, sp: gap, hold: 3400, say: `<b>尖峰注入</b>：每 ${gap} 步加一个短脉冲。对应定时任务、发薪日、周报。模型要分清：周期性的尖峰该预测，偶发的尖峰不该。` }];
+  },
+  draw(g, s) { const A = g.axes({ x: 38, y: 28, w: g.W - 52, h: 230, xd: [0, T], yd: [-4, 4.6], yt: [-3, 0, 3], xt: [0, 40, 80, 120, 160], title: "归一化后的数值" }); if (s.m) { g.line(s.m.map((v, i) => [A.X(i), A.Y(v * 1.4)]), "b", 1.6, [5, 4]); g.line(s.m.map((v, i) => [A.X(i), A.Y(-v * 1.4)]), "b", 1.6, [5, 4]); } if (s.c !== undefined) g.line([[A.X(0), A.Y(s.c)], [A.X(T), A.Y(s.c)]], "b", 1.6, [5, 4]); if (s.sp) for (let t = s.sp; t < T; t += s.sp) g.rect(A.X(t - 1), 28, A.X(4) - A.X(0), 230, "b", .16, 2); g.line(s.x.map((v, i) => [A.X(i), A.Y(v)]), "line", 1.6); g.line(s.y.map((v, i) => [A.X(i), A.Y(v)]), "a", 2); }
+});
+</script>
+</body>
+</html>

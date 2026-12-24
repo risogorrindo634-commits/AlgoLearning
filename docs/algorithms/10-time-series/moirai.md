@@ -80,6 +80,14 @@ E_{ij,mn} = (W^Qx_{i,m})^\top R_{i-j}\,(W^Kx_{j,n}) + u^{(1)}\mathbb 1[m=n] + u^
 - 随机改变历史和预测长度，让模型适应不同设置。
 - 序列打包：把多条短序列拼进同一行，填充比例从 61.08% 降到 0.38%。
 
+[▶ 动图：序列打包](../../demos/ts-packing.html)
+
+1. 播放：24 条长短不一的序列，不打包要占 24 行，74% 是填充。逐条塞进第一个放得下的行，最后只用 7 行，填充降到 11.6%。
+2. 把“短序列占比”调到 0，长序列彼此拼不进去，打包几乎没有收益。收益完全来自长短悬殊。
+3. 勾选“先按长度排序”，再看行数有没有减少。论文在消融里关掉打包，误差从 0.655 升到 0.785：同样的训练步数，少看了大量真实数据。
+
+打包后同一行里有多条互不相干的序列，注意力必须再加一层掩码。官方实现给每个 Token 附带四个编号：`sample_id`（属于哪条样本）、`time_id`（时间）、`variate_id`（变量）、`prediction_mask`（是否待预测）。注意力只在 `sample_id` 相同时打开，均值和标准差也按 `sample_id` 与 `variate_id` 分别统计。**模型不需要知道批次的形状，一切关系都写在编号里**，这也是它能处理任意变量数的工程基础。
+
 ## 手算例子
 
 2 个变量、每个 3 段，共 6 个 Token，顺序是 A1 A2 A3 B1 B2 B3。偏置矩阵为：
@@ -122,6 +130,51 @@ print(torch.allclose(att(x, t, relabel), y, atol=1e-5))  # True：编号本身�
 print(torch.allclose(att(x, t + 100, var), y, atol=1e-3))  # True：只看相对时间
 ```
 
+## 关键参数实验
+
+两种采样频率的数据混在一起训练：低频的周期是 7 步，高频的周期是 96 步。骨干共享，历史 256 步，预测 64 步。比较所有数据用同一种 Patch，还是按频率挑选。
+
+```python
+import torch, torch.nn as nn
+torch.set_num_threads(2)
+L, H, d = 256, 64, 48
+def batch(n, f):                                              # f=0：周期 7；f=1：周期 96
+    t = torch.arange(L + H).float(); w = 2*torch.pi*(t/(7, 96)[f] + torch.rand(n, 1))
+    return torch.tanh(4*torch.sin(w)) + 0.5*torch.sin(3*w + 1) + (0.3, 0.6)[f]*torch.randn(n, L + H)
+class Net(nn.Module):
+    def __init__(s, sizes):                                   # sizes：两种频率各用多长的 Patch
+        super().__init__(); s.sizes = sizes; S = set(sizes)
+        s.i = nn.ModuleDict({str(p): nn.Linear(p, d) for p in S}); s.o = nn.ModuleDict({str(p): nn.Linear(d, p) for p in S})
+        s.pos, s.mask = nn.Parameter(torch.randn((L + H)//4, d)*.02), nn.Parameter(torch.zeros(d))
+        lay = nn.TransformerEncoderLayer(d, 4, 2*d, 0., "gelu", batch_first=True, norm_first=True)
+        s.enc = nn.TransformerEncoder(lay, 2, enable_nested_tensor=False)      # 骨干共享
+    def forward(s, x, f):
+        p = s.sizes[f]; z = s.i[str(p)](x[:, :L].unfold(1, p, p)); m = H // p
+        z = torch.cat([z, s.mask.expand(len(x), m, d)], 1) + s.pos[:L//p + m]  # 未来用 [mask] 占位
+        return s.o[str(p)](s.enc(z)[:, -m:]).flatten(1)
+def run(sizes):
+    torch.manual_seed(0); net = Net(sizes); opt = torch.optim.Adam(net.parameters(), 1e-3)
+    for i in range(600): x = batch(32, i % 2); l = (net(x, i % 2) - x[:, L:]).pow(2).mean(); opt.zero_grad(); l.backward(); opt.step()
+    torch.manual_seed(9); out = []
+    with torch.no_grad():
+        for f in (0, 1): x = batch(1000, f); out.append(round((net(x, f) - x[:, L:]).pow(2).mean().item() - (0.09, 0.36)[f], 3))
+    return out
+for s in ((32, 32), (64, 64), (8, 32)): print("周期 7、96 分别用 Patch", s, "超出噪声的误差", run(s))
+```
+
+两个种子平均，已减去噪声本身的方差：
+
+| 周期 7 的 Patch | 周期 96 的 Patch | 周期 7 的误差 | 周期 96 的误差 |
+| --- | --- | --- | --- |
+| 8 | 8 | 0.044 | 0.102 |
+| 32 | 32 | 0.021 | 0.025 |
+| 64 | 64 | **0.014** | 0.027 |
+| 8 | 32 | 0.021 | **0.017** |
+
+- 高频数据用 8 点的 Patch，一个周期被切成 12 段，每段都太短，误差是合适长度的 4 到 6 倍，而且连累了同一个骨干上的低频数据（0.044）。
+- 按频率挑选，高频数据的误差最低。
+- 但周期 7 的数据用 64 点的 Patch 反而更好。我们的历史够长，长 Patch 恰好装下 9 个周期。真实的低频数据往往只有几十个点，64 点的 Patch 只剩一两个 Token，这才是论文给低频数据分配小 Patch 的原因。**Patch 长度受两头约束：下限是一个 Token 要有内容，上限是 Token 个数要够用。**
+
 ## 实验结论
 
 - 训练集 LOTSA 有 276 亿个观测值，但 59% 来自能源，18% 来自交通，领域并不均衡。
@@ -152,9 +205,25 @@ print(torch.allclose(att(x, t + 100, var), y, atol=1e-3))  # True：只看相对
 
 $M=346$、 $N=12$ 时，三者约为 1724 万、149 万、5 万。
 
+## Moirai 2.0：把论文的设计换掉了大半
+
+官方代码库 `uni2ts` 2.0 里同时有 `moirai`、`moirai_moe`、`moirai2` 三个目录。直接对照源码，第二代的变化很能说明问题：
+
+| 设计 | 1.0（论文） | 2.0（源码） |
+| --- | --- | --- |
+| Patch | 5 种长度，各有投影 | **只有一种长度** |
+| 输入投影 | 线性层，只含数值 | 残差块，数值加缺失标记 |
+| 注意力 | 双向 | **因果**（`packed_causal_attention_mask`） |
+| 输出 | 四种分布的混合，似然损失 | **9 个分位数** |
+| Any-variate 偏置与 RoPE | 有 | 保留 |
+
+1.0 消融里贡献最大的多种 Patch，以及混合分布，在 2.0 里都被拿掉了。这并不矛盾：消融说的是“在当时的数据和规模下，去掉它会变差”，而缺失标记、残差投影和更多数据可以用别的方式补上同样的能力。保留下来的恰好是最简单的那两个标量偏置。
+
+中间的 Moirai-MoE 走的是另一条路：同样只用一种 Patch，把“不同频率要区别对待”交给混合专家按 Token 自动分流。
+
 ## 注意
 
-展平后的长度是变量数乘时间段数，变量很多时开销大。后续的 Moirai-MoE 用混合专家替代按频率手工划分投影。
+展平后的长度是变量数乘时间段数，变量很多时开销大。频率到 Patch 长度的映射是人工定的，论文把这一点和很少调参都列为局限。
 
 ## 在谱系中的位置
 

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>序列打包</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo;
+Demo.mount({
+  title: "序列打包：把短序列拼进同一行",
+  lead: "每条序列长短不一，但一批数据必须是矩形。灰色是填充，白白占用算力。",
+  legend: [["a", "真实 Token"], ["shade", "填充"], ["b", "刚放入的序列"]],
+  controls: [{ id: "cap", label: "每行容量", min: 16, max: 64, step: 16, value: 32 }, { id: "skew", label: "短序列占比 %", min: 0, max: 100, step: 20, value: 80 }, { id: "sort", label: "先按长度排序", value: false }], height: 420, hold: 420,
+  frames({ cap, skew, sort }) {
+    const r = rng(3), S = Array.from({ length: 24 }, (_, i) => ({ i, n: r.u() * 100 < skew ? 2 + Math.floor(r.u() * cap * .28) : Math.floor(cap * (.6 + .4 * r.u())) })), tot = S.reduce((a, s) => a + s.n, 0), Q = sort ? [...S].sort((a, b) => b.n - a.n) : S, bins = [], F = [{ S, tot, cap, bins: [], say: `不打包：24 条序列占 24 行，共 ${24 * cap} 格，其中真实 Token 只有 ${tot} 个，填充占 <b>${fmt(100 - tot / 24 / cap * 100, 1)}%</b>。`, hold: 2600 }];
+    for (const s of Q) { let b = bins.find(b => b.u + s.n <= cap); const nw = !b; if (!b) bins.push(b = { u: 0, it: [] }); b.it.push({ ...s, at: b.u }); b.u += s.n; F.push({ S, tot, cap, cur: s.i, bins: bins.map(b => ({ u: b.u, it: [...b.it] })), say: `长 ${s.n} 的序列${nw ? "放不进已有的行，新开一行" : "塞进第一个放得下的行"}。目前 ${bins.length} 行。` }); }
+    const e = 100 - tot / bins.length / cap * 100; F.push({ ...F[F.length - 1], cur: -1, hold: 3200, say: `打包后只用 <b>${bins.length}</b> 行，填充降到 <b>${fmt(e, 1)}%</b>，同样的算力能多处理 ${fmt(24 / bins.length, 1)} 倍的序列。注意力必须按序列编号加掩码，否则同一行里互不相干的序列会串在一起。` }); return F;
+  },
+  draw(g, s) {
+    const rows = s.bins.length ? s.bins.map(b => b.it) : s.S.map(q => [{ ...q, at: 0 }]), w = g.W - 20, c = w / s.cap, h = s.bins.length ? 24 : 14; g.text(s.bins.length ? `打包后：${rows.length} 行` : "不打包：每条序列一行", 10, 12, { bold: true }); rows.forEach((it, k) => { const y = 26 + k * (h + 2); g.rect(10, y, w, h, "shade", 1, 2); it.forEach(q => g.rect(10 + q.at * c, y, q.n * c - 1.5, h, q.i === s.cur ? "b" : "a", q.i === s.cur ? .9 : .35 + .5 * (q.i % 3) / 2, 2)); });
+  }
+});
+</script>
+</body>
+</html>

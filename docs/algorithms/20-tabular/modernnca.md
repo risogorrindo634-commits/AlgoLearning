@@ -164,7 +164,7 @@ print("不排除   (训练损失, 测试准确率)", run(False))
 
 - 论文：[arXiv:2407.03257](https://arxiv.org/pdf/2407.03257)
 - 官方工具箱 LAMDA-TALENT，含大量表格模型：[LAMDA-Tabular/TALENT](https://github.com/LAMDA-Tabular/TALENT)
-- 同类方法 TabR：[arXiv:2307.05014](https://arxiv.org/abs/2307.05014)
+- 同类方法 TabR：[arXiv:2307.14338](https://arxiv.org/abs/2307.14338)
 
 ---
 

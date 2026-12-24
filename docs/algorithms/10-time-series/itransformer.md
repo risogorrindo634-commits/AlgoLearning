@@ -39,6 +39,14 @@ iTransformer 没有发明新模块，只是把输入转置。各组件的职责�
 
 第四行常被忽略：传统做法在归一化时把温度和气压放在一起算均值，这本身就在引入噪声。
 
+[▶ 动图：归一化沿着哪个方向做](../../demos/ts-layernorm.html)
+
+1. 第 2 步沿时刻归一化：气压的数值永远最大，减均值后它恒等于 1.41，另外两个恒为 −0.7 左右，波动只剩千分之几。**模型看到的几乎是常数**。
+2. 第 3 步沿变量归一化：三条曲线回到同一量级，第 20 步的抬升清楚可见。
+3. 把“变化”切到只有气温升高，结论不变。问题不在于变化是否同步，而在于量纲不同的数不该放在一起求均值。
+
+论文的数据事先做过全局标准化，量纲差异没有动图里这么极端。但只要各变量随后的水平发生漂移，同样的混淆就会出现。
+
 ### 2. 计算过程
 
 ```math
@@ -61,6 +69,14 @@ $X_{:,n}$ 是第 $n$ 个变量长度为 $T$ 的历史。注意力分数矩阵的
 
 1. 播放到最后一步，“登录”与“时长”的内积为 0.93，与“投诉”为 −0.87。
 2. 把“付费滞后消息几周”从 0 调到 2，两者的内积从 0.96 跌到接近 0。数据里的关系没有变弱，只是同周对齐的内积看不见它。
+
+**跨变量注意力究竟换来了什么**。最简单的情形： $k$ 个变量共享同一条看不见的主线 $f$，各自带独立噪声，即 $x_i=f+\varepsilon_i$， $\mathrm{Var}(\varepsilon_i)=\sigma^2$。只看自己，对 $f$ 的观测方差是 $\sigma^2$。若注意力能认出同组的变量并平均，方差降为：
+
+```math
+\mathrm{Var}\Big(\frac1k\sum_{i=1}^k x_i-f\Big)=\frac{\sigma^2}{k}
+```
+
+认人靠的是上面的相关系数：同组的内积约为 $\frac{\mathrm{Var}(f)}{\mathrm{Var}(f)+\sigma^2}$，异组约为 0，softmax 把权重集中到同组。这个过程没有用到变量编号，所以对没见过的变量同样有效。代价也写在式子里：如果没有同伴（ $k=1$），注意力仍要给无关变量分一点权重，等于额外引入噪声。下面的实验会同时看到这两面。
 
 ### 3. 两个附带的好处
 
@@ -122,6 +138,68 @@ print("误差", round(loss.item(), 3), "（只看自己时最低约为 1.0）")
 
 最后的小实验是通道独立模型**原理上做不到**的任务：变量 1 的未来完全由变量 0 决定。
 
+## 关键参数实验
+
+24 个变量分成 4 组，组内共享一条主线，各自加噪声，目标是预测主线的未来 12 步。比较三种 Token：每个时刻一个（传统做法）、每个变量一个但互不交流（通道独立）、每个变量一个且互相注意（iTransformer）。
+
+```python
+import torch, torch.nn as nn
+torch.set_num_threads(2)
+L, H, G, K = 48, 12, 4, 6                                   # 4 组、每组 6 个变量
+def batch(n, k=K):
+    f = torch.randn(n, G, L + H + 20).cumsum(-1)
+    f = f - nn.functional.avg_pool1d(f, 41, 1, 20, count_include_pad=False)          # 去掉漂移，留下几十步的起伏
+    f = f[..., 10:-10] / f.std(-1, keepdim=True)
+    f = f.repeat_interleave(k, 1); x = f + 0.8*torch.randn_like(f)       # 每个变量 = 主线 + 自己的噪声
+    return x[..., :L].transpose(1, 2), f[..., L:].transpose(1, 2)
+
+class Net(nn.Module):
+    def __init__(self, kind, N, d=48):
+        super().__init__(); self.kind = kind; t = kind == "时刻"
+        lay = nn.TransformerEncoderLayer(d, 4, 2*d, 0., "gelu", batch_first=True, norm_first=True)
+        self.enc = nn.TransformerEncoder(lay, 2, enable_nested_tensor=False)
+        self.emb, self.head = nn.Linear(N if t else L, d), nn.Linear(L*d if t else d, N*H if t else H)
+        self.pos = nn.Parameter(torch.zeros(L, d))
+    def forward(self, x):                                   # x: B, L, N
+        B, _, N = x.shape
+        if self.kind == "时刻": return self.head(self.enc(self.emb(x) + self.pos).flatten(1)).view(B, H, N)
+        z = self.emb(x.transpose(1, 2))
+        z = self.enc(z.flatten(0, 1)[:, None]).view(B, N, -1) if self.kind == "独立" else self.enc(z)
+        return self.head(z).transpose(1, 2)
+
+def fit(kind):
+    torch.manual_seed(0); net = Net(kind, G*K); opt = torch.optim.Adam(net.parameters(), 1e-3)
+    for _ in range(500):
+        x, y = batch(64); loss = (net(x) - y).pow(2).mean(); opt.zero_grad(); loss.backward(); opt.step()
+    return net.eval()
+@torch.no_grad()
+def test(net, k=K, perm=False):
+    torch.manual_seed(99); x, y = batch(500, k)
+    if perm: p = torch.randperm(x.shape[-1]); x, y = x[..., p], y[..., p]
+    return round((net(x) - y).pow(2).mean().item(), 3)
+
+nets = {k: fit(k) for k in ("时刻", "独立", "变量")}
+for k, n in nets.items(): print(k, "正常", test(n), "打乱变量顺序", test(n, perm=True))
+for k in (1, 2, 4, 12): print(f"测试时每组 {k} 个变量：变量 Token {test(nets['变量'], k)}，通道独立 {test(nets['独立'], k)}")
+```
+
+| Token | 正常 | 测试时打乱变量顺序 |
+| --- | --- | --- |
+| 时刻 | 0.596 | 0.818 |
+| 变量，互不交流 | 0.640 | 0.640 |
+| 变量，互相注意 | **0.595** | **0.595** |
+
+时刻 Token 也学会了合并同组变量，但它把“第几列属于哪一组”写死在了投影矩阵里。列的顺序一变，误差立刻恶化到最差。变量 Token 靠内容认人，不受影响。
+
+训练时每组固定 6 个变量，测试时改变个数：
+
+| 每组变量数 | 1 | 2 | 4 | 6 | 12 |
+| --- | --- | --- | --- | --- | --- |
+| iTransformer | 0.664 | 0.635 | 0.602 | 0.595 | **0.584** |
+| 通道独立 | **0.636** | 0.640 | 0.637 | 0.640 | 0.640 |
+
+同伴越多，误差越低，而且不用重新训练，与 $\sigma^2/k$ 的方向一致。没有同伴时则输给通道独立，这就是推导里说的代价。**先画一张相关系数热图，再决定要不要跨变量注意力**，比直接换模型更省事。
+
 ## 实验结论
 
 历史统一为 96，四个预测长度取平均的 MSE：
@@ -135,9 +213,33 @@ print("误差", round(loss.item(), 3), "（只看自己时最低约为 1.0）")
 
 变量越多、关联越强，优势越明显；Weather 只有 21 个变量，几乎打平。这个趋势比单个数字更值得记住。（ECL 的 PatchTST 数字取自 TimeMixer 论文同设置的表格。）
 
+**把注意力和 FFN 拆开换位置**（四个预测长度的平均 MSE，论文表 3）：
+
+| 变量方向 | 时间方向 | ECL | Traffic | Weather | Solar |
+| --- | --- | --- | --- | --- | --- |
+| 注意力 | FFN（iTransformer） | **0.178** | **0.428** | 0.258 | **0.233** |
+| 注意力 | 注意力 | 0.193 | 0.913 | 0.255 | 0.261 |
+| FFN | 注意力（接近传统做法） | 0.202 | 0.863 | 0.258 | 0.285 |
+| FFN | FFN | 0.182 | 0.599 | **0.248** | 0.269 |
+| 注意力 | 无 | 0.193 | 0.461 | 0.265 | 0.261 |
+| 无 | FFN | 0.189 | 0.456 | 0.261 | 0.258 |
+
+- 时间方向只要用注意力，Traffic 就崩到 0.86 以上。时间方向更需要的是逐变量的 FFN。
+- “无 / FFN”这一行其实就是通道独立的 MLP，它只比完整模型差 1%–11%。**大部分功劳来自“整段历史压成一个 Token”**，跨变量注意力是在此之上的增量。
+- Weather 上全 FFN 反而最好，与变量少、依赖弱的直觉一致。
+
+**倒置可以套在别的注意力上**：把 Reformer、Informer、Flowformer、Flashformer 倒过来用，平均 MSE 分别降低 36.1%、28.5%、16.8%、32.2%，原版 Transformer 降低 38.9%。这说明收益来自换轴，而不是某种特定的注意力。
+
 ## 用在用户行为宽表上
 
 一个用户 12 周、346 列的面板，正好对应 $L=12$、 $N=346$。每一列的 12 周轨迹压成一个 Token，再让列与列交互，注意力规模是 $346^2$，远小于把格子全部展平后的 $4152^2$。代价是用一个线性层处理 12 步历史，若要逐周自回归预训练，还需要改造成因果形式。
+
+## 使用前先看这几条
+
+- **学习率要重调**：论文附录指出，变量多的数据集（ECL、Traffic）对学习率最敏感，层数和宽度并不是越大越好。
+- **变量极多时抽样训练**：每个批次只用 20% 的变量，论文在 ECL、Traffic、Solar 上精度基本不变，显存大幅下降；推理时仍用全部变量。
+- **库里的默认规模偏大**：NeuralForecast 的默认是宽 512、FFN 2048、2 层。用户面板只有十几步历史，宽 32 到 64 通常足够。
+- **没有显式的趋势处理**：输入先做实例归一化，预测完再还原，漂移剧烈时要配合 [RevIN 与 SAN](../60-optimization-transfer/revin-san.md) 一类的方法。
 
 ## 注意
 

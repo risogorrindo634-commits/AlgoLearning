@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>注意力的长度稀释</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, NS = [16, 64, 256, 1024, 4096, 16384];
+Demo.mount({
+  title: "历史变长，注意力为什么会散开",
+  lead: "一个相关的键得分为 s，其余 n−1 个键得分为 0。历史越长，无关的键越多，分走的权重越多。",
+  legend: [["b", "普通 softmax"], ["a", "分数乘以 log n / log n₀"]],
+  controls: [{ id: "s", label: "相关键的得分 s", min: 2, max: 10, step: 1, value: 6 }, { id: "ref", label: "参考长度 n₀", value: 256, options: [[64, "64"], [256, "256"], [1024, "1024"]] }], height: 330, hold: 1400,
+  frames({ s, ref }) {
+    ref = +ref; const w = (n, a) => 1 / (1 + (n - 1) * Math.exp(-a)), out = NS.map(n => ({ n, p: w(n, s), q: w(n, s * Math.log(n) / Math.log(ref)) })), th = s / Math.log(ref);
+    return out.map((o, k) => ({ out, k, hold: k === 5 ? 3600 : undefined, say: `n=${o.n}：普通 softmax 给相关键 <b>${fmt(o.p * 100, 1)}%</b>，按长度缩放后给 <b>${fmt(o.q * 100, 1)}%</b>。${o.n === ref ? "参考长度处两者相同。" : ""}${k === 5 ? (th > 1 ? `s/log n₀=${fmt(th)} 大于 1，缩放后的权重随长度不降反升。` : `s/log n₀=${fmt(th)} 小于 1，缩放只能减缓稀释，不能阻止。`) : ""}` }));
+  },
+  draw(g, s) { const A = g.axes({ x: 44, y: 28, w: g.W - 64, h: 240, xd: [0, 5], yd: [0, 1], yt: [0, .5, 1], title: "相关键分到的权重" }); NS.forEach((n, i) => g.text(n, A.X(i), 286, { size: 11, align: "center", c: "soft" })); g.text("键的个数 n", 44 + (g.W - 64) / 2, 310, { size: 12, align: "center", c: "soft" }); for (const [f, c] of [["p", "b"], ["q", "a"]]) { const p = s.out.slice(0, s.k + 1).map((o, i) => [A.X(i), A.Y(o[f])]); g.line(p, c, 2.4); p.forEach(q => g.dot(...q, c, 5)); } }
+});
+</script>
+</body>
+</html>

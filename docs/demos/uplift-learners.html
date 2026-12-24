@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>发券的人很少时，三种估法</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo;
+Demo.mount({
+  title: "发券的人很少时，三种估法", lead: "上图：横轴是用户特征，纵轴是结果。发券组人数很少。下图：由上图算出的增量，真实答案是一条水平线。",
+  legend: [["a", "未发券"], ["b", "发券"], ["c", "增量估计"], ["ink", "真实增量"]],
+  controls: [{ id: "n", label: "发券人数", min: 6, max: 200, step: 2, value: 14 }, { id: "z", label: "噪声", min: .05, max: .6, step: .05, value: .3 }, { id: "f", label: "真实增量", min: 0, max: 1, step: .1, value: .5 }], height: 400, hold: 2600,
+  frames({ n, z, f }) {
+    const q = rng(10), base = x => Math.sin(5 * x) + .6 * x, C = [...Array(300)].map(() => { const x = q.u() * 2; return [x, base(x) + z * q.n()]; }), T = [...Array(n)].map((_, i) => { const x = (i + q.u()) / n * 2; return [x, base(x) + f + z * q.n()]; }), gx = [...Array(61)].map((_, i) => i / 30);
+    const sm = (D, h) => x => { let a = 0, b = 0, c = 0, u = 0, v = 0; for (const [p, y] of D) { const w = Math.exp(-(((p - x) / h) ** 2) / 2), d = p - x; a += w; b += w * d; c += w * d * d; u += w * y; v += w * d * y; } const e = a * c - b * b; return e > 1e-6 * a * a ? (c * u - b * v) / e : u / a; }, bw = (D, h0) => { const R = [.08, .12, .2, .35, .7, 2].map(h => { const v = []; D.forEach((d, i) => { if (D.length > 60 && i % 4) return; v.push((d[1] - sm(D.filter((_, j) => j !== i), h)(d[0])) ** 2); }); const m = v.reduce((a, b) => a + b, 0) / v.length; return { h, m, s: Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0)) / v.length }; }), b = R.reduce((a, r) => r.m < a.m ? r : a); return R.filter(r => r.m <= b.m + (D.length > 60 ? 0 : b.s)).at(-1).h; };
+    const m0 = sm(C, bw(C)), m1 = sm(T, bw(T)), mean = C.concat(T.map(([x, y]) => [x, y])), S0 = sm(mean, bw(C)), res = D => D.reduce((s, [x, y]) => s + y - S0(x), 0) / D.length, sT = (res(T) - res(C)) * .9, D1 = T.map(([x, y]) => [x, y - m0(x)]), D0 = C.map(([x, y]) => [x, m1(x) - y]), t1 = sm(D1, bw(D1)), t0 = sm(D0, bw(D0)), g = n / (n + 300), est = { T: x => m1(x) - m0(x), S: () => sT, X: x => g * t0(x) + (1 - g) * t1(x) }, rm = e => Math.sqrt(gx.reduce((s, x) => s + (e(x) - f) ** 2, 0) / 61), W = gx.map(m0), V = gx.map(m1);
+    return [{ C, T, gx, f, say: `未发券 300 人，发券只有 <b>${n}</b> 人。两组的真实差距处处都是 ${fmt(f, 1)}。` }, { C, T, gx, f, W, V, e: gx.map(est.T), say: `<b>T-Learner</b>：两组各拟合一条线再相减，误差 <b>${fmt(rm(est.T))}</b>。${rm(est.T) > .2 ? "橙线靠很少的点，学不像形状，差值跟着乱跳。" : "数据够多，两条线都学得准。"}` }, { C, T, gx, f, W: gx.map(S0), V: gx.map(x => S0(x) + sT), e: gx.map(est.S), say: `<b>S-Learner</b>：一个模型，是否发券只当作一列。这里它学到一个统一的平移，误差 <b>${fmt(rm(est.S))}</b>。增量处处相同时最占便宜，增量因人而异时会被抹平。` }, { C, T, gx, f, W, V: null, D: D1, e: gx.map(est.X), hold: 4500, say: `<b>X-Learner</b>：用学得好的蓝线替发券的人补出“如果没发券”，得到每人的差值（下图圆点），再对差值拟合，误差 <b>${fmt(rm(est.X))}</b>。` }];
+  },
+  draw(g, s) { const A = g.axes({ x: 38, y: 22, w: g.W - 50, h: 190, xd: [0, 2], yd: [-1.6, 3], yt: [-1, 0, 1, 2], title: "结果" }), B = g.axes({ x: 38, y: 254, w: g.W - 50, h: 116, xd: [0, 2], yd: [-1.2, 2.2], yt: [-1, 0, 1, 2], xt: [0, .5, 1, 1.5], title: "增量", xl: "用户特征" }), c = v => Math.max(-1.2, Math.min(2.2, v)); s.C.forEach(p => g.dot(A.X(p[0]), A.Y(p[1]), "a", 2.5, .35)); s.T.forEach(p => g.dot(A.X(p[0]), A.Y(p[1]), "b", 4.5)); const L = (v, k, C) => v && g.line(v.map((y, i) => [C.X(s.gx[i]), C.Y(C === B ? c(y) : Math.max(-1.6, Math.min(3, y)))]), k, 2.5); L(s.W, "a", A); L(s.V, "b", A); g.line([[B.X(0), B.Y(s.f)], [B.X(2), B.Y(s.f)]], "ink", 1.5, [5, 4]); if (s.D) s.D.forEach(p => g.dot(B.X(p[0]), B.Y(c(p[1])), "b", 4, .7)); L(s.e, "c", B); }
+});
+</script>
+</body>
+</html>

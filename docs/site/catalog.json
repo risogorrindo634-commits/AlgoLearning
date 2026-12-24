@@ -139,6 +139,22 @@
      ]
     },
     {
+     "id": "algorithms/10-time-series/ts-classification",
+     "title": "时序分类的预训练模型：MOMENT、MantisV2 与 TS2TabPFN",
+     "short": "时序分类的预训练模型",
+     "summary": "先让模型在大量无标签序列上学会“看懂形状”，面对新任务时冻结它，只用少量标签训练一个简单分类头，甚至完全不训练。",
+     "time": "MOMENT 2024；Mantis 2025；MantisV2 与 TS2TabPFN 2026",
+     "year": 2024,
+     "related": [
+      "algorithms/10-time-series/minirocket",
+      "algorithms/40-self-supervised/timemae",
+      "algorithms/00-foundations/ssl-paradigms",
+      "algorithms/20-tabular/tabpfn",
+      "algorithms/10-time-series/chronos",
+      "algorithms/10-time-series/timesfm"
+     ]
+    },
+    {
      "id": "algorithms/10-time-series/dlinear",
      "title": "DLinear：一层线性，检验你是否真的需要 Transformer",
      "short": "DLinear",
@@ -810,6 +826,97 @@
       "algorithms/30-user-behavior/lain",
       "algorithms/60-optimization-transfer/revin-san"
      ]
+    },
+    {
+     "id": "algorithms/60-optimization-transfer/multi-task-experts",
+     "title": "MMoE 与 PLE：多个任务怎样共用一个模型",
+     "short": "MMoE 与 PLE",
+     "summary": "让每个任务用自己的门去挑选专家，再给每个任务留一些别人碰不到的专家，既能互相帮助，又不互相拖累。",
+     "time": "MMoE 2018；PLE（渐进分层提取）2020",
+     "year": 2018,
+     "related": [
+      "algorithms/30-user-behavior/rankmixer",
+      "algorithms/00-foundations/batchensemble",
+      "algorithms/60-optimization-transfer/esmm-pcgrad",
+      "algorithms/30-user-behavior/tapes"
+     ]
+    },
+    {
+     "id": "algorithms/60-optimization-transfer/esmm-pcgrad",
+     "title": "ESMM 与 PCGrad：样本空间对不上、梯度打架怎么办",
+     "short": "ESMM 与 PCGrad",
+     "summary": "ESMM 用“点击且转化 = 点击 × 转化”绕开看不到的标签；PCGrad 在两个任务的梯度方向相反时，削掉互相抵消的部分。",
+     "time": "ESMM 2018；PCGrad 2020",
+     "year": 2018,
+     "related": [
+      "algorithms/60-optimization-transfer/multi-task-experts",
+      "algorithms/70-decision/uplift-metalearners",
+      "algorithms/70-decision/causal-forest-dragonnet",
+      "algorithms/60-optimization-transfer/revin-san"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "algorithms/70-decision",
+   "name": "从预测到决策",
+   "items": [
+    {
+     "id": "algorithms/70-decision/uplift-metalearners",
+     "title": "增量建模与元学习器：该挽留谁，而不是谁会走",
+     "short": "增量建模与元学习器",
+     "summary": "流失模型告诉你谁会走，增量模型告诉你挽留谁有用。元学习器把后者拆成几次普通的回归，任何模型都能拿来用。",
+     "time": "元学习器 S/T/X 2017，发表于 PNAS 2019；R-Learner 2017",
+     "year": 2017,
+     "related": [
+      "algorithms/00-foundations/gbdt",
+      "algorithms/70-decision/causal-forest-dragonnet",
+      "algorithms/60-optimization-transfer/esmm-pcgrad",
+      "algorithms/50-world-models/dreamerv3"
+     ]
+    },
+    {
+     "id": "algorithms/70-decision/causal-forest-dragonnet",
+     "title": "因果森林与 DragonNet：把“估计增量”写进模型里",
+     "short": "因果森林与 DragonNet",
+     "summary": "因果森林按“增量差别最大”来切分，并用另一半样本估计，所以能给出区间；DragonNet 让网络同时预测结果和发券概率，只保留与混杂有关的信息。",
+     "time": "因果森林 2015，发表于 JASA 2018；广义随机森林 2016；DragonNet 2019",
+     "year": 2015,
+     "related": [
+      "algorithms/00-foundations/gbdt",
+      "algorithms/70-decision/uplift-metalearners",
+      "algorithms/60-optimization-transfer/multi-task-experts",
+      "algorithms/70-decision/conformal-prediction"
+     ]
+    },
+    {
+     "id": "algorithms/70-decision/calibration",
+     "title": "概率校准：让“80%”真的是 80%",
+     "short": "概率校准",
+     "summary": "排序准确不等于概率准确。用一小份没见过的数据，学一个从分数到概率的单调映射，就能修正过度自信。",
+     "time": "Platt 缩放 1999；保序回归 2002；温度缩放 2017",
+     "year": 1999,
+     "related": [
+      "algorithms/30-user-behavior/sasrec",
+      "algorithms/60-optimization-transfer/deephit",
+      "algorithms/70-decision/conformal-prediction",
+      "algorithms/70-decision/uplift-metalearners"
+     ]
+    },
+    {
+     "id": "algorithms/70-decision/conformal-prediction",
+     "title": "保形预测：给任何模型配一个有保证的区间",
+     "short": "保形预测",
+     "summary": "拿一批没见过的样本量一量模型平时错多少，取第 90% 大的误差当作半径，新样本落在区间内的概率就不低于 90%，不需要对模型和数据分布作任何假设。",
+     "time": "保形分位数回归（CQR）2019；加权保形 2019；自适应保形推断（ACI）2021",
+     "year": 2019,
+     "related": [
+      "algorithms/70-decision/calibration",
+      "algorithms/10-time-series/moirai",
+      "algorithms/10-time-series/chronos",
+      "algorithms/20-tabular/temporal-shift",
+      "algorithms/70-decision/causal-forest-dragonnet"
+     ]
     }
    ]
   }
@@ -858,6 +965,15 @@
    "steps": [
     "algorithms/60-optimization-transfer/lp-ft",
     "algorithms/60-optimization-transfer/plasticity"
+   ]
+  },
+  {
+   "goal": "弄懂有了预测之后，怎样决定对谁行动",
+   "steps": [
+    "algorithms/70-decision/calibration",
+    "algorithms/70-decision/conformal-prediction",
+    "algorithms/70-decision/uplift-metalearners",
+    "algorithms/70-decision/causal-forest-dragonnet"
    ]
   }
  ]

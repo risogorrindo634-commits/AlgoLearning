@@ -21,7 +21,7 @@
 }
 /* 每个家族一种颜色，只用在圆点和连线上 */
 .f0 { --c: #e8e6dc; } .f1 { --c: #7fb0e0; } .f2 { --c: #d97757; } .f3 { --c: #e0b48f; }
-.f4 { --c: #a9bd80; } .f5 { --c: #d98aa6; } .f6 { --c: #b3aee6; }
+.f4 { --c: #a9bd80; } .f5 { --c: #d98aa6; } .f6 { --c: #b3aee6; } .f7 { --c: #7cc4b8; }
 
 * { box-sizing: border-box; min-width: 0; }
 html { scroll-padding-top: calc(var(--head) + 20px); -webkit-text-size-adjust: 100%; }

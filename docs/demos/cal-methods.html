@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>校准集多大，才敢用灵活的方法</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, sg = v => 1 / (1 + Math.exp(-v));
+Demo.mount({
+  title: "校准集多大，才敢用灵活的方法", lead: "横轴是模型原始分数，纵轴是概率。虚线是真实答案。三种方法用同一份校准集学习从分数到概率的映射。",
+  legend: [["ink", "真实概率"], ["a", "温度缩放"], ["c", "Platt"], ["b", "保序回归"]],
+  controls: [{ id: "n", label: "校准样本数", options: [["30", "30"], ["100", "100"], ["300", "300"], ["1000", "1000"], ["10000", "10000"]], value: "100" }, { id: "f", label: "真实形状", options: [["s", "标准 S 形"], ["o", "S 形加偏移"], ["w", "两级台阶"]], value: "w" }], height: 330, hold: 1600,
+  frames({ n, f }) {
+    n = +n; const tr = { s: z => sg(z / 2.5), o: z => sg(z / 2 - 1), w: z => .08 + .35 * sg(3 * (z + 1.5)) + .45 * sg(3 * (z - 2.5)) }[f], gx = [...Array(81)].map((_, i) => -5 + i / 8), F = [], den = z => Math.exp(-z * z / 8), W = gx.reduce((s, z) => s + den(z), 0);
+    for (let r = 0; r < 5; r++) {
+      const q = rng(30 + r), D = [...Array(n)].map(() => { const z = Math.max(-5, Math.min(5, 2 * q.n())); return [z, q.u() < tr(z) ? 1 : 0]; }).sort((a, b) => a[0] - b[0]); let a = .5, b = 0, c = .5; for (let i = 0; i < 60; i++) { let g = 0, h = 1e-6, u = 0, v = 0, A = 1e-3, B = 0, C = 1e-3; for (const [z, y] of D) { const p = sg(c * z), e = sg(a * z + b), w = e * (1 - e); g += (p - y) * z; h += p * (1 - p) * z * z; u += (e - y) * z; v += e - y; A += w * z * z; B += w * z; C += w; } c = Math.max(.01, Math.min(8, c - g / h)); const d = A * C - B * B; a = Math.max(-8, Math.min(8, a - (C * u - B * v) / d)); b = Math.max(-8, Math.min(8, b - (A * v - B * u) / d)); }
+      const S = []; for (const [z, y] of D) { S.push([y, 1, z]); while (S.length > 1 && S.at(-2)[0] / S.at(-2)[1] >= S.at(-1)[0] / S.at(-1)[1]) { const t = S.pop(); S.at(-1)[0] += t[0]; S.at(-1)[1] += t[1]; S.at(-1)[2] = t[2]; } } const iso = z => { const s = S.find(s => z <= s[2]) || S.at(-1); return s[0] / s[1]; }, L = [z => sg(c * z), z => sg(a * z + b), iso], C = L.map(l => gx.map(l)), E = C.map(v => v.reduce((s, p, i) => s + den(gx[i]) * Math.abs(p - tr(gx[i])), 0) / W); F.push({ gx, C, R: gx.map(tr), E }); const m = [0, 1, 2].map(i => F.reduce((s, x) => s + x.E[i], 0) / F.length), k = m.indexOf(Math.min(...m)); F.at(-1).say = `第 ${r + 1} 份校准集。与真实概率的平均差距：温度 <b>${fmt(E[0], 3)}</b>，Platt <b>${fmt(E[1], 3)}</b>，保序回归 <b>${fmt(E[2], 3)}</b>。${r === 4 ? `5 份平均，<b>${["温度缩放", "Platt", "保序回归"][k]}</b>最准（${m.map(v => fmt(v, 3)).join(" / ")}）。` : ""}`;
+    } F[4].hold = 4500; return F;
+  },
+  draw(g, s) { const A = g.axes({ x: 38, y: 14, w: g.W - 52, h: 276, xd: [-5, 5], yd: [0, 1], xt: [-4, -2, 0, 2], yt: [0, .25, .5, .75, 1], xl: "模型原始分数" }), L = (v, c, w, d) => g.line(v.map((y, i) => [A.X(s.gx[i]), A.Y(y)]), c, w, d); L(s.C[2], "b", 2.5); L(s.C[0], "a", 2.5); L(s.C[1], "c", 2.5); L(s.R, "ink", 2, [5, 4]); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>量级悬殊时，三种走法</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo;
+Demo.mount({
+  title: "量级悬殊时，三种走法", lead: "两个任务各有自己的最低点（圆圈），参数从左下角出发做梯度下降。任务二的损失被放大若干倍。",
+  legend: [["a", "直接相加"], ["b", "PCGrad"], ["c", "按损失量级归一"]],
+  controls: [{ id: "s", label: "任务二损失放大", min: 1, max: 50, step: 1, value: 20 }, { id: "d", label: "最低点的距离", min: 0, max: 3, step: .5, value: 2 }], height: 340, hold: 700,
+  frames({ s, d }) {
+    const C = [[-d / 2, .8], [d / 2, .8]], L = (x, i) => i ? (x[0] - C[1][0]) ** 2 * .3 + (x[1] - C[1][1]) ** 2 : (x[0] - C[0][0]) ** 2 + .3 * (x[1] - C[0][1]) ** 2, G = (x, i) => i ? [.6 * (x[0] - C[1][0]), 2 * (x[1] - C[1][1])] : [2 * (x[0] - C[0][0]), .6 * (x[1] - C[0][1])], lr = .4 / (1 + s), P = [[], [], []], X = [[-2.4, -1.6], [-2.4, -1.6], [-2.4, -1.6]], T = 60 * (1 + s), F = [], K = 10;
+    for (let t = 0; t <= T; t++) { X.forEach((x, m) => { P[m].push([...x]); const g = G(x, 0), h = G(x, 1).map(v => v * s); let u; if (m === 0) u = [g[0] + h[0], g[1] + h[1]]; else if (m === 1) { const q = g[0] * h[0] + g[1] * h[1], A = q < 0 ? g.map((v, i) => v - q / (h[0] ** 2 + h[1] ** 2 + 1e-12) * h[i]) : g, B = q < 0 ? h.map((v, i) => v - q / (g[0] ** 2 + g[1] ** 2 + 1e-12) * g[i]) : h; u = [A[0] + B[0], A[1] + B[1]]; } else { u = g.map((v, i) => (v + h[i] / s) * (1 + s) / 2); } x[0] -= lr * u[0]; x[1] -= lr * u[1]; }); }
+    for (let k = 0; k <= K; k++) { const t = Math.round(T * (k / K) ** 5), e = P.map(p => [L(p[t], 0), L(p[t], 1)]); F.push({ C, P: P.map(p => p.slice(0, t + 1)), hold: k === K ? 4000 : undefined, say: `误差（任务一 / 任务二）：直接相加 <b>${fmt(e[0][0])} / ${fmt(e[0][1])}</b>，PCGrad <b>${fmt(e[1][0])} / ${fmt(e[1][1])}</b>，归一 <b>${fmt(e[2][0])} / ${fmt(e[2][1])}</b>。${k < K ? "" : d === 0 ? "最低点重合，没有真正的冲突。" : s >= 8 ? "直接相加几乎只顾任务二。PCGrad 停在两个梯度正好相反的地方，落点取决于起点和路径。归一先抹平量级，结果是折中。" : "量级相近，三者的落点都在两个最低点之间。"}` }); } return F;
+  },
+  draw(g, s) { const A = g.axes({ x: 30, y: 12, w: g.W - 44, h: 296, xd: [-2.8, 2.8], yd: [-2, 1.6], xt: [-2, 0, 2], yt: [-1, 0, 1], xl: "参数 1" }); s.C.forEach((c, i) => { for (const r of [.25, .5]) g.line([...Array(41)].map((_, k) => [A.X(c[0] + r * Math.cos(k * Math.PI / 20) * (i ? 1.8 : 1)), A.Y(c[1] + r * Math.sin(k * Math.PI / 20) * (i ? 1 : 1.8))]), "line", 1.5); g.text(`任务${"一二"[i]}`, A.X(c[0]), A.Y(c[1]) - 24 - i * 14, { align: "center", size: 12, c: "soft" }); g.dot(A.X(c[0]), A.Y(c[1]), "ink", 4); }); s.P.forEach((p, i) => { g.line(p.filter((_, k) => k % Math.ceil(p.length / 300) === 0 || k === p.length - 1).map(v => [A.X(v[0]), A.Y(v[1])]), "abc"[i], 2.5); const e = p.at(-1); g.dot(A.X(e[0]), A.Y(e[1]), "abc"[i], 6); }); }
+});
+</script>
+</body>
+</html>

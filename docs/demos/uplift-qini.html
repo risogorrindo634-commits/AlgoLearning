@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>没有个体答案，也能给排序打分</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, N = 4000;
+Demo.mount({
+  title: "没有个体答案，也能给排序打分", lead: "随机实验里，一半人发了券。按模型分数从高到低排队，每多看一段，就比较这段里两组的留存差，累加成 Qini 曲线。",
+  legend: [["a", "模型的排序"], ["line", "随机排序"], ["c", "按真实增量排序"]],
+  controls: [{ id: "s", label: "模型的误差", min: 0, max: 1, step: .05, value: .15 }, { id: "d", label: "有反效果的人 %", min: 0, max: 40, step: 5, value: 20 }], height: 330, hold: 700,
+  frames({ s, d }) {
+    const q = rng(21), U = [...Array(N)].map(() => { const k = q.u(), t = k < d / 100 ? -.15 : k < .5 ? 0 : .3 * q.u(), w = q.u() < .5 ? 1 : 0, y = q.u() < .5 + t * w ? 1 : 0; return { t, w, y, p: t + s * q.n() }; }), curve = key => { const o = [...U].sort((a, b) => key(b) - key(a)); let n1 = 0, n0 = 0, y1 = 0, y0 = 0; const c = [[0, 0]]; o.forEach((u, i) => { u.w ? (n1++, y1 += u.y) : (n0++, y0 += u.y); if ((i + 1) % 100 === 0) c.push([(i + 1) / N, (y1 - (n0 ? y0 * n1 / n0 : 0))]); }); return c; }, M = curve(u => u.p), O = curve(u => u.t), end = M.at(-1)[1], area = c => c.reduce((a, p) => a + p[1] - p[0] * end, 0) / c.length, F = [], best = M.reduce((a, b) => b[1] > a[1] ? b : a);
+    for (let k = 0; k <= 10; k++) { const i = 4 * k, p = M[i]; F.push({ M, O, k: i, end, hold: k === 10 ? 4500 : undefined, say: k < 10 ? `看到前 <b>${k * 10}%</b> 的人：发券组比未发券组多留下 <b>${fmt(p[1], 0)}</b> 人（已按两组人数折算），随机排序是 ${fmt(p[0] * end, 0)} 人。` : `Qini 是曲线与直线之间的平均高度：模型 <b>${fmt(area(M), 1)}</b>，按真实增量排 ${fmt(area(O), 1)}。${best[0] < .95 && best[1] > end * 1.05 ? `曲线在 ${fmt(best[0] * 100, 0)}% 处最高，再往后发券是<b>帮倒忙</b>。` : ""}` }); } return F;
+  },
+  draw(g, s) { const m = Math.max(...s.O.map(p => p[1]), ...s.M.map(p => p[1]), 20) * 1.1, lo = Math.min(0, ...s.M.map(p => p[1])), A = g.axes({ x: 44, y: 24, w: g.W - 58, h: 258, xd: [0, 1], yd: [lo, m], xt: [0, .25, .5, .75], yt: [0, Math.round(m / 2 / 10) * 10, Math.round(m / 10 - 1) * 10], title: "累计多留下的人", xl: "看了多少人" }), P = c => c.map(p => [A.X(p[0]), A.Y(p[1])]); g.line(P(s.O), "c", 1.5, [4, 4]); g.line([[A.X(0), A.Y(0)], [A.X(1), A.Y(s.end)]], "soft", 1.5); g.line(P(s.M), "a", 1.5, [], .25); g.line(P(s.M.slice(0, s.k + 1)), "a", 3); const e = s.M[s.k]; g.line([[A.X(e[0]), A.Y(e[0] * s.end)], [A.X(e[0]), A.Y(e[1])]], "b", 3); g.dot(A.X(e[0]), A.Y(e[1]), "a", 6); }
+});
+</script>
+</body>
+</html>

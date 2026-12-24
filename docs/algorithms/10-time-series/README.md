@@ -1,8 +1,8 @@
 # 时间序列：从“一个模型一份数据”到“一个模型预测一切”
 
-这一族共 12 篇。主体的 10 篇分成两段，前 5 篇回答“一份数据上怎样预测得更准”，后 5 篇回答“怎样训练一个模型，直接用到没见过的数据上”。
+这一族共 13 篇。主体的 10 篇分成两段，前 5 篇回答“一份数据上怎样预测得更准”，后 5 篇回答“怎样训练一个模型，直接用到没见过的数据上”。
 
-另外两篇是对照：[DLinear](dlinear.md) 用一层线性检验复杂模型是否真的有用；[MiniRocket 与 Hydra](minirocket.md) 处理另一类任务，给整段序列判类别。
+另外三篇各有用处：[DLinear](dlinear.md) 用一层线性检验复杂模型是否真的有用；[MiniRocket 与 Hydra](minirocket.md) 处理另一类任务，给整段序列判类别；[时序分类的预训练模型](ts-classification.md)接着回答，分类任务能不能也用上预训练。
 
 ## 五个必答题
 
@@ -21,6 +21,7 @@
 | 模型 | 骨干 | Token | 跨变量 | 输出 | 能否零样本 |
 | --- | --- | --- | --- | --- | --- |
 | [MiniRocket 与 Hydra](minirocket.md) | 固定卷积 + 线性分类 | 无 | 随机组合通道 | 类别 | 否 |
+| [MOMENT、MantisV2、TS2TabPFN](ts-classification.md) | Transformer，或固定卷积加 TabPFN | 时间段 | 无 | 类别 | 冻结骨干，只训练分类头 |
 | [DLinear](dlinear.md) | 线性层 | 无 | 无 | 点 | 否 |
 | [PatchTST](patchtst.md) | Transformer | 时间段 | 无 | 点 | 否 |
 | [iTransformer](itransformer.md) | Transformer | 变量 | 注意力 | 点 | 否 |

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>梯度手术：削掉互相抵消的那一截</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo;
+Demo.mount({
+  title: "梯度手术：削掉互相抵消的那一截", lead: "两支箭头是两个任务希望参数移动的方向。夹角超过 90° 时，PCGrad 把每支箭头投影到对方的垂直方向上。",
+  legend: [["a", "任务一"], ["b", "任务二"], ["c", "最终更新"]],
+  controls: [{ id: "g", label: "夹角（度）", min: 0, max: 180, step: 5, value: 130 }, { id: "m", label: "任务二的长度", min: .2, max: 3, step: .1, value: 2 }], height: 330, hold: 2000,
+  frames({ g, m }) {
+    const t = g * Math.PI / 180, a = [1, 0], b = [m * Math.cos(t), m * Math.sin(t)], dot = (u, v) => u[0] * v[0] + u[1] * v[1], pj = (u, v) => { const d = dot(u, v); return d < -1e-9 ? [u[0] - d / dot(v, v) * v[0], u[1] - d / dot(v, v) * v[1]] : u; }, A = pj(a, b), B = pj(b, a), s = [a[0] + b[0], a[1] + b[1]], S = [A[0] + B[0], A[1] + B[1]], hit = dot(a, b) < -1e-9, e = (u, i) => fmt(dot(u, [a, b][i]) / Math.hypot(...[a, b][i])), z = { a, b, A: a, B: b };
+    const w = (u, n) => { const p = dot(u, a) < -1e-9, q = dot(u, b) < -1e-9; return p || q ? `<b>任务${p ? "一" : "二"}会变差</b>` : "两个任务都不会变差"; };
+    return [{ ...z, S: null, say: `夹角 <b>${g}°</b>，${hit ? "内积为负，两个任务互相冲突" : "没有冲突"}。` }, { ...z, S: s, say: `直接相加：沿任务一方向前进 ${e(s, 0)}，沿任务二方向前进 ${e(s, 1)}，${w(s)}。` }, { a, b, A, B, S: null, say: hit ? "各自减去与对方相反的那一截，剩下的与对方垂直。" : "没有冲突，PCGrad 什么都不做。" }, { a, b, A, B, S, hold: 4000, say: `PCGrad：沿任务一方向前进 <b>${e(S, 0)}</b>，沿任务二方向前进 <b>${e(S, 1)}</b>，${w(S)}（按这一步的线性近似）。${g === 180 ? "方向正好相反时，投影后什么也不剩。" : ""}` }];
+  },
+  draw(g, s, p, k) { const R = Math.min(62, g.W / 7.5), cx = g.W / 2, cy = 250, V = v => [cx + v[0] * R, cy - v[1] * R], L = (u, v) => u.map((x, i) => Demo.lerp(x, v[i], k)); g.line([[20, cy], [g.W - 20, cy]], "line", 1); g.line([[cx, 20], [cx, 300]], "line", 1); g.line([[cx, cy], V(s.a)], "a", 2, [4, 4], .6); g.line([[cx, cy], V(s.b)], "b", 2, [4, 4], .6); g.arrow(cx, cy, ...V(L(p.A, s.A)), "a", 4); g.arrow(cx, cy, ...V(L(p.B, s.B)), "b", 4); if (s.S) { const e = V(s.S); g.line([V(s.A), e], "line", 1.5, [3, 3]); g.line([V(s.B), e], "line", 1.5, [3, 3]); if (Math.hypot(...s.S) > .02) g.arrow(cx, cy, ...e, "c", 5); else g.dot(cx, cy, "c", 7); } }
+});
+</script>
+</body>
+</html>

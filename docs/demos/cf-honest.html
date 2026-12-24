@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>同一批人又选切分又报成绩，会凭空造出增量</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo;
+Demo.mount({
+  title: "同一批人又选切分又报成绩，会凭空造出增量", lead: "这里券对所有人都没有用，真实增量是 0。让树挑出“增量差别最大”的切分，再报告较高那一侧的增量，重复 300 次。",
+  legend: [["b", "不诚实：同一批人估计"], ["a", "诚实：另一批人估计"]],
+  controls: [{ id: "n", label: "样本数", min: 60, max: 800, step: 20, value: 200 }, { id: "p", label: "可选特征数", min: 1, max: 20, step: 1, value: 6 }, { id: "l", label: "叶子最少人数", min: 5, max: 50, step: 5, value: 10 }], height: 320, hold: 900,
+  frames({ n, p, l }) {
+    const q = rng(2), A = [], B = [], F = [], T = [1, 5, 20, 80, 300], h = n / 2; const eff = I => { let a = 0, b = 0, c = 0, d = 0; for (const u of I) u.w ? (a += u.y, b++) : (c += u.y, d++); return b && d ? a / b - c / d : 0; };
+    for (let r = 1; r <= 300; r++) {
+      const mk = () => [...Array(h)].map(() => ({ x: [...Array(p)].map(() => q.u()), w: q.u() < .5 ? 1 : 0, y: q.n() })), S = mk(), E = mk(); let best = [-1, 0, .5, 0];
+      for (let j = 0; j < p; j++) { const o = [...S].sort((a, b) => a.x[j] - b.x[j]), ps = [[0, 0, 0, 0]]; o.forEach(u => { const z = [...ps.at(-1)]; u.w ? (z[0] += u.y, z[1]++) : (z[2] += u.y, z[3]++); ps.push(z); }); const e = ps[h]; for (let i = l; i <= h - l; i += 2) { const a = ps[i], b = e.map((v, k) => v - a[k]); if (!a[1] || !a[3] || !b[1] || !b[3]) continue; const t1 = a[0] / a[1] - a[2] / a[3], t2 = b[0] / b[1] - b[2] / b[3], g = i * (h - i) * (t1 - t2) ** 2; if (g > best[0]) best = [g, j, (o[i - 1].x[j] + (o[i] || o[i - 1]).x[j]) / 2, t1 > t2 ? 0 : 1]; } }
+      const side = D => D.filter(u => (u.x[best[1]] > best[2] ? 1 : 0) === best[3]); A.push(eff(side(S))); B.push(eff(side(E)));
+      if (T.includes(r)) { const m = v => v.reduce((a, b) => a + b, 0) / v.length; F.push({ A: [...A], B: [...B], r, hold: r === 300 ? 4500 : undefined, say: `第 ${r} 次。“增量较高的一侧”平均报告：不诚实 <b>${fmt(m(A))}</b>，诚实 <b>${fmt(m(B))}</b>。${r === 300 ? "真实答案是 0。挑选本身就会带来虚高，必须换一批没参与挑选的人来估计。" : ""}` }); }
+    } return F;
+  },
+  draw(g, s) { const bins = 40, lo = -1.5, hi = 2.5, H = v => { const c = Array(bins).fill(0); v.forEach(x => { const k = Math.floor((x - lo) / (hi - lo) * bins); if (k >= 0 && k < bins) c[k]++; }); return c.map(x => x / v.length); }, a = H(s.A), b = H(s.B), m = Math.max(...a, ...b), A = g.axes({ x: 16, y: 26, w: g.W - 30, h: 250, xd: [lo, hi], yd: [0, m * 1.08], xt: [-1, 0, 1, 2], title: "报告的增量分布", xl: "增量" }), w = A.w / bins; [[a, "b"], [b, "a"]].forEach(([c, k]) => c.forEach((v, i) => v && g.rect(A.x + i * w, A.Y(v), w - 1, A.Y(0) - A.Y(v), k, .55, 1))); g.line([[A.X(0), A.y], [A.X(0), A.y + A.h]], "ink", 1.5, [5, 4]); g.text("真实值 0", A.X(0) + 6, A.y + 6, { size: 11, c: "soft" }); }
+});
+</script>
+</body>
+</html>

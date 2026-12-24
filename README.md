@@ -1,6 +1,6 @@
 # AlgoLearning
 
-记录算法学习过程的仓库。主线是“如何从历史数据预测用户未来行为”，覆盖时间序列、表格学习、用户行为序列、自监督、世界模型和迁移优化，共 61 篇图解。
+记录算法学习过程的仓库。主线是“如何从历史数据预测用户未来行为”，覆盖时间序列、表格学习、用户行为序列、自监督、世界模型、迁移优化，以及从预测到决策，共 68 篇图解。
 
 **[打开学习网站](https://risogorrindo634-commits.github.io/AlgoLearning/)**：从算法地图进入每一篇讲解，可以搜索正文、放大图、记录学完的篇目。
 
@@ -9,19 +9,20 @@
 ```mermaid
 flowchart LR
     ROOT["用历史数据<br/>预测未来行为"] --> F0["基础构件<br/>8 篇"]
-    F0 --> F1["时间序列<br/>12 篇"]
+    F0 --> F1["时间序列<br/>13 篇"]
     F0 --> F2["表格学习<br/>8 篇"]
     F0 --> F3["用户行为<br/>17 篇"]
     F0 --> F4["自监督<br/>6 篇"]
     F4 --> F5["世界模型与<br/>分布目标 4 篇"]
-    F1 & F2 & F3 & F4 & F5 --> F6["优化、漂移<br/>与迁移 6 篇"]
+    F1 & F2 & F3 & F4 & F5 --> F6["优化、漂移<br/>与迁移 8 篇"]
+    F6 --> F7["从预测到决策<br/>4 篇"]
 ```
 
 完整的传承关系、各家族分图和年表见 **[算法谱系](docs/genealogy.md)**。
 
 ## 怎么学
 
-每篇都有一句话、要解决的问题、图解、讲解、注意事项、谱系位置和自测题。“基础构件”的 8 篇、“时间序列”的 12 篇、“表格学习”的 8 篇、“用户行为”的 17 篇、“自监督”的 6 篇、“世界模型”的 4 篇和“迁移优化”的 6 篇都是长文，包含完整推导、手算例子、可运行的实现、可交互动图和参考资料。每个动图都能拖动参数，观察数据怎样流动、算法怎样运行、关键参数带来什么变化。建议先看图和动图，自己讲一遍，再读推导，最后做自测。
+每篇都有一句话、要解决的问题、图解、讲解、注意事项、谱系位置和自测题。“基础构件”的 8 篇、“时间序列”的 13 篇、“表格学习”的 8 篇、“用户行为”的 17 篇、“自监督”的 6 篇、“世界模型”的 4 篇、“迁移优化”的 8 篇和“从预测到决策”的 4 篇都是长文，包含完整推导、手算例子、可运行的实现、可交互动图和参考资料。每个动图都能拖动参数，观察数据怎样流动、算法怎样运行、关键参数带来什么变化。建议先看图和动图，自己讲一遍，再读推导，最后做自测。
 
 时间有限时，先走这条最短路线：
 
@@ -30,6 +31,7 @@ flowchart LR
 3. [自监督三大范式](docs/algorithms/00-foundations/ssl-paradigms.md) → [T-JEPA](docs/algorithms/40-self-supervised/t-jepa.md) → [LeJEPA 与 SIGReg](docs/algorithms/40-self-supervised/lejepa.md) → [LeWorldModel](docs/algorithms/50-world-models/leworldmodel.md)：弄懂潜空间预测和防坍塌。
 4. [SASRec](docs/algorithms/30-user-behavior/sasrec.md) → [DIN → SIM → TWIN](docs/algorithms/30-user-behavior/din-sim.md) → [HSTU 与 ULTRA-HSTU](docs/algorithms/30-user-behavior/hstu.md) → [PinnerFormer](docs/algorithms/30-user-behavior/pinnerformer.md) → [TAPES](docs/algorithms/30-user-behavior/tapes.md) → [NuFormer](docs/algorithms/30-user-behavior/nuformer.md)：弄懂用户行为建模的结构和目标。
 5. [LP-FT](docs/algorithms/60-optimization-transfer/lp-ft.md) → [可塑性丧失与 Shrink-and-Perturb](docs/algorithms/60-optimization-transfer/plasticity.md)：弄懂预训练为什么有时帮倒忙。
+6. [概率校准](docs/algorithms/70-decision/calibration.md) → [保形预测](docs/algorithms/70-decision/conformal-prediction.md) → [增量建模与元学习器](docs/algorithms/70-decision/uplift-metalearners.md) → [因果森林与 DragonNet](docs/algorithms/70-decision/causal-forest-dragonnet.md)：弄懂有了预测之后，怎样决定对谁行动。
 
 ## 目录与进度
 
@@ -53,6 +55,7 @@ flowchart LR
 | 学完 | 算法 | 一句话 |
 | :---: | --- | --- |
 | ☐ | [MiniRocket 与 Hydra：不训练的卷积特征](docs/algorithms/10-time-series/minirocket.md) | 用几千个固定卷积把序列变成一行特征，再训练一个线性分类器，几分钟就能得到接近最强水平的时间序列分类结果。 |
+| ☐ | [时序分类的预训练模型：MOMENT、MantisV2 与 TS2TabPFN](docs/algorithms/10-time-series/ts-classification.md) | 先让模型在大量无标签序列上学会“看懂形状”，面对新任务时冻结它，只用少量标签训练一个简单分类头，甚至完全不训练。 |
 | ☐ | [DLinear：一层线性，检验你是否真的需要 Transformer](docs/algorithms/10-time-series/dlinear.md) | 把历史拆成趋势和季节，各用一个线性层直接写出未来，就胜过了当时的一批长期预测 Transformer。 |
 | ☐ | [PatchTST：把时间序列切成“词”](docs/algorithms/10-time-series/patchtst.md) | 把相邻的若干时间点打包成一个 Token，并让每个变量各走各的。 |
 | ☐ | [iTransformer：把变量当成 Token](docs/algorithms/10-time-series/itransformer.md) | 把坐标轴倒过来，一个变量的整段历史是一个 Token，注意力用来看变量之间的关系。 |
@@ -130,6 +133,17 @@ flowchart LR
 | ☐ | [Local Redundancy：不用标签测可塑性](docs/algorithms/60-optimization-transfer/local-redundancy.md) | 给模型一批合成数据，看它“一步之内能改变多少”，以此估计还剩多少学习能力。 |
 | ☐ | [DeepHit：预测“什么时候发生”](docs/algorithms/60-optimization-transfer/deephit.md) | 直接输出事件在每个时间格发生的概率，并正确利用“到观察结束还没发生”的样本。 |
 | ☐ | [Sample Age：把样本新旧当作输入](docs/algorithms/60-optimization-transfer/sample-age.md) | 训练时告诉模型这条样本有多旧，预测时统一填 0，表示“就按现在来”。 |
+| ☐ | [MMoE 与 PLE：多个任务怎样共用一个模型](docs/algorithms/60-optimization-transfer/multi-task-experts.md) | 让每个任务用自己的门去挑选专家，再给每个任务留一些别人碰不到的专家，既能互相帮助，又不互相拖累。 |
+| ☐ | [ESMM 与 PCGrad：样本空间对不上、梯度打架怎么办](docs/algorithms/60-optimization-transfer/esmm-pcgrad.md) | ESMM 用“点击且转化 = 点击 × 转化”绕开看不到的标签；PCGrad 在两个任务的梯度方向相反时，削掉互相抵消的部分。 |
+
+### 从预测到决策
+
+| 学完 | 算法 | 一句话 |
+| :---: | --- | --- |
+| ☐ | [增量建模与元学习器：该挽留谁，而不是谁会走](docs/algorithms/70-decision/uplift-metalearners.md) | 流失模型告诉你谁会走，增量模型告诉你挽留谁有用。元学习器把后者拆成几次普通的回归，任何模型都能拿来用。 |
+| ☐ | [因果森林与 DragonNet：把“估计增量”写进模型里](docs/algorithms/70-decision/causal-forest-dragonnet.md) | 因果森林按“增量差别最大”来切分，并用另一半样本估计，所以能给出区间；DragonNet 让网络同时预测结果和发券概率，只保留与混杂有关的信息。 |
+| ☐ | [概率校准：让“80%”真的是 80%](docs/algorithms/70-decision/calibration.md) | 排序准确不等于概率准确。用一小份没见过的数据，学一个从分数到概率的单调映射，就能修正过度自信。 |
+| ☐ | [保形预测：给任何模型配一个有保证的区间](docs/algorithms/70-decision/conformal-prediction.md) | 拿一批没见过的样本量一量模型平时错多少，取第 90% 大的误差当作半径，新样本落在区间内的概率就不低于 90%，不需要对模型和数据分布作任何假设。 |
 
 ## 添加新算法
 

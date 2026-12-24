@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KL 平衡与 free bits</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, K = 6, sm = z => { const m = Math.max(...z), e = z.map(v => Math.exp(v - m)), s = e.reduce((a, b) => a + b); return e.map(v => .99 * v / s + .01 / K); }, KL = (a, b) => a.reduce((s, v, i) => s + v * Math.log(v / b[i]), 0), CL = 3, MK = [0, 5, 15, 40, 80, 150, 300];
+Demo.mount({
+  title: "谁该迁就谁：动力学去追编码器",
+  lead: "三种可能的观测，编码器 q 看得到，动力学 p 看不到，只能给一个统一的猜测。q 要保留区分观测的信息，KL 又要求两者接近。",
+  legend: [["a", "编码器 q（看观测）"], ["b", "动力学 p（只看历史）"]],
+  controls: [{ id: "d", label: "动力学权重 β_dyn", min: 0, max: 2, step: .1, value: 1 }, { id: "r", label: "编码器权重 β_rep", min: 0, max: 2, step: .1, value: .1 }, { id: "f", label: "free bits（nat）", min: 0, max: 2, step: .25, value: 1 }], height: 330, hold: 1300,
+  frames({ d, r, f }) { const g0 = rng(4); let Q = Array.from({ length: CL }, () => Array.from({ length: K }, () => .3 * g0.n())), P = Array.from({ length: K }, () => .8 * g0.n()), D = Array.from({ length: K }, () => Array.from({ length: CL }, () => .3 * g0.n())); const F = [], w = [.6, .3, .1]; for (let t = 0; t <= 300; t++) { const q = Q.map(sm), p = sm(P), kl = q.reduce((s, v, c) => s + w[c] * KL(v, p), 0), on = kl > f, rec = q.map(v => { const l = Array.from({ length: CL }, (_, c) => v.reduce((s, u, k) => s + u * D[k][c], 0)), m = Math.max(...l), e = l.map(u => Math.exp(u - m)), z = e.reduce((a, b) => a + b); return e.map(u => u / z); }), acc = rec.reduce((s, v, c) => s + w[c] * v[c], 0); if (MK.includes(t)) F.push({ q, p, kl, acc, t, hold: t === 300 ? 4500 : undefined, say: `第 ${t} 步。KL <b>${fmt(kl)}</b> nat${on ? "" : "（低于门槛，不再施压）"}，解码器认出正确观测的概率 <b>${fmt(acc * 100, 0)}%</b>。${t === 300 ? acc < .93 ? "编码器被压向统一的猜测，区分观测的<b>信息正在丢失</b>。" : d === 0 && r > 0 ? "动力学没有学习，KL 全靠编码器单方面迁就才降下来。" : kl > 1.6 ? "信息保留下来了，但动力学没有跟上，想象时会从错误的状态出发。" : "编码仍能区分观测，动力学也给出了合理的平均猜测，两者兼顾。" : ""}` }); const gQ = Q.map(v => v.map(() => 0)), gP = P.map(() => 0); for (let c = 0; c < CL; c++) { const gz = Array.from({ length: K }, (_, k) => D[k].reduce((s, u, j) => s + u * (rec[c][j] - (j === c ? 1 : 0)), 0) + (on ? r * (Math.log(q[c][k] / p[k]) + 1) : 0)), m = gz.reduce((s, v, k) => s + v * q[c][k], 0); for (let k = 0; k < K; k++) gQ[c][k] += w[c] * q[c][k] * (gz[k] - m); if (on) for (let k = 0; k < K; k++) gP[k] += d * w[c] * (p[k] - q[c][k]); } const nD = D.map((v, k) => v.map((u, j) => u - .6 * q.reduce((s, z, c) => s + w[c] * z[k] * (rec[c][j] - (j === c ? 1 : 0)), 0))); Q = Q.map((v, c) => v.map((u, k) => u - 1.2 * gQ[c][k])); P = P.map((u, k) => u - .3 * gP[k]); D = nD; } return F; },
+  draw(g, s, p, t) { const w = (g.W - 24) / 4, h = 150, y = 34; [...s.q.map((q, c) => [q, p.q[c], g.W < 460 ? `观测 ${c + 1}` : `观测 ${c + 1} 的 q`, "a"]), [s.p, p.p, g.W < 460 ? "p" : "p（统一猜测）", "b"]].forEach(([v, u, n, c], i) => { const x = 8 + i * (w + 3); g.text(n, x, 14, { size: 12, bold: true }); g.rect(x, y, w - 6, h, "shade", .6, 4); const b = (w - 14) / K; v.forEach((q, k) => { const z = Demo.lerp(u[k], q, t); g.rect(x + 4 + k * b, y + h - z * (h - 6), b - 2, z * (h - 6), c, .9, 2); }); g.line([[x, y + h], [x + w - 6, y + h]], "soft", 1); }); const x = 118, W = g.W - x - 60; [["KL（nat）", Math.min(1, s.kl / 3), fmt(s.kl), "c"], ["认出观测的概率", s.acc, fmt(s.acc * 100, 0) + "%", "a"]].forEach(([n, v, tx, c], i) => { const Y = 224 + i * 42; g.text(n, x - 8, Y + 12, { size: 12, align: "right" }); g.rect(x, Y, W, 24, "shade", 1, 3); g.rect(x, Y, Math.max(2, W * v), 24, c, 1, 3); g.text(tx, x + W + 6, Y + 12, { size: 12 }); }); g.text("6 根柱子是离散状态的 6 个类别", 8, 202, { size: 12, c: "soft" }); }
+});
+</script>
+</body>
+</html>

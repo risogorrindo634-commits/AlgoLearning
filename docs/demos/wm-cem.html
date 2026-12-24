@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CEM 逐轮收窄</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo;
+Demo.mount({
+  title: "CEM：把抽样分布一步步搬到目标上",
+  lead: "一维世界 z′ = z + a，从 0 出发，要找一个动作 a 使终点落在目标上。每轮从正态分布抽 N 个动作，留下最好的 K 个，用它们的均值和标准差作为下一轮的分布。",
+  legend: [["soft", "抽到的动作"], ["a", "精英样本"], ["b", "抽样分布"], ["ink", "目标"]],
+  controls: [{ id: "g", label: "目标位置", min: 0, max: 5, step: .1, value: 1.2 }, { id: "N", label: "每轮抽样 N", min: 5, max: 200, step: 5, value: 20 }, { id: "K", label: "精英数 K", min: 2, max: 20, step: 1, value: 4 }, { id: "f", label: "标准差下限", min: 0, max: .3, step: .05, value: 0 }], height: 330, hold: 1500,
+  frames({ g, N, K, f }) { K = Math.min(K, N); const run = (r, keep) => { let mu = 0, sd = 1; const F = []; for (let k = 0; k < 6; k++) { const A = Array.from({ length: N }, () => mu + sd * r.n()).sort((a, b) => (a - g) ** 2 - (b - g) ** 2), E = A.slice(0, K), m = E.reduce((a, b) => a + b) / K, s = Math.max(f, Math.sqrt(E.reduce((q, v) => q + (v - m) ** 2, 0) / K)); F.push({ A, K, g, mu, sd, m, s, k }); mu = m; sd = s; } return keep ? F : Math.abs(mu - g); }, F = run(rng(5), true), rr = rng(77), miss = Array.from({ length: 300 }, () => run(rr)).filter(e => e > .1).length / 3; return F.map((q, i) => ({ ...q, hold: i === 5 ? 4500 : undefined, say: `第 ${i + 1} 轮：从均值 ${fmt(q.mu)}、标准差 ${fmt(q.sd, 3)} 抽 ${N} 个，精英的均值 <b>${fmt(q.m)}</b>，标准差 ${fmt(q.s, 3)}。${i === 5 ? `最终误差 ${fmt(Math.abs(q.m - g), 3)}。重复 300 次，有 <b>${fmt(miss, 0)}%</b> 的误差超过 0.1。${K >= N * .8 ? "几乎所有样本都算精英，等于没有筛选，分布不会移动。" : miss > 20 ? f > .1 ? "标准差下限偏大，或样本太少，结果始终在抖动。" : "目标太远或精英太少，标准差提前缩到接近 0，再也搬不动了。" : "分布稳定地移到目标上。"}` : ""}` })); },
+  draw(g, s, p, t) { const X0 = -3, X1 = 6, A = g.axes({ x: 14, y: 28, w: g.W - 28, h: 170, xd: [X0, X1], yd: [0, 1.1], yt: [], xt: [-2, 0, 2, 4, 6], title: `第 ${s.k + 1} 轮的抽样分布` }), mu = Demo.lerp(p.mu, s.mu, t), sd = Math.max(.02, Demo.lerp(p.sd, s.sd, t)); g.line(Array.from({ length: 451 }, (_, i) => { const x = X0 + i / 50; return [A.X(x), A.Y(Math.exp(-((x - mu) ** 2) / 2 / sd / sd))]; }), "b", 2.6); g.line([[A.X(s.g), 28], [A.X(s.g), 280]], "ink", 2, [5, 4]); g.text("目标", A.X(s.g) + 6, 38, { size: 12 }); g.text("抽到的动作（蓝色为精英）", 14, 230, { size: 12, c: "soft" }); s.A.slice().reverse().forEach((a, i) => { const e = s.A.length - 1 - i < s.K; if (a > X0 && a < X1) g.dot(A.X(a), 262 + ((i * 7) % 5 - 2) * 5, e ? "a" : "soft", e ? 5 : 3); }); const Y = 306; g.arrow(A.X(s.mu), Y, A.X(s.m) + (Math.abs(s.m - s.mu) < .05 ? .1 : 0), Y, "a", 2.4); g.text("均值的移动", A.X(Math.max(s.mu, s.m)) + 10, Y, { size: 12, c: "soft" }); }
+});
+</script>
+</body>
+</html>

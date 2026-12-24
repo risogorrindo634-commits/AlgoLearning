@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TimeDART：每块独立加噪</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="dart.js"></script>
+<script>
+const { rng, fmt } = Demo, { P, abar, make, past, denoise } = Dart;
+Demo.mount({
+  title: "用干净的过去，还原模糊的现在",
+  lead: "一条周期未知的波形，切成 6 块，每块 8 点。每块加上不同强度的噪声，再用“之前所有干净块 + 当前加噪块”还原。还原用的是这类波形的最优答案（贝叶斯后验均值），代表训练好的模型能做到的极限。",
+  legend: [["ink", "原始块"], ["b", "加噪后"], ["a", "还原结果"]],
+  controls: [{ id: "mode", label: "噪声强度", value: "ind", options: [["ind", "每块独立抽"], ["same", "全序列相同"]] }, { id: "s", label: "噪声步（相同时使用）", min: 0, max: 100, step: 10, value: 100 }, { id: "seed", label: "换一条序列", min: 1, max: 20, step: 1, value: 4 }], height: 330, hold: 1700,
+  frames({ mode, s, seed }) { const r = rng(seed * 13), x = make(r), st = Array.from({ length: 6 }, () => mode === "ind" ? 1 + Math.floor(100 * r.u()) : s), Y = [], O = [], E = []; for (let j = 0; j < 6; j++) { const a = abar(st[j]), c = x.slice(j * P, j * P + P), y = c.map(v => Math.sqrt(a) * v + Math.sqrt(1 - a) * r.n()), o = a > .99999 ? c : denoise(past(x, j), y, j, a); Y.push(y); O.push(o); E.push(o.reduce((q, v, t) => q + (v - c[t]) ** 2 / P, 0)); } return [{ x, st, Y, O, n: 0, say: "把序列切成 6 块。" }, ...st.map((q, j) => ({ x, st, Y, O, n: j + 1, hold: j === 5 ? 4200 : undefined, say: `第 ${j + 1} 块：噪声步 ${q}，保留的信号比例 ${fmt(abar(q))}。还原误差 <b>${fmt(E[j], 3)}</b>。${q === 0 ? "没有噪声，照抄即可，学不到东西。" : j === 0 ? "没有过去可参考，只能靠加噪块本身。" + (q >= 90 ? "几乎全是噪声时，最优答案接近一条平线，因为它是所有可能波形的平均。" : "") : q >= 90 ? "当前块几乎没有线索，主要靠过去推断周期和相位。" : "过去和当前的线索一起使用。"}` }))]; },
+  draw(g, s) { const w = g.W - 46, A = g.axes({ x: 36, y: 28, w, h: 210, xd: [0, 48], yd: [-2.8, 2.8], yt: [-2, -1, 0, 1, 2], title: "序列" }), C = q => Math.max(-2.7, Math.min(2.7, q)); for (let j = 0; j < 6; j++) { const x0 = A.X(j * 8); if (j) g.line([[x0, 28], [x0, 238]], "line", 1.4); if (j === s.n - 1) g.rect(x0, 28, w / 6, 210, "shade", .7); } g.line(s.x.map((v, t) => [A.X(t + .5), A.Y(v)]), "ink", s.n ? 1.4 : 2.2, s.n ? [4, 3] : [], s.n ? .75 : 1); for (let j = 0; j < s.n; j++) { const pt = v => v.map((q, t) => [A.X(j * 8 + t + .5), A.Y(C(q))]); pt(s.Y[j]).forEach(q => g.dot(...q, "b", j === s.n - 1 ? 3.4 : 2.2)); g.line(pt(s.O[j]), "a", 2.8); } const c = w / 6; g.text(g.W < 460 ? "各块保留的信号比例" : "各块保留的信号比例（1 为干净，0 为纯噪声）", 36, 262, { size: 12, c: "soft" }); for (let j = 0; j < s.n; j++) { const a = abar(s.st[j]); g.rect(36 + j * c + 2, 276, c - 4, 26, "shade", 1, 3); g.rect(36 + j * c + 2, 276, (c - 4) * a, 26, "b", .7, 3); g.text(fmt(a), 36 + (j + .5) * c, 289, { size: 12, align: "center" }); } }
+});
+</script>
+</body>
+</html>

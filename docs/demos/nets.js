@@ -20,5 +20,15 @@
       step(X, Y, scale = 1) { const I = X.map(() => new Float64Array(sizes[0])); G.forEach(g => g.fill(0)); X.forEach((x, i) => { const H = Array.from({ length: k }, (_, e) => fwd(x, e)), z = H.map(h => h[L][0]), g = v => loss === "log" ? sig(v) - Y[i] : 2 * (v - Y[i]), m = mean ? g(z.reduce((a, b) => a + b, 0) / k) : 0; H.forEach((h, e) => back(h, e, (mean ? m : g(z[e])) / k / X.length).forEach((v, j) => I[i][j] += v)); }); P.forEach((p, i) => O[i](p, G[i], scale)); return I; }
     };
   }
-  window.Nets = { mlp, adam, sig };
+  /** SIGReg：把 Z（N 行 d 列）投影到各方向，用 Epps–Pulley 统计量与标准高斯比较。返回平均值与对 Z 的梯度。 */
+  function sigreg(Z, dirs, K = 17) {
+    const N = Z.length, d = Z[0].length, G = Z.map(() => new Float64Array(d)), h = 10 / (K - 1); let val = 0;
+    for (const a of dirs) {
+      const x = Z.map(z => z.reduce((s, v, i) => s + v * a[i], 0)), gx = new Float64Array(N);
+      for (let k = 0; k < K; k++) { const t = -5 + k * h, g = Math.exp(-t * t / 2), w = g * h * (k && k < K - 1 ? 1 : .5); let C = 0, S = 0; for (const v of x) { C += Math.cos(t * v) / N; S += Math.sin(t * v) / N; } val += w * ((C - g) ** 2 + S * S) * N; for (let n = 0; n < N; n++) gx[n] += 2 * w * t * (S * Math.cos(t * x[n]) - (C - g) * Math.sin(t * x[n])); }
+      for (let n = 0; n < N; n++) for (let i = 0; i < d; i++) G[n][i] += gx[n] * a[i] / dirs.length;
+    }
+    return { val: val / dirs.length, G };
+  }
+  window.Nets = { mlp, adam, sig, sigreg };
 })();

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>损失下降不等于学到东西</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="series.js"></script>
+<script src="nets.js"></script>
+<script>
+const { rng, fmt } = Demo, D = 8, K = 4, N = 200, marks = [0, 20, 50, 100, 200, 400, 700], cache = {};
+function train(mode, m) { return cache[[mode, m]] ??= (() => { const r = rng(3), M = Array.from({ length: D }, () => [r.n(), r.n()]), mk = n => Array.from({ length: n }, () => { const u = [r.n(), r.n()]; return [M.map(a => .6 * (a[0] * u[0] + a[1] * u[1]) + .3 * r.n()), u]; }), tr = mk(N), te = mk(200), W = Float64Array.from({ length: K * D }, () => .35 * r.n()), T = Float64Array.from(W), P = Float64Array.from({ length: K * K }, () => .35 * r.n()), oW = Nets.adam(K * D, { lr: .004 }), oP = Nets.adam(K * K, { lr: .012 }), f = (w, x) => Array.from({ length: K }, (_, k) => { let s = 0; for (let j = 0; j < D; j++) s += w[k * D + j] * x[j]; return s; }), out = []; for (let t = 0; t <= 700; t++) { const gW = new Float64Array(K * D), gP = new Float64Array(K * K); let L = 0; const flip = Array.from({ length: D }, () => r.u() < .5); for (const [x] of tr) { const c = x.map((v, j) => flip[j] ? v * 2 : 0), h = f(W, c), y = f(mode === "both" ? W : T, x), e = Array.from({ length: K }, (_, k) => { let s = 0; for (let q = 0; q < K; q++) s += P[k * K + q] * h[q]; return s - y[k]; }); for (let k = 0; k < K; k++) { L += e[k] ** 2 / N / K; for (let q = 0; q < K; q++) { gP[k * K + q] += 2 * e[k] * h[q] / N / K; for (let j = 0; j < D; j++) gW[q * D + j] += 2 * e[k] * P[k * K + q] * c[j] / N / K; } if (mode === "both") for (let j = 0; j < D; j++) gW[k * D + j] -= 2 * e[k] * x[j] / N / K; } } if (marks.includes(t)) { const Z = tr.map(q => f(W, q[0])), mu = Array.from({ length: K }, (_, k) => Z.reduce((s, z) => s + z[k], 0) / N), sd = Math.sqrt(Z.reduce((s, z) => s + z.reduce((a, v, k) => a + (v - mu[k]) ** 2, 0), 0) / N / K), A = Array.from({ length: K }, (_, i) => Array.from({ length: K }, (_, j) => tr.reduce((s, _, n) => s + Z[n][i] * Z[n][j], 0) + (i === j ? 1e-9 : 0))), probe = nz => { const B = Array.from({ length: K }, (_, i) => Array.from({ length: K }, (_, j) => A[i][j] + (i === j ? N * nz * nz : 0))), R = Series.solve(B, Array.from({ length: K }, (_, i) => [0, 1].map(d => tr.reduce((s, q, n) => s + Z[n][i] * q[1][d], 0)))); let e = 0, v = 0; te.forEach(([x, u]) => { const z = f(W, x).map(a => a + nz * r.n()); [0, 1].forEach(d => { e += (z.reduce((s, a, i) => s + a * R[i][d], 0) - u[d]) ** 2; v += u[d] ** 2; }); }); return Math.max(0, 1 - e / v); }; out.push({ L, sd, r2: probe(0), rn: probe(.02) }); } oW(W, gW); oP(P, gP); if (mode !== "both") for (let i = 0; i < T.length; i++) T[i] = m * T[i] + (1 - m) * W[i]; } return out; })(); }
+Demo.mount({
+  title: "四个仪表一起看，才知道有没有坍缩",
+  lead: "在浏览器里训练一个很小的线性 JEPA：遮住一半列，预测整行的表示。比较两种训练方式下的监控指标。",
+  legend: [["a", "停止梯度 + EMA"], ["b", "目标一侧也传梯度"]],
+  controls: [{ id: "m", label: "EMA 动量", value: "0.99", options: [["0.9", "0.9"], ["0.99", "0.99"], ["0.999", "0.999"]] }], height: W => W < 560 ? 520 : 380, hold: 1300,
+  frames({ m }) { const A = train("ema", +m), B = train("both", 0); return marks.map((t, i) => ({ A, B, i, t, hold: t === 700 ? 4200 : undefined, say: `第 ${t} 步。损失：EMA ${fmt(A[i].L, 4)}，两侧传梯度 <b>${fmt(B[i].L, 5)}</b>。标准差：${fmt(A[i].sd, 3)} 对 <b>${fmt(B[i].sd, 4)}</b>。${t === 700 ? `普通探针 R² 为 ${fmt(A[i].r2)} 对 ${fmt(B[i].r2)}。表示已经缩到几十分之一，普通探针仍能读出一部分，因为它会把微小差异重新放大。表示加上 0.02 的噪声后变成 <b>${fmt(A[i].rn)} 对 ${fmt(B[i].rn)}</b>，坍缩完全暴露。` : ""}` })); },
+  draw(g, s) { const nar = g.W < 560, P = [["L", "预测损失（对数）", 1], ["sd", "表示的标准差（对数）", 1], ["r2", "普通探针 R²", 0], ["rn", "加微小噪声后的探针 R²", 0]], w = (g.W - 110) / 2, h = nar ? 160 : 120; P.forEach(([k, n, lg], q) => { const x = 46 + (q % 2) * (w + 54), y = 28 + Math.floor(q / 2) * (h + 60), v = [...s.A, ...s.B].map(o => lg ? Math.log10(Math.max(1e-8, o[k])) : o[k]), lo = lg ? Math.floor(Math.min(...v)) : 0, hi = lg ? Math.ceil(Math.max(...v) + .05) : 1.02, A = g.axes({ x, y, w, h, xd: [0, marks.length - 1], yd: [lo, hi], yt: lg ? [] : [0, .5, 1], title: nar ? n.replace("加微小噪声后的探针", "加噪后探针").replace("（对数）", "").replace("表示的", "") : n }); if (lg) for (let e = lo; e <= hi; e++) { g.line([[x, A.Y(e)], [x + w, A.Y(e)]], "line", 1); g.text(e === 0 ? "1" : `10${String(e).replace("-", "⁻").replace(/\d/g, d => "⁰¹²³⁴⁵⁶⁷⁸⁹"[d])}`, x - 5, A.Y(e), { size: 11, align: "right", c: "soft" }); } marks.forEach((m, i) => (i % 2 === 0) && g.text(m, A.X(i), y + h + 13, { size: 11, align: "center", c: "soft" })); [["A", "a"], ["B", "b"]].forEach(([o, c]) => { const L = s[o].slice(0, s.i + 1).map((u, i) => [A.X(i), A.Y(lg ? Math.log10(Math.max(1e-8, u[k])) : u[k])]); g.line(L, c, 2.4); L.forEach(z => g.dot(...z, c, 3.5)); }); }); }
+});
+</script>
+</body>
+</html>

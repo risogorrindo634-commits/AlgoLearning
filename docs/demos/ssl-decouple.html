@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TimeMAE 的切片与解耦编码</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, L = 128, r0 = rng(2), X = Array.from({ length: L }, (_, t) => Math.sin(6.283 * t / 27) + .55 * Math.sin(6.283 * t / 9 + 1) + .12 * r0.n());
+const interp = (x, h) => { const y = x.slice(); for (let i = 0; i < L; i++) if (h[i]) { let a = i, b = i; while (a >= 0 && h[a]) a--; while (b < L && h[b]) b++; y[i] = a < 0 ? (b < L ? x[b] : 0) : b >= L ? x[a] : x[a] + (x[b] - x[a]) * (i - a) / (b - a); } return y; };
+Demo.mount({
+  title: "TimeMAE 的一步训练",
+  lead: "长 128 的序列切成不重叠的窗口，每个窗口变成一个 Token。遮住一部分，编码器只处理看得见的。",
+  legend: [["a", "可见窗口"], ["b", "被遮住的窗口"], ["c", "直线插值的答案"]],
+  controls: [{ id: "w", label: "窗口长度 σ", value: "8", options: [["1", "1（逐点）"], ["4", "4"], ["8", "8"], ["16", "16"]] }, { id: "m", label: "遮蔽比例 %", min: 10, max: 90, step: 10, value: 60 }], height: 350, hold: 1900,
+  frames({ w, m }) { w = +w; const n = L / w, k = Math.max(1, Math.round(n * m / 100)), mk = r => { const p = Array.from({ length: n }, (_, i) => [r.u(), i]).sort((a, b) => a[0] - b[0]).slice(0, k).map(q => q[1]); return Array.from({ length: L }, (_, t) => p.includes(Math.floor(t / w))); }, H = mk(rng(3)), va = X.reduce((s, v) => s + v * v, 0) / L; let e = 0, c = 0; for (let q = 0; q < 60; q++) { const h = mk(rng(100 + q)), y = interp(X, h); h.forEach((b, t) => { if (b) { e += (y[t] - X[t]) ** 2; c++; } }); } e /= c * va; const B = { H, w, n, k, y: interp(X, H) }; return [{ ...B, s: 0, say: `切片：${L} 个时间点变成 <b>${n}</b> 个 Token。完整自注意力的配对数从 ${L * L} 降到 ${n * n}。` }, { ...B, s: 1, say: `遮住 ${k} 个，可见 <b>${n - k}</b> 个。可见编码器只处理可见 Token，配对数 ${(n - k) ** 2}。输入里没有任何占位符，与微调时一致。` }, { ...B, s: 2, say: `解耦编码器用 ${k} 个掩码位置去查询 ${n - k} 个可见表示，配对数 ${k * (n - k)}。可见表示在这一步不会被改动。` }, { ...B, s: 3, hold: 4200, say: `这道题难不难？直线插值的误差是序列方差的 <b>${fmt(e * 100, 0)}%</b>（60 次随机遮蔽平均）。${e < .35 ? "照抄邻居就能答对大半，学不到规律。" : e < .9 ? "插值已经不够用，但还有线索可循。" : "插值比直接猜均值还差或相当，必须理解整段走势才能作答。"}` }]; },
+  draw(g, s) { const W = g.W - 46, A = g.axes({ x: 36, y: 26, w: W, h: 130, xd: [0, L], yd: [-2, 2], yt: [-1, 0, 1], xt: [0, 32, 64, 96, 128], title: "原始序列" }); if (s.s >= 1) for (let i = 0; i < s.n; i++) if (s.H[i * s.w]) g.rect(A.X(i * s.w) + .5, 26, W / s.n - 1, 130, "b", .22); if (s.w > 1) for (let i = 1; i < s.n; i++) g.line([[A.X(i * s.w), 26], [A.X(i * s.w), 156]], "line", 1); let seg = []; X.forEach((v, t) => { if (s.s >= 1 && s.H[t]) { if (seg.length) g.line(seg, "a", 2); seg = []; } else { seg.push([A.X(t + .5), A.Y(v)]); if (s.w === 1 && s.s >= 1) g.dot(...seg.at(-1), "a", 2); } }); if (seg.length) g.line(seg, "a", 2); if (s.s >= 3) { g.line(X.map((v, t) => [A.X(t + .5), A.Y(v)]), "a", 1.4, [2, 3], .8); g.line(s.y.map((v, t) => [A.X(t + .5), A.Y(v)]), "c", 2); } const c = W / s.n, row = (y, t, f) => { g.text(t, 36, y - 10, { size: 12, c: "soft" }); for (let i = 0; i < s.n; i++) { const q = f(s.H[i * s.w]); if (q) g.rect(36 + i * c + .5, y, Math.max(1, c - 1.5), 22, q[0], q[1], 2); } }; if (s.s === 0) row(206, "全部 Token", () => ["a", .85]); if (s.s >= 1) row(206, "可见编码器（自注意力）只收到这些", h => h ? null : ["a", .85]); if (s.s >= 2) { for (let i = 0; i < s.n; i += Math.ceil(s.n / 16)) if (s.H[i * s.w]) for (let j = 0; j < s.n; j += Math.ceil(s.n / 16)) if (!s.H[j * s.w]) g.line([[36 + (i + .5) * c, 272], [36 + (j + .5) * c, 229]], "soft", 1, [], .3); row(273, "", h => h ? ["b", .85] : null); g.text("解耦编码器（交叉注意力）：掩码位置向上查询", 36, 306, { size: 12, c: "soft" }); } }
+});
+</script>
+</body>
+</html>

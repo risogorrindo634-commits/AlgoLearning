@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>码本的两种坍缩</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, N = 60, K = 3, marks = [0, 5, 15, 30, 60, 100, 160], H = p => -p.reduce((s, v) => s + (v > 1e-12 ? v * Math.log(v) : 0), 0), sm = z => { const m = Math.max(...z), e = z.map(v => Math.exp(v - m)), s = e.reduce((a, b) => a + b); return e.map(v => v / s); };
+Demo.mount({
+  title: "两项熵约束，防两种坍缩",
+  lead: "3 个码，三角形的角代表“完全属于某个码”，中心代表“三个码各占三分之一”。60 个样本从中间偏一侧出发，只受两项熵约束推动。",
+  legend: [["a", "样本的码分布"], ["b", "全体平均"]],
+  controls: [{ id: "a", label: "单样本要确定（权重）", min: 0, max: 2, step: .25, value: 1 }, { id: "b", label: "全体要均匀（权重）", min: 0, max: 4, step: .25, value: 2 }], height: W => W < 560 ? 470 : 310, hold: 1300,
+  frames({ a, b }) { const r = rng(5); let Z = Array.from({ length: N }, () => [.9 + .5 * r.n(), .1 + .5 * r.n(), .5 * r.n()]); const F = []; for (let t = 0; t <= 160; t++) { const P = Z.map(sm), m = [0, 1, 2].map(k => P.reduce((s, p) => s + p[k], 0) / N); if (marks.includes(t)) { const hs = P.reduce((s, p) => s + H(p), 0) / N, hm = H(m); F.push({ P, m, hs, hm, t, say: `第 ${t} 步。单样本熵平均 <b>${fmt(hs)}</b>（越低越确定），全体平均的熵 <b>${fmt(hm)}</b>（最大 1.10）。${t === 160 ? hs < .3 && hm > .9 ? "健康：每个样本都确定，三个码都有人用。" : hs < .3 && hm < .9 ? `<b>坍缩一</b>：大家都挤向少数几个码，码本只剩 ${fmt(Math.exp(hm), 1)} 个在用。` : hs > .8 ? "<b>坍缩二</b>：每个样本都含糊地用所有码，码没有携带信息。全体熵虽然很高，也说明不了问题。" : "还没有完全分开。" : ""}` }); } Z = Z.map((z, i) => { const p = P[i], g1 = p.map(v => -(Math.log(v + 1e-12) + 1)), g2 = m.map(v => -(Math.log(v + 1e-12) + 1)), g = p.map((_, k) => a * g1[k] - b * g2[k]), av = g.reduce((s, v, k) => s + v * p[k], 0); return z.map((v, k) => v - .5 * p[k] * (g[k] - av)); }); } F.at(-1).hold = 4000; return F; },
+  draw(g, s, p, t) { const nar = g.W < 560, z = 270, T = [[20 + z / 2, 40], [20, 40 + z * .82], [20 + z, 40 + z * .82]], C = q => [0, 1].map(d => q.reduce((a, v, k) => a + v * T[k][d], 0)); g.text(`码分布（第 ${s.t} 步）`, 10, 12, { bold: true }); g.line([...T, T[0]], "soft", 1.8); g.text("码 1", T[0][0] + 12, 38, { size: 12 }); g.text("码 2", T[1][0] - 6, T[1][1] + 16, { size: 12 }); g.text("码 3", T[2][0] - 14, T[2][1] + 16, { size: 12 }); s.P.forEach((q, i) => g.dot(...C(q.map((v, k) => Demo.lerp(p.P[i][k], v, t))), "a", 4)); g.dot(...C(s.m), "b", 8); const x = nar ? 84 : z + 130, y0 = nar ? 320 : 60, W = g.W - x - 50; [["单样本熵", s.hs, "a"], ["全体熵", s.hm, "b"]].forEach(([n, v, c], i) => { const y = y0 + i * 40; g.text(n, x - 8, y + 11, { size: 12, align: "right" }); g.rect(x, y, W, 22, "shade", 1, 3); g.rect(x, y, Math.max(2, W * v / 1.0986), 22, c, 1, 3); g.text(fmt(v), x + W + 6, y + 11, { size: 12 }); }); g.text("各码的使用比例", x - 70, y0 + 98, { bold: true, size: 12 }); s.m.forEach((v, k) => { const w = (W + 60) / 3; g.rect(x - 70 + k * w, y0 + 112, w - 6, 26, "shade", 1, 3); g.rect(x - 70 + k * w, y0 + 112, (w - 6) * v, 26, "c", .8, 3); g.text(fmt(v * 100, 0) + "%", x - 66 + k * w, y0 + 126, { size: 12 }); }); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>想象能走多远</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, T = 30;
+Demo.mount({
+  title: "在想象中滚动：越远越不准",
+  lead: "一辆小车在直线上做带阻力的弹簧运动。模型只有微小的参数误差，前 5 步看真实观测，之后全靠自己往前推。40 条细线是带随机性的想象轨迹。",
+  legend: [["ink", "真实轨迹"], ["a", "想象轨迹"], ["b", "想象的误差"]],
+  controls: [{ id: "e", label: "模型的参数误差 %", min: 0, max: 20, step: 2, value: 4 }, { id: "n", label: "每步随机性", min: 0, max: .2, step: .02, value: .06 }, { id: "H", label: "想象步数 H", min: 1, max: 25, step: 1, value: 15 }], height: 370, hold: 700,
+  frames({ e, n, H }) { const st = ([x, v], k, z) => { v = .94 * v - k * x + z; return [x + v, v]; }, r = rng(6), tr = [[2, 0]]; for (let t = 1; t < T; t++) tr.push(st(tr[t - 1], .12, n * .5 * r.n())); const L = Array.from({ length: 40 }, () => { let s = tr[4]; const o = [s[0]]; for (let t = 5; t < T; t++) { s = st(s, .12 * (1 + 3 * e / 100), n * r.n()); o.push(s[0]); } return o; }), er = Array(26).fill(0); for (let q = 0; q < 300; q++) { let a = [3 * r.n(), .5 * r.n()], b = a; for (let h = 1; h <= 25; h++) { a = st(a, .12, n * .5 * r.n()); b = st(b, .12 * (1 + 3 * e / 100), n * r.n()); er[h] += (a[0] - b[0]) ** 2 / 300; } } const rm = er.map(Math.sqrt), g = .95, ks = [...new Set([0, 1, 2, 3, 5, 8, 12, 15, 20, 25].filter(k => k < H).concat(H))], tail = Math.pow(g, H); return ks.map(h => ({ tr, L, rm, h, H, hold: h === H ? 4500 : h === 0 ? 1600 : undefined, say: h === 0 ? "前 5 步有真实观测，状态随时被纠正。" : `想象第 ${h} 步，平均误差 <b>${fmt(rm[h])}</b>。${h === H ? `折扣 0.95 时，${H} 步之后的回报还占总量的 <b>${fmt(tail * 100, 0)}%</b>，这部分交给评论家估计。${H <= 4 ? "想象太短，几乎全靠评论家。" : rm[H] > .9 ? "想象太长，末尾的误差已经很大，奖励预测不再可信。" : "误差还可以接受，又已经看到相当一部分回报。"}` : ""}` })); },
+  draw(g, s) { const w = g.W - 52, A = g.axes({ x: 40, y: 28, w, h: 180, xd: [0, T - 1], yd: [-4, 4], yt: [-2, 0, 2], xt: [0, 5, 10, 15, 20, 25], title: "小车的位置" }), C = v => Math.max(-4, Math.min(4, v)); g.rect(A.X(0), 28, A.X(4) - A.X(0), 180, "shade", .8); g.text(g.W < 460 ? "看观测" : "看观测的阶段", A.X(2), 40, { size: 11, align: "center", c: "soft" }); s.L.forEach(l => g.line(l.slice(0, s.h + 1).map((v, i) => [A.X(4 + i), A.Y(C(v))]), "a", 1.2, [], .4)); g.line(s.tr.map((v, t) => [A.X(t), A.Y(C(v[0]))]), "ink", 2.4); g.line([[A.X(4 + s.H), 28], [A.X(4 + s.H), 208]], "soft", 1.4, [4, 4]); const M = Math.max(1, ...s.rm.slice(0, s.H + 1)) * 1.1, B = g.axes({ x: 40, y: 262, w, h: 76, xd: [0, T - 1], yd: [0, M], yt: [0, Math.round(M * 5) / 10], title: "想象误差（300 次平均）" }), P = s.rm.slice(0, s.h + 1).map((v, i) => [B.X(4 + i), B.Y(v)]); g.line(P, "b", 2.6); g.dot(...P.at(-1), "b", 5); }
+});
+</script>
+</body>
+</html>

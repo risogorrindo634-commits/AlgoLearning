@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MPPI 规划</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, step = ([x, v], a) => { v = Math.max(-1, Math.min(1, v + .15 * a)); return [Math.max(-4, Math.min(4, x + v)), v]; }, rew = ([x], a) => Math.exp(-x * x * 2) - .05 * a * a;
+const ev = (s0, A, H, qn) => { let s = s0, G = 0; const P = [s0[0]]; for (let t = 0; t < H; t++) { s = step(s, A[t]); G += .9 ** t * rew(s, A[t]); P.push(s[0]); } let q = 0; if (qn < 2) { let z = s; for (let t = 0; t < 14; t++) { const a = Math.max(-1, Math.min(1, -1.6 * z[0] - 4.2 * z[1])); z = step(z, a); q += .9 ** t * rew(z, a); } if (qn === 1) q = 4 + 2 * Math.sin(4 * s[0] + 3 * s[1]); } return { G: G + .9 ** H * q, P }; };
+function plan(s0, H, I, qn, r, keep) { let mu = Array(H).fill(0), sd = Array(H).fill(1); const F = []; for (let k = 0; k < I; k++) { const S = Array.from({ length: 200 }, () => { const A = mu.map((m, t) => Math.max(-1, Math.min(1, m + sd[t] * r.n()))); return { A, ...ev(s0, A, H, qn) }; }).sort((a, b) => b.G - a.G), E = S.slice(0, 25), w = E.map(e => Math.exp(2 * (e.G - E[0].G))), z = w.reduce((a, b) => a + b); mu = mu.map((_, t) => E.reduce((s, e, i) => s + w[i] * e.A[t], 0) / z); sd = mu.map((m, t) => Math.max(.05, Math.sqrt(E.reduce((s, e, i) => s + w[i] * (e.A[t] - m) ** 2, 0) / z))); if (keep) F.push({ S: S.slice(0, 200), best: ev(s0, mu, H, qn), mu: mu.slice(), sd: sd.slice() }); } return keep ? F : mu[0]; }
+Demo.mount({
+  title: "MPPI：抽样、打分、收窄、再抽样",
+  lead: "小车从 x = −2.5 静止出发，目标是停在 0。每轮抽 200 条动作序列，用模型滚动并打分，取最好的 25 条更新抽样分布。这里的模型是准确的，便于单独观察规划。",
+  legend: [["soft", "抽到的轨迹"], ["a", "得分最高的 25 条"], ["b", "当前计划"], ["c", "真实执行"]],
+  controls: [{ id: "H", label: "规划步数 H", min: 1, max: 10, step: 1, value: 3 }, { id: "I", label: "迭代轮数", min: 1, max: 8, step: 1, value: 6 }, { id: "q", label: "终点价值 Q", value: "0", options: [["0", "准确"], ["1", "不准"], ["2", "不用"]] }], height: W => W < 560 ? 500 : 310, hold: 1200,
+  frames({ H, I, q }) { q = +q; const r = rng(3), s0 = [-2.5, 0], F = plan(s0, H, I, q, r, true); let tot = 0; const X = []; for (let e = 0; e < 4; e++) { let s = e ? [-3 + 1.7 * e, 0] : s0; if (!e) X.push(s[0]); for (let t = 0; t < 15; t++) { const a = plan(s, H, I, q, r); s = step(s, a); tot += rew(s, a) / 4; if (!e) X.push(s[0]); } } const B = { H, X }; return [...F.map((f, k) => ({ ...B, f, k, say: `第 ${k + 1} 轮：计划的第一个动作 ${fmt(f.mu[0])}，抽样标准差平均 <b>${fmt(f.sd.reduce((a, b) => a + b) / H)}</b>，得分 ${fmt(f.best.G)}。` })), { ...B, f: F.at(-1), k: F.length, hold: 4800, say: `只执行第一个动作，然后重新规划。走 15 步，4 个起点平均得分 <b>${fmt(tot, 1)}</b>（上限低于 15）。${q === 0 ? "终点价值准确，规划步数很短也能走对方向。" : q === 1 ? "终点价值不准，规划会认真地奔向错误的地方。" : H < 5 ? "不看终点价值，又看不到几步之外的奖励，不知道该往哪走。" : "不用终点价值时，要靠更长的规划才能看到奖励。"}` }]; },
+  draw(g, s) { const nar = g.W < 560, w = nar ? g.W - 48 : g.W * .5 - 44, A = g.axes({ x: 38, y: 28, w, h: 220, xd: [0, s.H], yd: [-4.1, 2.5], yt: [-4, -2, 0, 2], xt: Array.from({ length: s.H + 1 }, (_, i) => i), title: "模型里滚动的位置" }), ln = (P, c, l, al) => g.line(P.map((v, t) => [A.X(t), A.Y(Math.min(2.5, v))]), c, l, [], al); s.f.S.slice(25).forEach(q => ln(q.P, "soft", 1, .15)); s.f.S.slice(0, 25).forEach(q => ln(q.P, "a", 1.3, .55)); ln(s.f.best.P, "b", 3, 1); const x0 = nar ? 38 : g.W * .5 + 38, y0 = nar ? 310 : 28, W = g.W - x0 - 12, end = s.k === s.f.S && 0; if (s.hold > 4000) { const B = g.axes({ x: x0, y: y0, w: W, h: nar ? 130 : 220, xd: [0, 15], yd: [-4.1, 2.5], yt: [-4, -2, 0, 2], xt: [0, 5, 10, 15], title: "真实执行的 15 步" }); const P = s.X.map((v, t) => [B.X(t), B.Y(Math.min(2.5, v))]); g.line(P, "c", 2.6); P.forEach(q => g.dot(...q, "c", 3)); } else { const B = g.axes({ x: x0, y: y0, w: W, h: nar ? 130 : 220, xd: [-.5, s.H - .5], yd: [-1.3, 1.3], yt: [-1, 0, 1], xt: [], title: "每步动作的抽样范围" }); s.f.mu.forEach((m, t) => { const X = B.X(t), sd = s.f.sd[t]; g.line([[X, B.Y(Math.max(-1.3, m - sd))], [X, B.Y(Math.min(1.3, m + sd))]], "a", 8, [], .5); g.dot(X, B.Y(m), "b", 5); g.text(t + 1, X, y0 + (nar ? 146 : 236), { size: 12, align: "center", c: "soft" }); }); } }
+});
+</script>
+</body>
+</html>

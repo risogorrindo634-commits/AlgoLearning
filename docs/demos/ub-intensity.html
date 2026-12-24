@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>偏好强度：Softmax 与 SiLU</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, silu = z => z / (1 + Math.exp(-z));
+Demo.mount({
+  title: "看过 1 次和看过 9 次，差别去哪了",
+  lead: "历史长度固定，相关行为一个一个增加。比较三种汇总方式的输出。",
+  legend: [["a", "Softmax 加权平均"], ["b", "SiLU 加权和"], ["c", "加权和再做归一化"]],
+  controls: [{ id: "n", label: "历史长度", min: 6, max: 24, step: 1, value: 12 }, { id: "p", label: "相关行为的分数", min: .5, max: 4, step: .5, value: 2 }, { id: "q", label: "无关行为的分数", min: -6, max: 1, step: .5, value: -4 }], height: 370, hold: 800,
+  frames({ n, p, q }) { const f = k => { const A = k * Math.exp(p), B = (n - k) * Math.exp(q), s = k * silu(p), u = (n - k) * silu(q); return { sm: A / (A + B), si: s, nm: s / Math.hypot(s, u, 1) }; }, R = Array.from({ length: n + 1 }, (_, k) => f(k)); return R.map((o, k) => ({ R, k, n, p, q, hold: k === n ? 3500 : undefined, say: `相关行为 <b>${k}</b> 次。Softmax 输出 <b>${fmt(o.sm, 3)}</b>，SiLU 求和 <b>${fmt(o.si, 2)}</b>，归一化后 ${fmt(o.nm, 3)}。${k === n ? `从 1 次到 ${n} 次，Softmax 只变化 ${fmt(R[n].sm / Math.max(1e-9, R[1].sm), 2)} 倍，SiLU 求和变化 ${fmt(R[n].si / R[1].si, 1)} 倍。归一化会抵消一部分强度，因此它放在哪里很重要。` : ""}` })); },
+  draw(g, s) { const c = Math.min(30, (g.W - 12) / s.n); g.text("历史行为（橙色为相关）", 6, 12, { bold: true }); for (let i = 0; i < s.n; i++) { const on = i < s.k; g.rect(6 + i * c, 26, c - 3, 26, on ? "b" : "shade", 1, 4); if (c > 22) g.text(on ? s.p : s.q, 6 + (i + .5) * c - 1, 40, { size: 11, align: "center", c: on ? "bg" : "soft" }); } const w = g.W - 50, A = g.axes({ x: 40, y: 88, w, h: 90, xd: [0, s.n], yd: [0, 1.05], yt: [0, .5, 1], title: "带归一化的两种方式" }), M = Math.max(...s.R.map(o => o.si)), B = g.axes({ x: 40, y: 232, w, h: 100, xd: [0, s.n], yd: [0, M * 1.08], yt: [0, Math.round(M)], xt: [0, Math.round(s.n / 2), s.n], title: "SiLU 加权和（横轴：相关行为次数）" }); [["sm", "a", A], ["nm", "c", A], ["si", "b", B]].forEach(([k, col, S]) => { const P = s.R.slice(0, s.k + 1).map((o, i) => [S.X(i), S.Y(Math.max(0, o[k]))]); g.line(P, col, 2.6); g.dot(...P.at(-1), col, 5.5); }); }
+});
+</script>
+</body>
+</html>

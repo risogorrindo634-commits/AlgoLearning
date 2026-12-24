@@ -1,0 +1,55 @@
+# 用户行为：从一串点击到一个可用的用户表示
+
+这一族的 14 篇大多来自工业系统，论文里结构、工程和业务目标混在一起。拆开来看，它们都在回答五个问题中的一两个。
+
+## 五个问题
+
+| 问题 | 关键矛盾 | 在哪里讲透 |
+| --- | --- | --- |
+| 预训练时预测什么 | 预测下一步容易，但学到的东西过期快 | [PinnerFormer](pinnerformer.md)、[TAPES](tapes.md)、[CoLES 与 MLEM](coles-mlem.md) |
+| 历史怎样读 | 次数、时间远近、历史长短都是信息，标准注意力会丢掉一部分 | [HSTU](hstu.md)、[时间间隔编码](time-interval.md)、[LAIN](lain.md) |
+| 异质特征怎样混 | 年龄与视频标签没有共同的语义空间 | [RankMixer](rankmixer.md)、[FAT](fat.md)、[OneTrans](onetrans.md) |
+| 大模型怎样用起来 | 效果随规模增长，线上延迟却不能增长 | [LUM](lum.md)、[NuFormer](nuformer.md)、[规模规律](scaling-laws.md) |
+| 内容和行为怎样编号 | 上亿个随机编号学不过来 | [GTS-LUM](gts-lum.md)、[OneRec 与 PinRec](generative-rec.md) |
+
+## 一条数据的旅程
+
+```mermaid
+flowchart LR
+    E["原始事件"] --> T["变成 Token<br/>GTS-LUM、NuFormer"]
+    T --> S["序列骨干<br/>HSTU、OneTrans"]
+    TI["时间间隔、历史长度<br/>TIN、LAIN"] -.-> S
+    G["训练目标<br/>PinnerFormer、TAPES、CoLES"] -.-> S
+    S --> U["用户向量"]
+    U --> M["与表格特征混合<br/>RankMixer、FAT"]
+    U --> C["缓存后供下游使用<br/>LUM、SUM"]
+    M --> Y["预测或排序"]
+    C --> Y
+    S --> R["直接生成推荐<br/>OneRec、PinRec"]
+```
+
+## 容易混淆的几对
+
+| 对比 | 差别 |
+| --- | --- |
+| [PinnerFormer](pinnerformer.md) 与 [CoLES](coles-mlem.md) | 前者预测未来，保留动态；后者识别同一个人，抹掉动态 |
+| [RankMixer](rankmixer.md) 与 [FAT](fat.md) | 都给不同特征不同参数，前者去掉注意力，后者改造注意力 |
+| [OneTrans](onetrans.md) 与 [GTS-LUM](gts-lum.md) | 前者把候选放在历史之后以便缓存，后者放在最前以便带着问题读历史 |
+| [LUM](lum.md) 与 [OneRec](generative-rec.md) | 前者的大模型只产出特征，后者直接产出推荐列表 |
+| [HSTU](hstu.md) 与 [LAIN](lain.md) | 前者保留“匹配了多少次”，后者按历史长度调整注意力的尖锐程度 |
+
+## 建议的阅读顺序
+
+1. **先懂目标**：PinnerFormer → CoLES 与 MLEM → TAPES。目标决定表示里留下什么，比结构更根本。
+2. **再看怎样读历史**：时间间隔编码 → HSTU → LAIN。
+3. **然后看怎样融合**：RankMixer → FAT → OneTrans。
+4. **最后看怎样落地**：NuFormer → LUM → 规模规律。GTS-LUM 与生成式推荐按兴趣阅读。
+
+## 用于流失或衰减预测时
+
+- **沉默也是信号**。以“下一个事件”为单位的目标看不见没有发生的事，要按固定时间窗设计目标。
+- **看增益要问清楚基准**。NuFormer 的提升来自与表格模型融合，单独的序列模型并没有胜过提升树。
+- **按人群分组评测**。历史长短、活跃程度不同的人，最优的设置可能相反。
+- **先防泄漏**。预测时点之后才知道的统计量、正样本窗口、批内负样本，都可能带入未来信息。
+
+[返回目录](../../../README.md)

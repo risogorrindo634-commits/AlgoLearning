@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>长短历史用户的取舍</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, Ls = [2, 3, 5, 8, 12, 20, 40, 80], Ts = [.25, .5, 1, 2, 4, 8, 16], N = 1500;
+const cache = {};
+function acc(L, noise) { return cache[[L, noise]] ??= (() => { const r = rng(L * 13 + 5), ok = Ts.map(() => 0); for (let n = 0; n < N; n++) { const p = r.u() < .5 ? 1 : -1, z = Array.from({ length: L }, () => { const rel = r.u() < .3; return [rel ? (r.u() < .85 ? p : -p) : (r.u() < .5 ? 1 : -1), (rel ? 1 : 0) * 2.2 + noise * r.n()]; }), m = Math.max(...z.map(q => q[1])); Ts.forEach((t, i) => { const v = z.reduce((s, [y, a]) => s + y * Math.exp((a - m) / Math.sqrt(t)), 0); ok[i] += v * p > 0 ? 1 : Math.abs(v) < 1e-12 ? .5 : 0; }); } return ok.map(v => v / N); })(); }
+Demo.mount({
+  title: "一个温度照顾不了所有人",
+  lead: "每条行为要么相关（85% 反映真实偏好），要么无关，注意力分数能部分分辨两者。对不同历史长度的用户，分别测哪种温度判断最准。",
+  legend: [["a", "固定 τ 的准确率"], ["b", "按长度选 τ"]],
+  controls: [{ id: "t", label: "固定使用的 τ", value: "0.25", options: Ts.map(t => [String(t), String(t)]) }, { id: "ns", label: "分数的噪声", min: .2, max: 2.5, step: .1, value: 1.5 }], height: 390, hold: 1100,
+  frames({ t, ns }) { const A = Ls.map(L => acc(L, ns)), k = Ts.indexOf(+t), bi = A.map(a => a.indexOf(Math.max(...a))); return Ls.map((L, i) => ({ A, k, bi, i, hold: i === Ls.length - 1 ? 4000 : undefined, say: `历史 ${L} 条。固定 τ=${t}：<b>${fmt(A[i][k] * 100, 1)}%</b>；最好的是 τ=${Ts[bi[i]]}：<b>${fmt(A[i][bi[i]] * 100, 1)}%</b>。${i === Ls.length - 1 ? `平均损失 ${fmt(A.reduce((s, a, j) => s + a[bi[j]] - a[k], 0) / Ls.length * 100, 1)} 个百分点。太尖的注意力被单条噪声带偏，太平的又浪费了分数里的信息。<b>评测必须按历史长度分组</b>。${Ts[bi.at(-1)] > Ts[bi[1]] ? "注意：这个模拟里历史越长，最好的 τ 反而越大，与 LAIN 的调整方向相反。" : ""}` : ""}` })); },
+  draw(g, s) { const w = g.W - 50, A = g.axes({ x: 40, y: 26, w, h: 150, xd: [0, Ls.length - 1], yd: [.5, 1], yt: [.5, .6, .7, .8, .9, 1], title: "判断偏好的准确率" }); Ls.forEach((L, i) => g.text(L, A.X(i), 192, { size: 11, align: "center", c: "soft" })); [[(a, i) => a[s.bi[i]], "b"], [a => a[s.k], "a"]].forEach(([f, c]) => { const P = s.A.slice(0, s.i + 1).map((a, i) => [A.X(i), A.Y(f(a, i))]); g.line(P, c, 2.6); P.forEach(q => g.dot(...q, c, 4)); }); g.text("各温度、各长度的准确率（圆点为该长度下最好）", 40, 222, { bold: true }); const c = w / Ls.length, h = 20; Ts.forEach((t, j) => { g.text(t, 34, 240 + j * h + h / 2, { size: 11, align: "right", c: j === s.k ? "a" : "soft", bold: j === s.k }); s.A.slice(0, s.i + 1).forEach((a, i) => { const lo = Math.min(...a), hi = Math.max(...a); g.rect(40 + i * c, 240 + j * h, c - 2, h - 2, "a", .08 + .85 * (a[j] - lo) / (hi - lo + 1e-9), 3); if (j === s.bi[i]) g.dot(40 + (i + .5) * c - 1, 240 + j * h + h / 2 - 1, "b", 5); }); }); }
+});
+</script>
+</body>
+</html>

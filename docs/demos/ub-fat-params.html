@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>字段感知的参数账本</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, big = v => v >= 1e8 ? fmt(v / 1e8, 1) + " 亿" : v >= 1e4 ? fmt(v / 1e4, v < 1e6 ? 1 : 0) + " 万" : fmt(v, 0), Fs = [10, 30, 100, 300, 1000, 3000];
+Demo.mount({
+  title: "让每对字段都有自己的规则，要花多少参数",
+  lead: "字段数从 10 增加到 3000。只计一种投影，不含路由器。纵轴为对数刻度。",
+  legend: [["b", "每对字段一个矩阵"], ["a", "每字段一套投影 + 每对一个标量"], ["c", "基矩阵合成 + 每对一个标量"], ["soft", "全部共享（标准注意力）"]],
+  controls: [{ id: "d", label: "宽度 d", min: 16, max: 256, step: 16, value: 64 }, { id: "M", label: "基矩阵个数 M", min: 4, max: 256, step: 4, value: 64 }], height: 340, hold: 1300,
+  frames({ d, M }) { const R = Fs.map(F => [F * F * d * d, F * d * d + F * F, M * d * d + F * 64 + F * F, d * d]); return Fs.map((F, i) => ({ R, i, hold: i === Fs.length - 1 ? 3800 : undefined, say: `${F} 个字段：逐对矩阵 <b>${big(R[i][0])}</b>，分解 <b>${big(R[i][1])}</b>，基合成 <b>${big(R[i][2])}</b>。${i === Fs.length - 1 ? `基合成是分解的 ${fmt(R[i][2] / R[i][1] * 100, 0)}%。字段极多时，每对一个标量（F² 项）成了主要部分。` : F < M ? "字段数还少于基的个数，合成反而更费参数。" : ""}` })); },
+  draw(g, s) { const M = Math.log10(Math.max(...s.R.flat())) + .3, A = g.axes({ x: 56, y: 28, w: g.W - 74, h: 250, xd: [1, Math.log10(3000)], yd: [2, M], title: "参数量" }); [2, 4, 6, 8, 10].filter(v => v < M).forEach(v => { g.line([[56, A.Y(v)], [g.W - 18, A.Y(v)]], "line", 1); g.text(["100", "1 万", "100 万", "1 亿", "100 亿"][v / 2 - 1], 50, A.Y(v), { size: 11, align: "right", c: "soft" }); }); Fs.forEach(F => g.text(F, A.X(Math.log10(F)), 294, { size: 11, align: "center", c: "soft" })); ["b", "a", "c", "soft"].forEach((c, k) => { const P = s.R.slice(0, s.i + 1).map((r, i) => [A.X(Math.log10(Fs[i])), A.Y(Math.log10(r[k]))]); g.line(P, c, 2.7); P.forEach(q => g.dot(...q, c, 4.3)); }); g.text("字段数 →", g.W - 18, 316, { size: 12, align: "right", c: "soft" }); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>每类目标自己的衰减曲线</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="series.js"></script>
+<script>
+const { rng, fmt } = Demo, Bs = [0, .5, 1, 2, 4, 8, 16, 32, 64], K = Bs.length, mid = Bs.map((b, i) => (b + (Bs[i + 1] ?? 128)) / 2), cache = {};
+function run(h1, h2, n) { return cache[[h1, h2, n]] ??= (() => { const r = rng(4), ker = [d => .5 ** (d / h1), d => .5 ** (d / h2)], mk = (m, c, q) => { const X = [], Y = []; for (let i = 0; i < m; i++) { const x = Array(K).fill(0); let y = .6 * q.n(); const k = 4 + Math.floor(q.u() * 8); for (let j = 0; j < k; j++) { const d = Math.exp(q.u() * Math.log(129)) - 1; x[Bs.filter(b => d >= b).length - 1]++; y += ker[c](d); } X.push(x); Y.push([y]); } return [X, Y]; }, D = [0, 1].map(c => mk(n, c, r)), T = [0, 1].map(c => mk(1500, c, r)), f = L => Series.ridge(L.flatMap(d => d[0]), L.flatMap(d => d[1]), 1), sh = f(D), own = D.map(d => f([d])), e = (W, [X, Y]) => Series.mse(X.map(x => Series.apply(W, x)), Y) - .36; return { true: ker.map(k => mid.map(k)), sh: sh.map(q => q[0]), own: own.map(W => W.map(q => q[0])), eS: T.map(t => e(sh, t)), eO: T.map((t, c) => e(own[c], t)) }; })(); }
+Demo.mount({
+  title: "下载看几小时，付费看几个月",
+  lead: "两类目标对时间的敏感度不同。从数据里学出每个时间桶的权重：共用一条曲线，或者每类目标各一条。",
+  legend: [["a", "目标一（短时效）"], ["b", "目标二（长时效）"], ["c", "共用的曲线"], ["soft", "真实规律（虚线）"]],
+  controls: [{ id: "h1", label: "目标一半衰期（天）", min: 1, max: 40, step: 1, value: 2 }, { id: "h2", label: "目标二半衰期（天）", min: 1, max: 40, step: 1, value: 25 }, { id: "n", label: "每类训练样本数", min: 20, max: 800, step: 20, value: 400 }], height: 320, hold: 2000,
+  frames({ h1, h2, n }) { const q = run(h1, h2, n), S = { q }; return [{ ...S, k: 0, say: "横轴是距今天数，按对数分桶。两条虚线是真实的影响力。" }, { ...S, k: 1, say: `共用一条曲线：只能学到折中。额外误差：目标一 <b>${fmt(q.eS[0], 3)}</b>，目标二 <b>${fmt(q.eS[1], 3)}</b>。` }, { ...S, k: 2, hold: 4000, say: `各学一条：额外误差 <b>${fmt(q.eO[0], 3)}</b> 和 <b>${fmt(q.eO[1], 3)}</b>。${q.eO[0] + q.eO[1] < q.eS[0] + q.eS[1] ? "时效差别越大，解耦越划算。" : "两类目标时效接近或数据太少时，共用一条曲线反而更稳。"}论文把差异放在目标一侧，行为一侧的时间嵌入仍然共享。` }]; },
+  draw(g, s) { const A = g.axes({ x: 40, y: 28, w: g.W - 56, h: 230, xd: [0, K - 1], yd: [-.2, 1.25], yt: [0, .5, 1], title: "每个时间桶的影响力" }), L = (v, c, w, d) => { const P = v.map((y, i) => [A.X(i), A.Y(Math.max(-.2, Math.min(1.25, y)))]); g.line(P, c, w, d); if (!d) P.forEach(q => g.dot(...q, c, 4.5)); }; Bs.forEach((b, i) => g.text(b === 64 ? "64+" : b, A.X(i), 274, { size: 11, align: "center", c: "soft" })); g.text("距今天数（桶的起点）→", g.W - 16, 298, { size: 12, align: "right", c: "soft" }); L(s.q.true[0], "a", 1.8, [5, 4]); L(s.q.true[1], "b", 1.8, [5, 4]); if (s.k >= 1) L(s.q.sh, "c", 2.8); if (s.k >= 2) { L(s.q.own[0], "a", 2.8); L(s.q.own[1], "b", 2.8); } }
+});
+</script>
+</body>
+</html>

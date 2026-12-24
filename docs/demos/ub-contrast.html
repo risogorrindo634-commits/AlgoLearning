@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CoLES 学到什么、忽略什么</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, U = 8, P = 5, marks = [0, 3, 8, 15, 30, 60, 120, 250], names = ["类别偏好1", "类别偏好2", "消费水平", "近期涨跌", "活跃变化"], cache = {};
+function train(rho, adj, hard) { return cache[[rho, adj, hard]] ??= (() => { const r = rng(6), X = [], id = [], tm = []; for (let u = 0; u < U; u++) { const a = [r.n(), r.n(), r.n()], p = [r.n(), r.n()]; for (let k = 0; k < P; k++) { X.push([...a.map(v => v + .25 * r.n()), ...p.map(v => v + .9 * (k - 2) * (v > 0 ? 1 : -1) + .2 * r.n())]); id.push(u); tm.push(k); } } const N = X.length, w = Array.from({ length: 2 }, () => names.map(() => .35 * r.n())), m = w.map(q => q.map(() => 0)), v = w.map(q => q.map(() => 0)), out = []; for (let t = 0; t <= 250; t++) { const Z = X.map(x => { const z = w.map(q => q.reduce((s, a, i) => s + a * x[i], 0)); return z; }), g = w.map(q => q.map(() => 0)); let L = 0, sp = 0, np = 0, sn = 0, nn = 0; for (let i = 0; i < N; i++) { const d = Z.map(z => Math.hypot(z[0] - Z[i][0], z[1] - Z[i][1])), neg = d.map((q, j) => [q, j]).filter(q => id[q[1]] !== id[i]).sort((a, b) => a[0] - b[0]).slice(0, hard ? 5 : 99), add = (j, c) => { for (let a = 0; a < 2; a++) for (let f = 0; f < P; f++) g[a][f] += c * (Z[i][a] - Z[j][a]) * (X[i][f] - X[j][f]); }; for (let j = 0; j < N; j++) if (id[j] === id[i] && j !== i) { sp += d[j]; np++; if (!adj || Math.abs(tm[i] - tm[j]) === 1) { L += d[j] ** 2 / 2 / N; add(j, 1 / N / (adj ? 1.6 : 4)); } } neg.forEach(([q, j]) => { sn += q; nn++; if (q < rho) { L += (rho - q) ** 2 / 2 / N; add(j, -(rho - q) / Math.max(q, 1e-3) / N / neg.length * 1); } }); } if (marks.includes(t)) out.push({ Z, imp: names.map((_, f) => Math.hypot(w[0][f], w[1][f])), sp: sp / np, sn: sn / nn }); for (let a = 0; a < 2; a++) for (let f = 0; f < P; f++) { m[a][f] = .9 * m[a][f] + .1 * g[a][f]; v[a][f] = .99 * v[a][f] + .01 * g[a][f] ** 2; w[a][f] -= .02 * m[a][f] / (1 - .9 ** (t + 1)) / (Math.sqrt(v[a][f] / (1 - .99 ** (t + 1))) + 1e-8); } } return { out, id }; })(); }
+Demo.mount({
+  title: "对比学习：记住是谁，忽略变了什么",
+  lead: "8 位用户，每人 5 个时间片段。前三个特征在一个人身上保持稳定，后两个随时间变化。训练一个线性编码器，看它留下哪些特征。",
+  legend: [["a", "稳定的特征"], ["b", "随时间变化的特征"]],
+  controls: [{ id: "rho", label: "间隔 ρ", min: .2, max: 3, step: .2, value: 1 }, { id: "adj", label: "只把相邻片段当正样本", value: false }, { id: "hard", label: "难例挖掘", value: true }], height: W => W < 560 ? 510 : 310, hold: 1000,
+  frames({ rho, adj, hard }) { const q = train(rho, adj, hard); return marks.map((t, i) => { const o = q.out[i], st = (o.imp[0] + o.imp[1] + o.imp[2]) / 3, dy = (o.imp[3] + o.imp[4]) / 2; return { q, i, t, hold: t === 250 ? 3800 : undefined, say: `第 ${t} 步。同一用户平均距离 <b>${fmt(o.sp)}</b>，${hard ? "最近的几个他人" : "其他用户"}平均距离 <b>${fmt(o.sn)}</b>。权重：稳定特征 ${fmt(st)}，变化特征 ${fmt(dy)}。${t === 250 ? dy < st * .35 ? "变化特征被压到很小，因为它会把同一个人的不同时段拉开。<b>流失恰恰就写在这些特征里</b>。" : "变化特征保留了一部分，相邻片段之间变化不大，惩罚也就较轻。" : ""}` }; }); },
+  draw(g, s, p, t) { const nar = g.W < 560, z = nar ? 250 : 270, pal = ["a", "b", "c", "ink"], Z = s.q.out[s.i].Z, Z0 = p.q === s.q ? p.q.out[p.i].Z : Z, R = Math.max(...Z.flat().map(Math.abs)) * 2.15, C = q => [8 + z / 2 + q[0] / R * z, 30 + z / 2 - q[1] / R * z]; g.text(`片段的二维表示（第 ${s.t} 步）`, 8, 12, { bold: true }); g.rect(8, 30, z, z, "shade", .6, 4); for (let u = 0; u < U; u++) { const I = s.q.id.map((v, i) => [v, i]).filter(q => q[0] === u).map(q => q[1]), Q = I.map(i => C([Demo.lerp(Z0[i][0], Z[i][0], t), Demo.lerp(Z0[i][1], Z[i][1], t)])); g.line(Q, pal[u % 4], 1.4, [], .6); Q.forEach(q => { g.dot(...q, pal[u % 4], 5); if (u > 3) g.dot(...q, "bg", 2); }); } const x0 = nar ? 80 : z + 110, y0 = nar ? 316 : 44, W = g.W - x0 - 44, im = s.q.out[s.i].imp, M = Math.max(...s.q.out.flatMap(o => o.imp)); g.text("编码器给各特征的权重", x0 - 72, y0 - 14, { bold: true }); im.forEach((v, f) => { const y = y0 + 6 + f * 36; g.text(names[f], x0 - 8, y + 11, { size: 12, align: "right" }); g.rect(x0, y, Math.max(2, W * v / M), 20, f < 3 ? "a" : "b", 1, 3); g.text(fmt(v), x0 + W * v / M + 5, y + 11, { size: 12 }); }); }
+});
+</script>
+</body>
+</html>

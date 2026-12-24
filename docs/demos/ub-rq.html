@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>残差量化生成语义 ID</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, r = rng(6), N = 220, ct = [[-2.4, 1.6], [2.2, 2], [.4, -2.2], [-2.2, -1.6], [2.8, -.8]], P = Array.from({ length: N }, (_, i) => { const c = ct[Math.floor(r.u() ** 1.7 * 5)]; return [c[0] + .55 * r.n(), c[1] + .5 * r.n()]; }), cache = {};
+function km(X, K, seed, bal) { const q = rng(seed); let C = Array.from({ length: K }, () => [...X[Math.floor(q.u() * N)]]), a; const cap = Math.ceil(N / K); for (let t = 0; t < 20; t++) { if (!bal) a = X.map(x => { let b = 0, m = 1e9; C.forEach((c, k) => { const d = (x[0] - c[0]) ** 2 + (x[1] - c[1]) ** 2; if (d < m) { m = d; b = k; } }); return b; }); else { const L = X.flatMap((x, i) => C.map((c, k) => [(x[0] - c[0]) ** 2 + (x[1] - c[1]) ** 2, i, k])).sort((u, v) => u[0] - v[0]), n = Array(K).fill(0); a = Array(N).fill(-1); for (const [, i, k] of L) if (a[i] < 0 && n[k] < cap) { a[i] = k; n[k]++; } } C = C.map((c, k) => { const m = X.filter((_, i) => a[i] === k); return m.length ? [0, 1].map(d => m.reduce((s, x) => s + x[d], 0) / m.length) : c; }); } return [C, a]; }
+function run(K, bal) { return cache[[K, bal]] ??= (() => { let R = P.map(p => [...p]), Q = P.map(() => [0, 0]); const S = [{ Q: Q.map(q => [...q]), codes: P.map(() => []), v: 1 }], v0 = P.reduce((s, p) => s + p[0] ** 2 + p[1] ** 2, 0); for (let l = 0; l < 3; l++) { const [C, a] = km(R, K, 5 + l, bal); Q = Q.map((q, i) => [q[0] + C[a[i]][0], q[1] + C[a[i]][1]]); R = R.map((x, i) => [x[0] - C[a[i]][0], x[1] - C[a[i]][1]]); const n = Array(K).fill(0); a.forEach(k => n[k]++); S.push({ Q: Q.map(q => [...q]), codes: S[l].codes.map((c, i) => [...c, a[i] + 1]), v: R.reduce((s, x) => s + x[0] ** 2 + x[1] ** 2, 0) / v0, top: Math.max(...n) / N }); } return S; })(); }
+Demo.mount({
+  title: "三个小码本，拼出一个大词表",
+  lead: "220 个内容的二维向量。每一层对“还没解释掉的部分”做聚类，编号依次追加。连线是原向量到重建值的残差。",
+  legend: [["a", "原向量"], ["b", "用编号重建的位置"], ["ink", "示例内容"]],
+  controls: [{ id: "K", label: "每层码数 K", min: 2, max: 12, step: 1, value: 4 }, { id: "bal", label: "均衡聚类（每码数量相等）", value: false }], height: W => Math.min(W - 20, 330) + 60, hold: 2100, tween: 900,
+  frames({ K, bal }) { const S = run(K, bal), nm = c => c.map(v => v).join("-"); return S.map((s, l) => { const u = new Set(s.codes.map(nm)).size; return { s, l, K, hold: l === 3 ? 4000 : undefined, say: l === 0 ? `直接为每个内容编号，需要 ${N} 个词。上亿内容时，输出层根本装不下。` : `第 ${l} 层：残差占比降到 <b>${fmt(s.v * 100, 1)}%</b>。示例内容的编号是 <b>${nm(s.codes[7])}</b>。最热门的码占 ${fmt(s.top * 100, 0)}% 的内容${bal ? "，被强制均分" : ""}。${l === 3 ? `共 ${3 * K} 个码字，最多表示 ${K ** 3} 种编号，实际用到 ${u} 种。${bal ? "均衡让每个码都有足够的训练样本，代价是残差可能稍大。" : ""}` : ""}` }; }); },
+  draw(g, s, p, t) { const z = Math.min(g.W - 20, 330), C = q => [10 + (q[0] + 4.4) / 8.8 * z, 28 + (4.2 - q[1]) / 8.4 * z]; g.text(s.l ? `前 ${s.l} 层的重建` : "内容向量", 10, 12, { bold: true }); g.rect(10, 28, z, z, "shade", .5, 5); P.forEach((x, i) => { const o = p.K === s.K ? p.s.Q[i] : s.s.Q[i], q = [0, 1].map(d => Demo.lerp(o[d], s.s.Q[i][d], t)); if (s.l) { g.line([C(x), C(q)], "soft", 1, [], .5); } g.dot(...C(x), "a", 3); if (s.l) g.dot(...C(q), "b", 3); }); g.dot(...C(P[7]), "ink", 7); g.text(s.l ? `编号 ${s.s.codes[7].join("-")}` : "示例", C(P[7])[0] + 12, C(P[7])[1], { bold: true, size: 13 }); if (g.W > 560) { const x0 = z + 40, w = g.W - x0 - 20; g.text("剩余残差", x0, 28, { bold: true }); const S = [1, ...[1, 2, 3].map(l => l <= s.l ? run(s.K, document.querySelector(".opts input[type=checkbox]").checked)[l].v : null)]; S.forEach((v, l) => { g.text(l ? `${l} 层后` : "原始", x0, 58 + l * 34, { size: 12 }); if (v != null) { g.rect(x0 + 48, 48 + l * 34, Math.max(2, (w - 60) * v), 20, "b", 1, 3); g.text(fmt(v * 100, 1) + "%", x0 + 54 + (w - 60) * v, 58 + l * 34, { size: 12, c: v > .85 ? "bg" : "ink", align: v > .85 ? "right" : "left" }); } }); } }
+});
+</script>
+</body>
+</html>

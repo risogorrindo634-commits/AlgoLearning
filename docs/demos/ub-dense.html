@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>密集全部行为目标</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, L = 14, F = 10, r0 = rng(5), T = ["保存", "点击", "隐藏"], ev = Array.from({ length: L + F }, () => { const u = r0.u(); return u < .3 ? 0 : u < .78 ? 1 : 2; }), G = Array.from({ length: 60 }, (_, i) => rng(100 + i).u());
+Demo.mount({
+  title: "PinnerFormer：一条序列能出多少道题",
+  lead: "上排是用户行为，竖线左边是输入，右边是训练时才看得到的未来。每个被选中的位置都假装自己是“当时的最新时刻”，去预测之后 K 步内的一个正向行为。",
+  legend: [["a", "当前出题的位置"], ["b", "抽到的正样本"], ["c", "其余正向行为"], ["soft", "负反馈（隐藏）"]],
+  controls: [{ id: "obj", label: "训练目标", value: "dense", options: [["next", "只预测下一步"], ["all", "只用最后一位，预测全部"], ["dense", "密集全部行为"]] }, { id: "K", label: "未来窗口 K", min: 1, max: 10, step: 1, value: 8 }], height: 250, hold: 1300,
+  frames({ obj, K }) { const Q = obj === "all" ? [L - 1] : obj === "next" ? Array.from({ length: L }, (_, i) => i) : [1, 3, 4, 7, 9, 11, 13], out = [{ q: -1, tg: [], done: 0, say: `目标：${obj === "next" ? "每个位置预测紧接着的 1 个行为" : obj === "all" ? "最后一个位置预测未来窗口内的全部正向行为" : "随机抽 7 个位置，每个位置从自己之后的窗口里抽 1 个正向行为"}。` }]; let n = 0, D = 0; Q.forEach((q, k) => { const C = Array.from({ length: obj === "next" ? 1 : K }, (_, j) => q + 1 + j).filter(j => j < L + F && ev[j] < 2), tg = obj === "all" ? C : C.length ? [C[Math.floor(G[q] * C.length)]] : []; n += tg.length; D += tg.reduce((a, j) => a + j - q, 0); out.push({ q, tg, C, done: n, K: obj === "next" ? 1 : K, say: `第 ${q + 1} 位出题，只能看到第 1 到 ${q + 1} 个行为。${tg.length ? `正样本：第 ${tg.map(j => j + 1).join("、")} 个行为，相隔 ${tg.map(j => j - q).join("、")} 步。` : "窗口里没有正向行为，跳过。"}` }); }); out.push({ q: -1, tg: [], done: n, hold: 3500, say: `这条序列共产生 <b>${n}</b> 道题，平均向前看 <b>${fmt(D / n, 1)}</b> 步。${obj === "next" ? "题目很多，但都只问眼前，学到的多是当下情境。" : obj === "all" ? "看得远，但一条序列只有一个出题位置，正样本还都来自同一时刻，梯度信息少。" : K < 4 ? "出题位置多，但窗口太短，仍然只在学眼前。" : "既有许多出题位置，又看得远。"}` }); return out; },
+  draw(g, s) { const n = L + F, c = (g.W - 12) / n, X = i => 6 + (i + .5) * c, y = 120, R = Math.min(11, c * .4); g.text("输入历史", X(L / 2 - .5), 18, { align: "center", bold: true }); g.text("未来", X(L + F / 2 - .5), 18, { align: "center", bold: true }); g.line([[6 + L * c, 28], [6 + L * c, 160]], "ink", 1.4, [5, 4]); if (s.q >= 0) { g.rect(6, y - 22, (s.q + 1) * c, 44, "a", .16, 6); g.rect(6 + (s.q + 1) * c, y - 22, Math.min(s.K, n - s.q - 1) * c, 44, "b", .14, 6); } ev.forEach((e, i) => { const t = s.tg.includes(i); g.dot(X(i), y, i === s.q ? "a" : t ? "b" : e === 2 ? "soft" : "c", i === s.q || t ? R + 2 : R * .75); if (e === 2) g.line([[X(i) - 4, y - 4], [X(i) + 4, y + 4]], "bg", 2); }); s.tg.forEach(j => { const a = X(s.q), b = X(j), h = 24 + Math.min(50, (b - a) * .22); g.line(Array.from({ length: 21 }, (_, k) => { const u = k / 20; return [a + (b - a) * u, y - 14 - h * 4 * u * (1 - u) * .8]; }), "b", 2.2); }); if (s.q >= 0) { g.text("可见", 8, 164, { size: 12, c: "soft" }); g.text(`窗口 K=${s.K}`, Math.min(g.W - 70, X(s.q + 1)), 164, { size: 12, c: "soft" }); } g.text(`已产生 ${s.done} 道题`, 8, 206, { bold: true }); for (let i = 0; i < s.done; i++) g.rect(110 + i * Math.min(14, (g.W - 120) / 16), 199, 9, 14, "b", 1, 2); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>向量过期的速度</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="series.js"></script>
+<script>
+const { rng, fmt } = Demo, D = 6, H = 12, F = 15, cache = {};
+function sim(hl, share, K) { return cache[[hl, share, K]] ??= (() => { const rho = .5 ** (1 / hl), make = (N, r) => { const X = [], Y = []; for (let n = 0; n < N; n++) { const l = Array.from({ length: D }, () => r.n() * Math.sqrt(share)), s = Array.from({ length: D }, () => r.n()), S = []; for (let t = 0; t < H + F; t++) { S.push(l.map((v, d) => v + s[d] * Math.sqrt(1 - share) + .7 * r.n())); for (let d = 0; d < D; d++) s[d] = rho * s[d] + Math.sqrt(1 - rho * rho) * r.n(); } for (let d = 0; d < D; d++) { X.push(S.slice(0, H).map(v => v[d])); Y.push(S.slice(H).map(v => v[d])); } } return [X, Y]; }; const [X, Y] = make(500, rng(3)), [Xt, Yt] = make(500, rng(9)), run = k => { const W = Series.ridge(X, Y.map(y => [y.slice(0, k).reduce((a, b) => a + b) / k]), 1), P = Xt.map(x => Series.apply(W, x)[0]), sc = Array.from({ length: F }, (_, j) => { let a = 0, b = 0, c = 0; P.forEach((p, i) => { a += p * Yt[i][j]; b += p * p; c += Yt[i][j] ** 2; }); return a / Math.sqrt(b * c); }); return { w: W.map(q => q[0]), sc }; }; return { one: run(1), win: run(K) }; })(); }
+Demo.mount({
+  title: "向量放几天就过期？看训练目标",
+  lead: "模拟 500 个用户，兴趣由稳定的长期偏好和会消退的当下情境组成。两个线性模型用同样的历史，只是训练目标不同。",
+  legend: [["a", "目标：下一天"], ["b", "目标：未来 K 天平均"]],
+  controls: [{ id: "K", label: "目标窗口 K 天", min: 2, max: 15, step: 1, value: 10 }, { id: "hl", label: "情境半衰期（天）", min: 1, max: 10, step: 1, value: 2 }, { id: "share", label: "长期偏好占比 %", min: 0, max: 90, step: 10, value: 40 }], height: 400, hold: 750,
+  frames({ K, hl, share }) { const q = sim(hl, share / 100, K), a = q.one.sc, b = q.win.sc; return Array.from({ length: F }, (_, i) => ({ q, i, K, hold: i === F - 1 ? 3800 : undefined, say: `向量算好后第 <b>${i + 1}</b> 天使用。与真实兴趣的相关：单日目标 <b>${fmt(a[i], 3)}</b>，${K} 天目标 <b>${fmt(b[i], 3)}</b>。${i === F - 1 ? (() => { const c = a.findIndex((v, j) => b[j] > v), m = v => v.slice(6).reduce((x, y) => x + y) / (F - 6); return share < 10 || Math.abs(m(b) - m(a)) < .005 ? `第 7 天之后平均 ${fmt(m(b), 3)} 对 ${fmt(m(a), 3)}，几乎没有差别。${share < 10 ? "没有长期偏好时，隔得越久越无从预测。" : "信号本来就很稳定时，目标窗口不重要。"}` : c < 0 ? "这组设置下长窗口一直没有反超：兴趣几乎全是情境，没有稳定的部分可学。" : `从第 ${c + 1} 天起长窗口反超，第 7 天之后平均 ${fmt(m(b), 3)} 对 ${fmt(m(a), 3)}。下图说明原因：长窗口更均匀地使用整段历史。`; })() : ""}` })); },
+  draw(g, s) { const w = g.W - 46, M = Math.max(.3, Math.ceil(10 * Math.max(...s.q.one.sc, ...s.q.win.sc) + .5) / 10), A = g.axes({ x: 36, y: 26, w, h: 170, xd: [1, F], yd: [0, M], yt: [0, .2, .4, .6, .8].filter(v => v <= M), xt: [1, 5, 10, 15], title: "相关系数随使用时间的变化（横轴：第几天使用）" }); for (const [k, c] of [["one", "a"], ["win", "b"]]) { const P = s.q[k].sc.slice(0, s.i + 1).map((v, i) => [A.X(i + 1), A.Y(Math.max(0, v))]); g.line(P, c, 2.6); P.forEach(z => g.dot(...z, c, 3.6)); } const m = Math.max(...s.q.one.w, ...s.q.win.w), B = g.axes({ x: 36, y: 262, w, h: 100, xd: [0, H], yd: [Math.min(0, ...s.q.one.w, ...s.q.win.w), m * 1.05], yt: [0], title: "模型给每天历史的权重（右边是最近一天）" }), b = w / H; for (let i = 0; i < H; i++) { [["one", "a", 0], ["win", "b", 1]].forEach(([k, c, o]) => { const v = s.q[k].w[i]; g.rect(B.X(i) + b * (.12 + .38 * o), Math.min(B.Y(v), B.Y(0)), b * .36, Math.abs(B.Y(0) - B.Y(v)), c, 1, 2); }); g.text(i - H + 1, B.X(i + .5), 378, { size: 11, align: "center", c: "soft" }); } }
+});
+</script>
+</body>
+</html>

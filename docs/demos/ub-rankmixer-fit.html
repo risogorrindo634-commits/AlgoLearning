@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>混合与专属网络的作用</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="series.js"></script>
+<script>
+const { rng, fmt } = Demo, T = 4, C = 4, Hs = [16, 32, 64, 128, 256], D = 8, cache = {}, data = (n, r) => Array.from({ length: n }, () => Array.from({ length: T * C }, () => r.n())), Tk = { cross: ["跨组乘积 x₁·x₁₄", x => x[0] * x[13]], inside: ["组内乘积 x₁·x₂", x => x[0] * x[1]], diff: ["各组规则不同", x => .7 * (Math.abs(x[0]) - Math.abs(x[5]) + x[8] * x[9] - x[12])] };
+function run(task, mix, own) { return cache[[task, mix, own]] ??= (() => { const f = Tk[task][1], X = data(1500, rng(2)), Xt = data(500, rng(5)), Y = X.map(x => [f(x)]), Yt = Xt.map(x => [f(x)]), v = Yt.reduce((a, y) => a + y[0] ** 2, 0) / 500 - (Yt.reduce((a, y) => a + y[0], 0) / 500) ** 2; return Hs.map(H => { const r = rng(17), per = H / T, E = Array.from({ length: T }, () => Array.from({ length: D }, () => Array.from({ length: C }, () => r.n() / 2))), W = Array.from({ length: T }, () => Array.from({ length: per }, () => [Array.from({ length: D }, () => r.n() / 1.4), .7 * r.n()])), ft = x => { const P = E.map((e, t) => e.map(w => w.reduce((s, a, c) => s + a * x[t * C + c], 0))), Z = Array.from({ length: T }, (_, t) => Array.from({ length: D }, (_, c) => mix ? P[c >> 1][2 * t + c % 2] : P[t][c])), o = [1]; if (own) for (let t = 0; t < T; t++) for (const [w, b] of W[t]) o.push(Math.max(0, w.reduce((s, a, i) => s + a * Z[t][i], b))); else for (const [w, b] of W.flat()) o.push(Z.reduce((s, z) => s + Math.max(0, w.reduce((q, a, i) => q + a * z[i], b)), 0)); return o; }, A = X.map(ft), B = Series.ridge(A, Y, .5); return Series.mse(Xt.map(x => Series.apply(B, ft(x))), Yt) / v; }); })(); }
+Demo.mount({
+  title: "混合与专属网络，各解决什么",
+  lead: "16 个特征分成 4 组，各自投影成一个 Token。用随机隐藏单元加线性输出代替 FFN，直接求最优解。纵轴是测试误差占目标方差的比例，1 表示什么都没学到。",
+  legend: [["a", "混合 + 专属 FFN"], ["b", "不混合 + 专属 FFN"], ["c", "混合 + 共享 FFN"]],
+  controls: [{ id: "task", label: "要学的规律", value: "cross", options: Object.entries(Tk).map(([k, v]) => [k, v[0]]) }], height: 330, hold: 1400,
+  frames({ task }) { const R = [run(task, true, true), run(task, false, true), run(task, true, false)]; return Hs.map((h, i) => ({ R, i, hold: i === Hs.length - 1 ? 4000 : undefined, say: `隐藏单元 ${h} 个。误差：混合加专属 <b>${fmt(R[0][i])}</b>，不混合 <b>${fmt(R[1][i])}</b>，共享 FFN ${fmt(R[2][i])}。${i === Hs.length - 1 ? task === "cross" ? "两个因子在不同组，<b>不混合就永远碰不到面</b>，加再多单元也没用。" : task === "inside" ? "两个因子本来就在同一组，不混合反而更好。这个例子去掉了残差，真实模型保留残差，两条路都在。" : "每组规则不同。共享 FFN 把各 Token 的输出相加，分不清内容来自哪一组。" : ""}` })); },
+  draw(g, s) { const A = g.axes({ x: 44, y: 28, w: g.W - 62, h: 240, xd: [0, Hs.length - 1], yd: [0, 1.3], yt: [0, .5, 1], title: "测试误差 / 目标方差" }); Hs.forEach((h, i) => g.text(h, A.X(i), 284, { size: 12, align: "center", c: "soft" })); g.line([[44, A.Y(1)], [g.W - 18, A.Y(1)]], "soft", 1.3, [5, 4]); ["a", "b", "c"].forEach((c, k) => { const P = s.R[k].slice(0, s.i + 1).map((v, i) => [A.X(i), A.Y(Math.min(1.3, v))]); g.line(P, c, 2.7); P.forEach(q => g.dot(...q, c, 4.5)); }); g.text("隐藏单元总数 →", g.W - 18, 308, { size: 12, align: "right", c: "soft" }); }
+});
+</script>
+</body>
+</html>

@@ -23,12 +23,131 @@ flowchart LR
     P --> L
 ```
 
-## 看图讲解
+## 从输入到目标，逐项拆解
 
-1. 随机选取序列中的若干位置。
-2. 每个位置从它之后 28 天的正向行为里随机抽一个来预测。
-3. 损失是带概率校正的采样 Softmax，负样本混合批内样本和随机样本。
-4. 推理只取最新位置的向量。
+### 1. 输入特征
+
+每个行为拼接以下内容，再投影到统一宽度：
+
+- 内容向量：256 维 PinSage 嵌入（预先训练好的图嵌入）。
+- 行为类型、发生的页面：小型嵌入表。
+- 停留时长取对数。
+- 时间：对原始时间戳用一组固定周期（0.25 小时到 365 天）取 sin 和 cos，再加上“距最近一次行为多久”和“与上一次行为的间隔”两个对数值。
+
+序列取最近 256 个行为。
+
+### 2. 四种训练目标的对比
+
+| 目标 | 哪些位置参与 | 预测什么 |
+| --- | --- | --- |
+| 下一行为（SASRec 式） | 每个位置 | 紧接着的 1 个行为 |
+| 全部行为 | 只有最后一个位置 | 未来 K 天内的多个正向行为 |
+| **密集全部行为** | 随机多个位置 | 每个位置从自己之后 K 天里抽 1 个 |
+
+“密集”的意义在于一条序列能产生多道题目。每个位置只抽 1 个正样本，是为了控制显存。
+
+[▶ 动图：密集全部行为目标](../../demos/ub-dense.html)
+
+1. 默认的“密集全部行为”：随机 7 个位置出题，每题从未来 8 步里抽 1 个正向行为，平均向前看 6.1 步。
+2. 换成“只预测下一步”，一条序列能出 13 道题，但平均只向前看 1 步。
+3. 换成“只用最后一位”，平均看 4.7 步，全部题目却来自同一个位置。密集目标同时拿到了两者的长处。
+4. 把窗口 $K$ 调到 1，密集目标退化成稀疏版的下一步预测。
+
+### 3. 损失
+
+用户向量 $u$ 与内容向量 $p$ 都做 L2 归一化，损失是带校正的采样 Softmax：
+
+```math
+L=-\log\frac{\exp(u\cdot p^+/\tau-\log Q(p^+))}{\sum_{p\in\{p^+\}\cup N}\exp(u\cdot p/\tau-\log Q(p))}
+```
+
+$Q(p)$ 是内容 $p$ 被抽为负样本的概率。批内负样本来自真实行为，热门内容出现得多，如果不减去 $\log Q$，模型会过度惩罚热门内容。负样本由批内样本和均匀随机样本混合而成，前者难，后者覆盖全库。
+
+**减去 $\log Q$ 到底在校正什么**。完整 Softmax 的梯度要对全库求平均，只抽一部分负样本时，每个内容被抽到的机会不同。用重要性采样估计分母：
+
+```math
+\sum_{p}\exp(s_p)=\mathbb E_{p\sim Q}\left[\frac{\exp(s_p)}{Q(p)}\right]=\mathbb E_{p\sim Q}\big[\exp(s_p-\log Q(p))\big]
+```
+
+所以把分数改成 $s_p-\log Q(p)$，抽样估计的分母就是无偏的。假设热门内容被抽中的概率是冷门的 100 倍，不校正时它作为负样本受到的压制也约为 100 倍。
+
+### 4. 为什么要因果掩码
+
+训练时每个位置都要当作“当时的最新时刻”。没有掩码，中间位置就能直接看到未来行为，那正是它要预测的答案。
+
+### 5. 目标窗口与保质期
+
+设兴趣由长期部分 $\ell$ 与情境部分 $s_t$ 组成，情境的自相关按 $\rho^d$ 衰减。用第 $d$ 天的行为当目标，最优预测是 $\hat\ell+\rho^d\hat s_t$。单日目标取 $d=1$，会保留几乎全部情境；目标取未来 $K$ 天平均，情境前的系数变成 $\frac1K\sum_{d=1}^K\rho^d$， $K$ 越大它越小。换句话说，**目标窗口的长度决定了向量里装多少会过期的东西**。
+
+[▶ 动图：向量过期的速度](../../demos/ub-stale.html)
+
+1. 默认情境 2 天减半。第 1 天单日目标略好，从第 3 天起 10 天目标反超，第 7 天之后平均相关系数为 0.420 对 0.388。
+2. 下方柱图说明原因：单日目标把大部分权重压在最近一天，长窗口更均匀地使用整段历史。
+3. 把情境半衰期调到 10 天，两者几乎没有差别（0.545 对 0.543）。信号变化慢时，目标窗口不重要。
+
+## 手算例子：过期的代价
+
+设用户兴趣有两部分：长期偏好占 0.7，当下情境占 0.3，情境 1 天后完全改变。
+
+| 模型 | 学到的内容 | 实时得分 | 隔天得分 | 损失 |
+| --- | --- | --- | --- | --- |
+| 单步目标 | 长期 + 情境 | 0.7 + 0.3 = 1.0 | 0.7 | 30% |
+| 长窗口目标 | 主要是长期 | 0.8 | 0.75 | 6% |
+
+数字是假设的，方向与论文实测一致：需要隔天使用的向量，应当用未来一段时间的目标来训练。
+
+## 从零实现
+
+```python
+import torch, torch.nn as nn, torch.nn.functional as F
+
+V, L, K = 20, 40, 10                                   # 内容类别数、历史长度、未来窗口
+
+def users(b, T):
+    """一半行为来自 2 个长期兴趣，一半来自短期情境（约每 5 步换一次）。"""
+    long = torch.randint(0, V, (b, 2)); shift = torch.randint(0, 5, (b, 1))
+    ctx = torch.randint(0, V, (b, T//5 + 2)).gather(1, (torch.arange(T) + shift)//5)
+    pick = long.gather(1, torch.randint(0, 2, (b, T)))
+    return torch.where(torch.rand(b, T) < 0.5, ctx, pick)
+
+class Model(nn.Module):
+    def __init__(self, d=48):
+        super().__init__(); self.e, self.pos, self.out = nn.Embedding(V, d), nn.Embedding(L, d), nn.Linear(d, V)
+        l = nn.TransformerEncoderLayer(d, 4, 96, 0., "gelu", batch_first=True, norm_first=True)
+        self.t = nn.TransformerEncoder(l, 2, enable_nested_tensor=False)
+    def forward(self, s):
+        return self.out(self.t(self.e(s) + self.pos(torch.arange(L)), mask=nn.Transformer.generate_square_subsequent_mask(L)))
+
+def train(dense):
+    torch.manual_seed(1); m = Model(); opt = torch.optim.Adam(m.parameters(), 3e-3)
+    for _ in range(400):
+        s = users(64, L + K); off = torch.randint(1, K+1, (64, L)) if dense else torch.ones(64, L, dtype=torch.long)
+        y = s.gather(1, torch.arange(L) + off)          # 密集目标：每个位置从未来 K 步随机抽一个
+        loss = F.cross_entropy(m(s[:, :L]).flatten(0, 1), y.flatten()); opt.zero_grad(); loss.backward(); opt.step()
+    s = users(3000, L + K)
+    with torch.no_grad(): top = m(s[:, :L])[:, -1].topk(2).indices
+    hit = lambda a, b: (s[:, L+a:L+b, None] == top[:, None]).any(-1).float().mean().item()
+    return round(hit(0, 1), 3), round(hit(6, 10), 3)
+
+print("单步目标 (下一步命中率, 第 7-10 步命中率)", train(False))
+print("密集目标 (下一步命中率, 第 7-10 步命中率)", train(True))
+```
+
+## 实验结论
+
+Recall@10（论文表 2）：
+
+| 模型 | 只算一次 | 每天更新 | 实时更新 |
+| --- | --- | --- | --- |
+| SASRec 式 | 0.198 | 0.216 | 0.251 |
+| PinnerFormer | 0.229 | 0.243 | 0.264 |
+
+- PinnerFormer 每天更新一次（0.243），已经接近 SASRec 实时更新的水平（0.251）。
+- 正向行为的定义很讲究：保存、停留超过 10 秒的查看、超过 10 秒的跳转才算。只用隐藏、划过这类负反馈训练会带来噪声。
+
+## 对流失预测的启示
+
+若下游是“未来 4 周是否衰减”，预训练的目标窗口也应覆盖未来数周。要注意 PinnerFormer 的目标是“会互动什么内容”，而流失关心“还会不会互动”。直接照搬会漏掉“什么都没发生”的窗口，应把活跃与否、活跃天数也做成目标。
 
 ## 注意
 
@@ -40,14 +159,24 @@ flowchart LR
 
 ## 自测
 
-为什么“预测一段时间”的向量比“预测下一步”的向量更耐放？
+1. 为什么“预测一段时间”的向量比“预测下一步”的向量更耐放？
+2. 正样本窗口取 28 天，训练数据的最后 28 天能不能用来出题？
+3. 为什么用户向量和内容向量都要做 L2 归一化？
 
 <details>
 <summary>参考答案</summary>
 
-长期偏好变化慢，几天内仍然成立。下一步行为高度依赖当下情境，过几个小时就失效了。
+1. 长期偏好变化慢，几天内仍然成立。下一步行为高度依赖当下情境，过几个小时就失效了。
+2. 不能照常使用。这些位置的未来窗口不完整，正样本会偏向近期行为。应截断到有完整窗口的位置，验证集也要与训练集隔开同样的长度。
+3. 归一化后内积等于余弦相似度，范围固定，可以直接用近邻检索；同时避免热门内容靠增大向量长度占便宜。尺度由温度 $\tau$ 控制。
 
 </details>
+
+## 参考资料
+
+- 论文：[KDD 2022 PDF](https://ai.stanford.edu/~jure/pubs/pinnerformer-kdd22.pdf)
+- 单步目标的代表 SASRec：[arXiv:1808.09781](https://arxiv.org/abs/1808.09781)
+- 采样校正（logQ）的来源：[Google，RecSys 2019](https://research.google/pubs/sampling-bias-corrected-neural-modeling-for-large-corpus-item-recommendations/)
 
 ---
 

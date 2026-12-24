@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CoLES 随机切片</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, T = 60;
+Demo.mount({
+  title: "CoLES 怎样切出正样本",
+  lead: "一位用户的 60 个事件，圆圈大小代表金额，颜色代表类别。反复抽一段连续片段，长度不合要求就丢弃。",
+  legend: [["a", "保留的片段"], ["b", "被丢弃（长度不合要求）"]],
+  controls: [{ id: "m", label: "最短长度 m", min: 2, max: 30, step: 1, value: 10 }, { id: "M", label: "最长长度 M", min: 10, max: 60, step: 1, value: 30 }, { id: "seed", label: "换一次随机", min: 1, max: 20, step: 1, value: 1 }], height: 330, hold: 1000,
+  frames({ m, M, seed }) { const hi = Math.max(m, M), r = rng((21 - seed) * 7), S = [], out = [{ S: [], say: `参数 m=${m}，M=${hi}。论文每个用户抽 5 次。` }]; for (let k = 0; k < 5; k++) { const n = 1 + Math.floor(r.u() * T), ok = n >= m && n <= hi, s = ok ? Math.floor(r.u() * (T - n + 1)) : 0; S.push([s, n, ok]); out.push({ S: [...S], say: `第 ${k + 1} 次：抽到长度 <b>${n}</b>，${ok ? `在范围内，起点为第 ${s + 1} 个事件，保留。` : "不在范围内，丢弃。"}` }); } const K = S.filter(q => q[2]), pr = K.length * (K.length - 1) / 2; let ov = 0; for (let i = 0; i < K.length; i++) for (let j = 0; j < i; j++) ov += Math.max(0, Math.min(K[i][0] + K[i][1], K[j][0] + K[j][1]) - Math.max(K[i][0], K[j][0])) / Math.min(K[i][1], K[j][1]) / pr; out.push({ S: [...S], hold: 3500, say: K.length < 2 ? `只保留了 ${K.length} 段，这位用户这次<b>没有正样本对</b>。范围太窄会浪费很多用户。` : `保留 ${K.length} 段，得到 <b>${pr}</b> 对正样本，平均重叠 ${fmt(ov * 100, 0)}%。${ov > .6 ? "重叠太多，两段内容几乎相同，任务过于简单。" : "不同时段也要认出是同一个人，编码器只能学稳定的特征。"}` }); return out; },
+  draw(g, s) { const c = (g.W - 12) / T, X = i => 6 + i * c, r = rng(2), A = Array.from({ length: T }, () => [r.u(), r.u()]); g.text("事件序列", 6, 12, { bold: true }); A.forEach(([u, v], i) => g.dot(X(i + .5), 46, v < .6 ? "a" : v < .85 ? "c" : "b", 2 + u * Math.min(6, c * .8))); g.text("抽到的片段", 6, 88, { bold: true }); s.S.forEach(([b, n, ok], k) => { const y = 108 + k * 40; g.rect(X(0), y, T * c, 26, "shade", .7, 5); g.rect(X(b), y, n * c, 26, ok ? "a" : "b", ok ? .75 : .25, 5); g.text(ok ? `第 ${b + 1}–${b + n} 个` : `长度 ${n}，丢弃`, X(0) + 8, y + 14, { size: 12, c: ok && b * c < 70 ? "bg" : "ink", bold: true }); }); }
+});
+</script>
+</body>
+</html>

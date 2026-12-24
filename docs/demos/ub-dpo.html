@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>迭代偏好对齐</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, K = 8, truth = [.15, .55, .3, .95, .7, .05, .45, .25], sm = z => { const m = Math.max(...z), e = z.map(v => Math.exp(v - m)), s = e.reduce((a, b) => a + b); return e.map(v => v / s); }, sig = z => 1 / (1 + Math.exp(-z));
+Demo.mount({
+  title: "用奖励模型反复挑好的、丢差的",
+  lead: "8 个候选列表的真实价值已知（橙色数字）。每轮由当前模型采样 n 个候选，奖励模型选出最好与最差，做一轮 DPO，然后把新模型作为下一轮起点。",
+  legend: [["a", "生成概率"], ["b", "真实价值"], ["c", "奖励模型的打分"]],
+  controls: [{ id: "n", label: "每次采样候选数", min: 2, max: 16, step: 1, value: 4 }, { id: "beta", label: "DPO 的 β", min: .1, max: 3, step: .1, value: 1 }, { id: "bad", label: "奖励模型看错一个", value: false }], height: 380, hold: 1200,
+  frames({ n, beta, bad }) { const r = rng(8), rw = truth.map((v, i) => bad && i === 5 ? 1.2 : v); let z = Array(K).fill(0); const F = [], V = [], add = k => { const p = sm(z), v = p.reduce((s, q, i) => s + q * truth[i], 0); V.push(v); F.push({ p, rw, V: [...V], k, say: k === 0 ? `起点：各列表概率相同，期望真实价值 <b>${fmt(v)}</b>。` : `第 ${k} 轮后，期望真实价值 <b>${fmt(v)}</b>。概率最高的是列表 ${p.indexOf(Math.max(...p)) + 1}（${fmt(Math.max(...p) * 100, 0)}%）。` }); }; add(0); for (let k = 1; k <= 8; k++) { const old = sm(z), th = [...z]; for (let t = 0; t < 120; t++) { const c = Array.from({ length: n }, () => { let u = r.u(), i = 0; while (i < K - 1 && (u -= old[i]) > 0) i++; return i; }), w = c.reduce((a, b) => rw[b] > rw[a] ? b : a), l = c.reduce((a, b) => rw[b] < rw[a] ? b : a); if (w === l) continue; const p = sm(th), d = Math.log(p[w] / old[w]) - Math.log(p[l] / old[l]), g = beta * (1 - sig(beta * d)); th[w] += .15 * g; th[l] -= .15 * g; } z = th; add(k); } const e = F.at(-1); e.hold = 4000; e.say += bad ? "<b>奖励模型把最差的列表打成最高分，对齐就忠实地把它推上去</b>。对齐不会纠正奖励的错误，只会放大它。" : "每一轮的对比对象都来自更新后的模型，题目越来越难，因此能持续改进。"; return F; },
+  draw(g, s, p, t) { const w = g.W - 46, c = w / K, A = g.axes({ x: 36, y: 26, w, h: 160, xd: [0, K], yd: [0, 1], yt: [0, .5, 1], title: `每个列表的生成概率（第 ${s.k} 轮）` }); s.p.forEach((v, i) => { const q = Demo.lerp(p.p[i], v, t); g.rect(A.X(i) + c * .15, A.Y(q), c * .7, A.Y(0) - A.Y(q), "a", 1, 3); g.text(truth[i], A.X(i + .5), 202, { size: 12, align: "center", c: "b", bold: true }); g.text(s.rw[i], A.X(i + .5), 220, { size: 12, align: "center", c: s.rw[i] !== truth[i] ? "c" : "soft", bold: s.rw[i] !== truth[i] }); }); g.text("上：真实价值　下：奖励模型打分", 36, 240, { size: 12, c: "soft" }); const B = g.axes({ x: 36, y: 276, w, h: 70, xd: [0, 8], yd: [0, 1], yt: [0, .5, 1], xt: [0, 2, 4, 6, 8], title: "期望真实价值" }), P = s.V.map((v, i) => [B.X(i), B.Y(v)]); g.line(P, "b", 2.6); P.forEach(q => g.dot(...q, "b", 4)); }
+});
+</script>
+</body>
+</html>

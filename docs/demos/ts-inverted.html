@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>倒置 Token</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, T = 16, names = ["登录", "时长", "消息", "投诉", "付费"], N = 5;
+Demo.mount({
+  title: "iTransformer：换个方向切 Token",
+  lead: "5 个指标、16 周。左侧每行是一个指标。切法不同，注意力能直接看到的关系也不同。",
+  legend: [["a", "高于自身均值，或正相关"], ["b", "低于自身均值，或负相关"]],
+  controls: [{ id: "lag", label: "“付费”滞后“消息”几周", min: 0, max: 4, step: 1, value: 0 }], height: W => W < 560 ? 530 : 290, hold: 1500,
+  frames({ lag }) {
+    const r = rng(6), a = Array.from({ length: T + 4 }, (_, i) => Math.sin(i / 3.1) + r.n() * .25), b = Array.from({ length: T + 4 }, () => r.n()), raw = [a.slice(4), a.slice(4).map(v => v + r.n() * .3), b.slice(4), a.slice(4).map(v => -v + r.n() * .4), Array.from({ length: T }, (_, i) => b[i + 4 - lag] + r.n() * .2)];
+    const X = raw.map(v => { const m = v.reduce((x, y) => x + y) / T, s = Math.sqrt(v.reduce((x, y) => x + (y - m) ** 2, 0) / T); return v.map(y => (y - m) / s); }), C = X.map(p => X.map(q => p.reduce((s, v, i) => s + v * q[i], 0) / T)), c = C[2][4], q = { X, C };
+    return [{ ...q, k: 0, say: "数据已在每个指标内部归一化。直接看颜色就能发现，“登录”和“时长”同起同落，“投诉”恰好相反。" }, { ...q, k: 1, say: "传统做法：<b>一周是一个 Token</b>，把 5 个含义不同的数揉成一个向量。注意力比较的是周与周，指标之间的关系被埋在向量内部。" }, { ...q, k: 2, say: "倒置做法：<b>一个指标的整段历史是一个 Token</b>。注意力比较的是指标与指标，矩阵只有 5×5。" }, { ...q, k: 3, hold: 2500, say: `用归一化后的内积作分数，正好就是相关系数：登录与时长 <b>${fmt(C[0][1])}</b>，登录与投诉 <b>${fmt(C[0][3])}</b>。消息与付费为 <b>${fmt(c)}</b>。${lag ? "滞后之后，同周对齐的内积看不出两者的关系。真实模型的 Q、K 投影可以学会错位比较，但这需要数据去学。" : "把滞后调到 2，再看这个数。"}` }];
+  },
+  draw(g, s) {
+    const nar = g.W < 560, w = nar ? g.W : g.W * .6, c = (w - 46) / T, h = 40; g.text("周 →", 44, 12, { size: 12, c: "soft" });
+    s.X.forEach((r, i) => { g.text(names[i], 36, 44 + h * i, { align: "right", size: 12 }); r.forEach((v, t) => g.cell(44 + t * c, 24 + h * i, c, h, v, 2.4, "")); });
+    if (s.k === 1) for (let t = 0; t < T; t += 1) g.box(43 + t * c, 22, c - 1, h * N + 1, t === 5 ? "ink" : "soft", t === 5 ? 3 : 1, 4); if (s.k >= 2) for (let i = 0; i < N; i++) g.box(42, 22 + h * i, c * T + 1, h - 1, "ink", 2, 4);
+    const x0 = nar ? 44 : w + 56, y0 = nar ? 270 : 24, z = Math.min((g.W - x0) / N, 44); if (s.k === 3) s.C.forEach((r, i) => { g.text(names[i], x0 - 6, y0 + z * (i + .5), { align: "right", size: 12 }); g.text(names[i], x0 + z * (i + .5), y0 + z * N + 12, { align: "center", size: 12 }); r.forEach((v, j) => g.cell(x0 + j * z, y0 + i * z, z, z, v, 1, fmt(v), 11)); });
+  }
+});
+</script>
+</body>
+</html>

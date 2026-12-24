@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分组注意力</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const names = ["销量 A", "销量 B", "价格 A", "促销 A", "气温"], T = 8, F = 5, cases = { uni: ["单变量：各自一组", [0, 1, 2, 3, 4], []], multi: ["多变量：两种销量一组", [0, 0, 1, 2, 3], []], cov: ["带协变量：A 的价格与促销同组", [0, 1, 0, 0, 2], [3]], all: ["全部放一组", [0, 0, 0, 0, 0], [3]] };
+Demo.mount({
+  title: "Chronos-2 分组注意力：组号决定任务类型",
+  lead: "5 条序列，每条 5 段历史加 3 段未来。追踪“销量 A 的第 7 段”这个待预测位置能用到哪些信息。",
+  legend: [["a", "已能利用的信息"], ["b", "正在预测的位置"], ["c", "已知的未来（如促销计划）"]],
+  controls: [{ id: "c", label: "分组方式", value: "cov", options: Object.entries(cases).map(([k, v]) => [k, v[0]]) }], height: 340, hold: 1800,
+  frames({ c }) {
+    const [, g, known] = cases[c], K = (i, t) => t < F || known.includes(i), n = R => R.flatMap((q, i) => q.map((v, t) => v && K(i, t) && !(i === 0 && t === 6) ? 1 : 0)).reduce((a, b) => a + b), mk = f => names.map((_, i) => Array.from({ length: T }, (_, t) => f(i, t))), start = mk((i, t) => i === 0 && t === 6), time = mk((i, t) => i === 0), grp = mk((i, t) => i === 0 || g[i] === g[0] && t === 6), two = mk(i => g[i] === g[0]), mates = names.filter((_, i) => i && g[i] === g[0]), b = { g, K };
+    return [{ ...b, R: start, say: "虚线左侧是历史，右侧是未来。未来段先用占位符填上，标成“未知”；计划好的促销可以直接填入真实值。" }, { ...b, R: time, k: "t", say: `时间注意力：同一条序列的各段互看。待预测位置取到自己的 <b>${n(time)}</b> 段历史。` }, { ...b, R: grp, k: "g", say: mates.length ? `分组注意力：<b>同一时间段</b>内，和同组的${mates.join("、")}互看。${known.length && g[3] === g[0] ? "促销的未来是已知的，这一步直接告诉模型“第 7 段有没有促销”。" : ""}` : "分组注意力：这一组只有它自己，什么也没得到，退化成单变量模型。" }, { ...b, R: two, k: "2", hold: 3500, say: `两种注意力交替几层后，可用信息扩大到 <b>${n(two)}</b> 段。组外的序列始终看不到。${c === "all" ? "全部放一组信息最多，但气温之类的无关序列也会带来噪声。" : ""}模型结构没有变，改变的只是组号。` }];
+  },
+  draw(g, s) { const L = 62, w = (g.W - L - 4) / T, h = 40; for (let t = 0; t < T; t++) g.text(t < F ? `历史${t + 1}` : `未来${t + 1}`, L + w * (t + .5), 14, { size: 11, align: "center", c: "soft" }); names.forEach((n, i) => { g.text(n, L - 6, 28 + h * (i + .5), { size: 12, align: "right" }); g.text(`组${s.g[i] + 1}`, L - 6, 28 + h * (i + .5) + 14, { size: 10, align: "right", c: "soft" }); for (let t = 0; t < T; t++) { const x = L + t * w, y = 28 + i * h, me = i === 0 && t === 6, k = s.K(i, t); g.rect(x, y, w - 3, h - 4, "shade", 1, 5); if (me) g.rect(x, y, w - 3, h - 4, "b", .85, 5); else if (s.R[i][t] && k) g.rect(x, y, w - 3, h - 4, t >= F ? "c" : "a", .6, 5); else if (k && t >= F) g.box(x + 1, y + 1, w - 5, h - 6, "c", 1.8, 5); if (!me) g.text(k ? t >= F ? "计划" : "" : "?", x + w / 2 - 1, y + h / 2 - 2, { size: 12, align: "center", c: k ? "ink" : "soft" }); } }); g.line([[L + F * w - 2, 22], [L + F * w - 2, 28 + 5 * h]], "ink", 1.6, [5, 4]); g.text("空框“计划”：已知但这个位置用不到；“?”：未知的未来", 0, 252, { size: 12, c: "soft" }); }
+});
+</script>
+</body>
+</html>

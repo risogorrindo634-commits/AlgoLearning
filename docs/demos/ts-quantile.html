@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分位数损失</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt, lerp } = Demo, r = rng(5), Y = Array.from({ length: 120 }, () => Math.exp(.7 * r.n()) * 2).sort((a, b) => a - b), J = Y.map(() => r.u()), loss = (c, q) => Y.reduce((s, y) => s + Math.max(q * (y - c), (q - 1) * (y - c)), 0) / Y.length;
+Demo.mount({
+  title: "分位数损失：两边的推力何时平衡",
+  lead: "120 个真实观测。预测值 c 从 1 出发，沿损失的梯度移动。每个更大的观测以力 q 往右拉，每个更小的以力 1−q 往左推。",
+  legend: [["a", "大于 c 的观测，向右拉"], ["b", "小于 c 的观测，向左推"], ["c", "损失曲线"]],
+  controls: [{ id: "q", label: "分位数 q", min: .1, max: .9, step: .1, value: .9 }], height: 330, tween: 250, hold: 150,
+  frames({ q }) { let c = 1; const o = []; for (let k = 0; k < 40; k++) { const up = Y.filter(y => y > c).length / 120, g = -q * up + (1 - q) * (1 - up); o.push({ q, c, up, say: `预测 c = <b>${fmt(c)}</b>。右拉 ${fmt(q, 1)}×${fmt(up)} = ${fmt(q * up, 3)}，左推 ${fmt(1 - q, 1)}×${fmt(1 - up)} = ${fmt((1 - q) * (1 - up), 3)}。${Math.abs(g) < .012 ? "两边基本平衡。" : g < 0 ? "右边更强，c 继续增大。" : "左边更强，c 减小。"}` }); c -= g * (k < 25 ? 1.2 : .5); } const e = o.at(-1); e.say = `停在 c = <b>${fmt(e.c)}</b>，有 <b>${fmt((1 - e.up) * 100, 0)}%</b> 的观测在它下方，目标正是 ${fmt(q * 100, 0)}%。平衡条件 q·P(y>c) = (1−q)·P(y&lt;c) 只在 P(y&lt;c) = q 时成立。`; e.hold = 2500; return o; },
+  draw(g, s, p, t) { const w = g.W - 46, c = lerp(p.c, s.c, t), A = g.axes({ x: 36, y: 26, w, h: 90, xd: [0, 12], yd: [0, 1], xt: [0, 3, 6, 9, 12], title: "观测值" }); Y.forEach((y, i) => y < 12 && g.dot(A.X(y), A.Y(.1 + .8 * J[i]), y > c ? "a" : "b", 4)); g.line([[A.X(c), 20], [A.X(c), 302]], "ink", 2.5); const cs = Array.from({ length: 121 }, (_, i) => i / 10), L = cs.map(v => loss(v, s.q)), M = Math.max(...L), B = g.axes({ x: 36, y: 176, w, h: 126, xd: [0, 12], yd: [0, M], title: `平均分位数损失（q = ${fmt(s.q, 1)}）` }); g.line(cs.map((v, i) => [B.X(v), B.Y(L[i])]), "c", 2.5); g.dot(B.X(c), B.Y(loss(c, s.q)), "c", 7); }
+});
+</script>
+</body>
+</html>

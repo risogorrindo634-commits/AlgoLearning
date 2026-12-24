@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>续写与误差累积</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="series.js"></script>
+<script>
+const { rng, fmt } = Demo, C = 24, H = 64;
+/** 每条序列周期与相位不同，带噪声。模型是真正拟合出来的线性回归。 */
+const gen = (r, n) => { const p = 11 + r.u() * 2, a = r.u() * 6.283; return Array.from({ length: n }, (_, i) => Math.sin(i / p * 6.283 + a) + .4 * r.n()); };
+const r = rng(12), A = Array.from({ length: C }, (_, i) => Array.from({ length: C }, (_, j) => i === j ? 1 : 0)), Y = Array.from({ length: C }, () => Array(H).fill(0)); for (let q = 0; q < 1500; q++) { const s = gen(r, C + H); for (let i = 0; i < C; i++) { for (let j = 0; j < C; j++) A[i][j] += s[i] * s[j]; for (let j = 0; j < H; j++) Y[i][j] += s[i] * s[C + j]; } } const W = Series.solve(A, Y);
+const roll = (hist, h) => { let x = [...hist]; const o = []; while (o.length < H) { const c = x.slice(-C); for (let j = 0; j < h; j++) { let v = 0; for (let i = 0; i < C; i++) v += W[i][j] * c[i]; o.push(v); } x = [...hist, ...o]; } return o.slice(0, H); };
+const te = rng(77), test = Array.from({ length: 250 }, () => gen(te, C + H)), hs = [1, 8, 16, 32, 64], E = Object.fromEntries(hs.map(h => { const e = Array(H).fill(0); test.forEach(s => roll(s.slice(0, C), h).forEach((v, i) => e[i] += (v - s[C + i]) ** 2 / test.length)); return [h, e]; })), avg = e => e.reduce((a, b) => a + b) / H, S = test[3];
+Demo.mount({
+  title: "TimesFM 的问题：一次写多长",
+  lead: "用同一批数据拟合的线性模型，历史 24 点，预测 64 点。输出段越短，需要把自己的预测喂回去越多次。",
+  legend: [["ink", "真实值"], ["a", "本次写出的段"], ["b", "已经喂回的预测"]],
+  controls: [{ id: "h", label: "输出段长度", value: "8", options: hs.map(h => [String(h), String(h)]) }], height: 380, hold: 700,
+  frames({ h }) { h = +h; const o = roll(S.slice(0, C), h), n = H / h, st = h === 1 ? [1, 8, 24, 40, 64] : Array.from({ length: n }, (_, i) => i + 1); return [{ h, o, k: 0, say: `需要 <b>${n}</b> 次前向。模型一次看最近 24 点，写出 ${h} 点。` }, ...st.map((k, i) => ({ h, o, k: k * h, prev: (k - 1) * h, say: `第 ${k} 次前向，写出第 ${(k - 1) * h + 1} 到 ${k * h} 点。${k > 1 ? `此时输入的 24 点里，有 <b>${Math.min(C, (k - 1) * h)}</b> 点是自己的预测。` : "输入全部是真实值。"}`, ...(i === st.length - 1 ? { done: 1, hold: 3000 } : {}) })), { h, o, k: H, prev: H - h, done: 1, hold: 3000, say: `250 条测试序列上的均方误差：${hs.map(q => `输出 ${q} 点为 ${q === h ? "<b>" : ""}${fmt(avg(E[q]), 3)}${q === h ? "</b>" : ""}`).join("，")}。这里训练数据充足、模型很简单，所以直接输出占优；数据少或模型受限时，太长的输出段也会变难学。` }]; },
+  draw(g, s) {
+    const w = g.W - 46, X = g.axes({ x: 36, y: 26, w, h: 170, xd: [0, C + H], yd: [-2.2, 2.2], yt: [-1, 0, 1], title: "一条测试序列" }); g.line(S.map((v, i) => [X.X(i), X.Y(v)]), "ink", 1.3, [], .55); const P = (a, b) => s.o.slice(a, b).map((v, i) => [X.X(C + a + i), X.Y(Math.max(-2.2, Math.min(2.2, v)))]); g.line([[X.X(C - .5), 26], [X.X(C - .5), 196]], "soft", 1.5, [5, 4]); if (s.k) { if (s.prev) g.line(P(0, s.prev), "b", 2.5); g.line(P(Math.max(0, s.prev - 1), s.k), "a", 3); if (s.k - s.prev === 1) g.dot(...P(s.prev, s.k)[0], "a", 4); }
+    const B = g.axes({ x: 36, y: 248, w, h: 95, xd: [1, H], yd: [0, 1], yt: [0, .5, 1], xt: [1, 16, 32, 48, 64], title: "平均误差随预测步数的变化" }), sm = e => e.map((_, i) => { const a = e.slice(Math.max(0, i - 2), i + 3); return a.reduce((x, y) => x + y) / a.length; }); for (const h of hs) g.line(sm(E[h]).map((v, i) => [B.X(i + 1), B.Y(Math.min(1, v))]), h === s.h ? "a" : "soft", h === s.h ? 3 : 1.2, [], h === s.h ? 1 : .5);
+  }
+});
+</script>
+</body>
+</html>

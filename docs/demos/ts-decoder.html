@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>解码器式训练</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, r = rng(6), S = Array.from({ length: 72 }, (_, i) => Math.sin(i / 14 * 6.283) + .3 * Math.sin(i / 5) + .15 * r.n());
+Demo.mount({
+  title: "TimesFM 的训练：一条序列，出很多道题",
+  lead: "历史切成段，因果掩码保证每个位置只看左边。每个位置都要预测紧接着的一整段输出。",
+  legend: [["a", "这道题能看到的历史"], ["b", "要预测的输出段"], ["soft", "看不到"]],
+  controls: [{ id: "p", label: "输入段长度", min: 4, max: 12, step: 4, value: 8 }, { id: "h", label: "输出段长度", min: 4, max: 24, step: 4, value: 16 }, { id: "rnd", label: "随机遮掉开头 r 个点", value: false }], height: 330, hold: 900,
+  frames({ p, h, rnd }) {
+    const n = Math.floor((72 - h) / p), q = rng(3), cov = Array(n * p + 1).fill(0), seen = []; for (let t = 0; t < 400; t++) { const k = rnd ? Math.floor(q.u() * p) : 0; for (let j = 1; j <= n; j++) cov[j * p - k]++; } const lens = cov.filter(Boolean).length, out = []; for (let j = 1; j <= n; j++) { const k = rnd ? [3, 1, 2, 0, 3, 2, 1][j % 7] % p : 0; seen.push(j * p - k); out.push({ p, h, j, k, cov, n, say: `第 ${j} 道题：看到 <b>${j * p - k}</b> 个点${k ? `（开头 ${k} 个被遮住）` : ""}，预测第 ${j * p + 1} 到 ${j * p + h} 点。${j === 1 ? "历史最短的题最难，模型因此学会在信息不足时也给出合理答案。" : ""}` }); }
+    out.push({ p, h, j: n, k: 0, cov, n, end: 1, hold: 4000, say: `一次前向得到 <b>${n}</b> 道题。${rnd ? `每条序列随机遮掉 0 到 ${p - 1} 个点，400 条序列后，见过的历史长度有 <b>${lens}</b> 种，每个长度都覆盖到了。` : `但历史长度只出现 <b>${lens}</b> 种，都是 ${p} 的倍数。推理时给 ${p + 3} 个点，模型从没见过这种情形。勾选“随机遮掉开头”再看。`}` }); return out;
+  },
+  draw(g, s) { const w = g.W - 46, A = g.axes({ x: 36, y: 26, w, h: 150, xd: [0, 72], yd: [-2, 2], yt: [-1, 0, 1], xt: [0, 24, 48, 72], title: "一条训练序列" }), e = s.j * s.p, b = A.X(1) - A.X(0); for (let i = 0; i < s.n; i++) g.rect(A.X(i * s.p) + 1, 26, s.p * b - 2, 150, i < s.j ? "a" : "shade", i < s.j ? .13 : 1, 4); g.rect(A.X(e) + 1, 26, s.h * b - 2, 150, "b", .2, 4); if (s.k) g.rect(A.X(0), 26, s.k * b, 150, "bg", .85); S.forEach((v, i) => g.dot(A.X(i + .5), A.Y(v), i < s.k ? "line" : i < e ? "a" : i < e + s.h ? "b" : "soft", 3.4, i < e + s.h ? 1 : .35)); const M = Math.max(...s.cov), B = g.axes({ x: 36, y: 230, w, h: 70, xd: [0, s.n * s.p + 1], yd: [0, 1], title: "400 条序列里出现过的历史长度", xt: Array.from({ length: s.n + 1 }, (_, i) => i * s.p).filter((v, i, a) => a.length < 9 || i % 2 === 0) }); if (s.end) s.cov.forEach((v, i) => v && g.rect(B.X(i) - w / (s.n * s.p) * .35, B.Y(v / M), Math.max(3, w / (s.n * s.p) * .7), B.Y(0) - B.Y(v / M), "a", 1, 2)); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>切分 Patch</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, L = 48, r0 = rng(2), X = Array.from({ length: L }, (_, i) => 20 + 6 * Math.sin(i / 12 * 6.283) + .12 * i + r0.n() * .9);
+const mu = X.reduce((a, b) => a + b) / L, sd = Math.sqrt(X.reduce((s, v) => s + (v - mu) ** 2, 0) / L), Z = X.map(v => (v - mu) / sd);
+Demo.mount({
+  title: "PatchTST：把 48 个点切成几个词",
+  lead: "一条单变量历史。每个窗口是一个 Patch，经过线性投影后成为一个 Token。",
+  legend: [["a", "序列"], ["c", "末尾补齐的点"], ["b", "当前 Patch"]],
+  controls: [{ id: "P", label: "Patch 长度 P", min: 4, max: 16, step: 4, value: 12 }, { id: "S", label: "步长 S", min: 2, max: 16, step: 2, value: 6 }], height: 330, hold: 650,
+  frames({ P, S }) {
+    const n = Math.floor((L - P) / S) + 2, all = [...Z, ...Array(S).fill(Z[L - 1])], b = { P, S, n };
+    return [{ ...b, k: -2, say: `原始序列，均值 ${fmt(mu, 1)}，标准差 ${fmt(sd, 1)}。逐点做 Token 需要 ${L} 个，注意力要算 ${L * L} 个分数。` }, { ...b, k: -1, say: "实例归一化：减去自己的均值，除以标准差。形状不变，不同量级的序列因此可以共用一套权重。末尾重复最后一个值，让最近的点也被完整覆盖。" },
+      ...Array.from({ length: n }, (_, k) => { const w = all.slice(k * S, k * S + P); return { ...b, k, w, say: `第 ${k + 1} 个 Patch 覆盖第 ${k * S + 1} 到 ${k * S + P} 点${k * S + P > L ? "，含补齐的点" : ""}。${S < P && k ? `与上一个重叠 ${P - S} 点。` : S > P && k ? `<b>跳过了 ${S - P} 个点，信息丢失</b>。` : ""}这一段首尾变化 <b>${fmt(w[P - 1] - w[0])}</b>，已经能看出走势，单个点做不到。` }; }),
+      { ...b, k: n, hold: 2500, say: `共 <b>${n}</b> 个 Token，注意力只需 ${n * n} 个分数，是逐点的 1/${fmt(L * L / n / n, 0)}。${n <= 4 ? "Token 太少时，注意力几乎没有结构可学。" : ""}` }];
+  },
+  draw(g, s) {
+    const w = g.W - 46, raw = s.k === -2, V = raw ? X : Z, T = L + s.S, A = g.axes({ x: 36, y: 26, w, h: 170, xd: [0, T], yd: raw ? [10, 36] : [-3, 3], yt: raw ? [10, 20, 30] : [-2, 0, 2], xt: [0, 12, 24, 36, 48], title: raw ? "原始数值" : "归一化后" });
+    if (s.k >= 0 && s.k < s.n) g.rect(A.X(s.k * s.S - .4), 26, A.X(s.P - .2) - A.X(0), 170, "b", .18, 5);
+    g.line(V.map((v, i) => [A.X(i), A.Y(v)]), "a", 1.5, [], .5); V.forEach((v, i) => g.dot(A.X(i), A.Y(v), s.k >= 0 && s.k < s.n && i >= s.k * s.S && i < s.k * s.S + s.P ? "b" : "a", 3.6)); if (s.k >= -1) for (let i = 0; i < s.S; i++) g.dot(A.X(L + i), A.Y(Z[L - 1]), "c", 3.6);
+    g.text("Token 序列", 36, 240, { bold: true }); const c = Math.min(52, w / s.n); for (let k = 0; k < s.n; k++) { const x = 36 + k * c; g.rect(x, 256, c - 4, 48, k <= s.k ? "a" : "shade", k <= s.k ? .18 : 1, 5); if (k <= s.k) { const p = [...Z, ...Array(s.S).fill(Z[L - 1])].slice(k * s.S, k * s.S + s.P); g.line(p.map((v, i) => [x + 4 + i / (s.P - 1) * (c - 12), 280 - v * 9]), k === s.k ? "b" : "a", 2); } }
+  }
+});
+</script>
+</body>
+</html>

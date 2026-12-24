@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>外生信息怎样传播</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const N = 7, E = 3;
+Demo.mount({
+  title: "TimeXer：外部线索要走两步才能到达每一天",
+  lead: "7 个 Patch 代表 7 天的电价，G 是全局 Token，右侧是 3 个外生变量。橙色表示已经含有外生信息。",
+  legend: [["a", "还没有外生信息"], ["b", "已含外生信息"]],
+  controls: [{ id: "mode", label: "连接方式", value: "timexer", options: [["timexer", "TimeXer：只有 G 看外生变量"], ["full", "全部拼接互看"]] }], height: 330, hold: 1800,
+  frames({ mode }) {
+    if (mode === "full") { const C = N * (E + 1); return [{ mode, p: 0, g: 0, say: `对照方案：外生变量也各切成 7 个 Patch，与电价拼在一起，共 ${C} 个 Token。` }, { mode, p: 1, g: 1, e: "all", hold: 2500, say: `一层就能传到所有位置，但每层要算 ${C}×${C} = <b>${C * C}</b> 个分数，而且每个时刻都会接触外生变量的噪声。论文消融中，类似做法的误差反而略高。` }]; }
+    return [{ mode, p: 0, g: 0, say: "初始状态：电价按天切成 7 个 Patch。每个外生变量不管多长，都压成 1 个 Token。" }, { mode, p: 0, g: 0, e: "self", say: `第 1 层自注意力：7 个 Patch 与 G 互看，${(N + 1) ** 2} 个分数。G 汇总了电价的整体情况。` }, { mode, p: 0, g: 1, e: "cross", say: `第 1 层交叉注意力：只有 G 去查询外生变量，仅 ${E} 个分数。现在 G 带有外生信息，Patch 还没有。` }, { mode, p: 1, g: 1, e: "self", say: "第 2 层自注意力：Patch 从 G 那里取回外生信息。<b>至少两层，外部线索才能影响具体某一天。</b>" }, { mode, p: 1, g: 1, hold: 2500, say: `每层一共 ${(N + 1) ** 2 + E} 个分数，全部拼接则要 ${(N * (E + 1)) ** 2} 个。G 既是桥梁也是瓶颈，会过滤掉外生变量里的细小波动。` }];
+  },
+  draw(g, s, p, t) {
+    const w = g.W, px = i => 28 + i * (w * .6 - 28) / (N - 1), py = 210, G = [w * .32, 90], ex = i => [w * .86, 70 + i * 80], names = ["负荷", "风电", "节假日"], mix = (x, y, on, was, r, label) => { g.dot(x, y, "a", r); g.dot(x, y, "b", r, on ? (was ? 1 : t) : was ? 1 - t : 0); g.text(label, x, y + r + 14, { align: "center", size: 12 }); };
+    if (s.e === "self") for (let i = 0; i < N; i++) g.line([[px(i), py], G], s.g ? "b" : "a", 2, [], .7 * t); if (s.e === "self") for (let i = 0; i < N - 1; i++) g.line([[px(i), py], [px(i + 1), py]], "a", 2, [], .6 * t); if (s.e === "cross") for (let i = 0; i < E; i++) g.line([ex(i), G], "b", 2.5, [], t); if (s.e === "all") for (let i = 0; i < N; i++) for (let j = 0; j < E; j++) g.line([[px(i), py], ex(j)], "b", 1, [], .5 * t);
+    for (let i = 0; i < N; i++) mix(px(i), py, s.p, p.p, Math.min(17, w / 34), w < 560 ? String(i + 1) : `第 ${i + 1} 天`); if (s.mode === "timexer") mix(...G, s.g, p.g, 20, "全局 G"); for (let i = 0; i < E; i++) { g.dot(...ex(i), "b", 17); g.text(names[i], ex(i)[0], ex(i)[1] + 30, { align: "center", size: 12 }); }
+  }
+});
+</script>
+</body>
+</html>

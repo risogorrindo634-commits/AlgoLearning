@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>外生变量值多少</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="series.js"></script>
+<script>
+const { rng, fmt } = Demo, { ridge, apply, mse } = Series, L = 24, H = 6, cache = {}, names = ["只看主变量", "外生变量压成 1 个数", "外生变量逐点展开"], cs = ["soft", "a", "b"];
+/** 主变量 = 自身周期 + dep × 外生变量近期水平 + 噪声；另有几个无关的外生变量。 */
+const gen = (r, dep, C) => { const a = r.u() * 6.283, lv = r.n(), y = [], ex = Array.from({ length: C }, (_, c) => { const l = c ? r.n() : lv; return Array.from({ length: L }, () => l + .8 * r.n()); }); for (let t = 0; t < L + H; t++) y.push((1 - dep) * Math.sin(t / 12 * 6.283 + a) + (t >= L - 3 ? dep * lv : 0) + .3 * r.n()); return { y, ex }; };
+Demo.mount({
+  title: "外生变量：有用、没用，还是有害",
+  lead: "主变量最近才开始受第 1 个外生变量的水平影响，其余外生变量全是无关噪声。比较三种接入方式。",
+  controls: [{ id: "dep", label: "真实依赖强度", min: 0, max: .8, step: .2, value: .6 }, { id: "C", label: "外生变量个数", min: 1, max: 9, step: 2, value: 5 }, { id: "n", label: "训练条数", value: "100", options: [["100", "100"], ["300", "300"], ["2000", "2000"]] }], height: 340, hold: 1800,
+  frames({ dep, C, n }) {
+    const q = cache[[dep, C, n]] ??= (() => { const r = rng(8), D = Array.from({ length: +n }, () => gen(r, dep, C)), r2 = rng(99), T = Array.from({ length: 400 }, () => gen(r2, dep, C)), m = v => v.reduce((a, b) => a + b, 0) / v.length, t = T.slice(0, 60).reduce((a, d) => m(d.ex[0]) > m(a.ex[0]) ? d : a), F = [d => d.y.slice(0, L), d => [...d.y.slice(0, L), ...d.ex.map(m)], d => [...d.y.slice(0, L), ...d.ex.flat()]], Y = d => d.y.slice(L); const M = F.map(f => { const W = ridge(D.map(f), D.map(Y), 1); return { d: f(D[0]).length, e: mse(T.map(d => apply(W, f(d))), T.map(Y)), p: apply(W, f(t)) }; }); return { M, t }; })();
+    const [a, b, c] = q.M; return [{ q, k: 1, say: `只看主变量：${a.d} 个输入，误差 <b>${fmt(a.e, 3)}</b>。${dep ? "模型只能从最后 3 个点猜到水平变了。" : ""}` }, { q, k: 2, say: `每个外生变量压成 1 个数（对应 TimeXer 的变量 Token）：${b.d} 个输入，误差 <b>${fmt(b.e, 3)}</b>。${b.e < a.e * .97 ? "取平均还顺便消掉了外生变量里的噪声。" : "没有真实依赖时，加了也没有帮助。"}` }, { q, k: 3, hold: 3500, say: `逐点展开：${c.d} 个输入，误差 <b>${fmt(c.e, 3)}</b>。${c.e > b.e * 1.15 ? "输入多出很多，每一个都带噪声，训练数据不够时反而更差。" : "数据充足时，逐点展开和压缩差不多，只是更贵。"}${dep === 0 ? "外生变量与主变量无关时，<b>不加才是最好的选择</b>。" : ""}` }];
+  },
+  draw(g, s) { const w = g.W - 46, A = g.axes({ x: 36, y: 26, w, h: 160, xd: [0, L + H], yd: [-2.6, 2.6], yt: [-2, 0, 2], xt: [0, 12, 24], title: "主变量（黑）与第 1 个外生变量（浅灰）" }), c = v => Math.max(-2.6, Math.min(2.6, v)); g.line(s.q.t.ex[0].map((v, i) => [A.X(i), A.Y(c(v))]), "soft", 1.5, [], .5); g.line(s.q.t.y.map((v, i) => [A.X(i), A.Y(c(v))]), "ink", 2); g.line([[A.X(L - .5), 26], [A.X(L - .5), 186]], "soft", 1.2, [5, 4]); s.q.M.slice(0, s.k).forEach((m, i) => g.line(m.p.map((v, j) => [A.X(L + j), A.Y(c(v))]), cs[i], 2.6)); Series.bars(g, { x: 0, y: 226, w: g.W, title: "测试误差（400 条测试序列）", label: 140, max: Math.max(...s.q.M.map(m => m.e)), rows: s.q.M.slice(0, s.k).map((m, i) => [names[i], m.e, cs[i]]) }); }
+});
+</script>
+</body>
+</html>

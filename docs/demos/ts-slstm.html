@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>指数门与滑动平均</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, r = rng(4), z = Array.from({ length: 48 }, (_, i) => (i < 26 ? 10 : 2) + r.n() * .9);
+Demo.mount({
+  title: "sLSTM：指数门让记忆能快速转向",
+  lead: "用户第 27 周起活跃骤降。记忆是所有历史的加权平均 c/n，比较输入门上限为 1 和没有上限两种情况。",
+  legend: [["soft", "每周活跃"], ["b", "门不超过 1"], ["a", "指数门"], ["c", "当前各周的权重"]],
+  controls: [{ id: "f", label: "遗忘门 f", min: .5, max: .95, step: .05, value: .85 }, { id: "gate", label: "变化时的输入门", min: 1, max: 12, step: 1, value: 6 }], height: 380, tween: 200, hold: 260,
+  frames({ f, gate }) { const run = cap => { let c = 0, n = 0; const w = [], o = []; z.forEach((v, t) => { const i = t >= 26 && t < 29 ? Math.min(cap, gate) : 1; c = f * c + i * v; n = f * n + i; for (let k = 0; k < w.length; k++) w[k] *= f; w.push(i); o.push({ m: c / n, w: w.map(q => q / n) }); }); return o; }, A = run(1e9), B = run(1); return z.map((v, t) => ({ t, A, B, say: t < 26 ? `第 ${t + 1} 周，两种记忆都约为 <b>${fmt(A[t].m, 1)}</b>。权重按 f=${fmt(f)} 逐周衰减。` : B[t].m - A[t].m < .3 ? `第 ${t + 1} 周，两种记忆又走到一起，都约为 <b>${fmt(A[t].m, 1)}</b>。差别只在转折之后的那段时间，也就是最需要及时反应的时候。` : `第 ${t + 1} 周，活跃 ${fmt(v, 1)}。普通门的记忆还停在 <b>${fmt(B[t].m, 1)}</b>，指数门已到 <b>${fmt(A[t].m, 1)}</b>。${t < 29 ? `输入门取 ${gate}，新信息的权重一下子占到 ${fmt(A[t].w[t] * 100, 0)}%。` : ""}` })); },
+  draw(g, s) { const w = g.W - 46, X = g.axes({ x: 36, y: 26, w, h: 190, xd: [0, 47], yd: [0, 13], yt: [0, 5, 10], xt: [0, 12, 24, 36], title: "活跃度与记忆" }); z.slice(0, s.t + 1).forEach((v, i) => g.dot(X.X(i), X.Y(v), "soft", 3.5)); for (const [k, c] of [["B", "b"], ["A", "a"]]) { g.line(s[k].slice(0, s.t + 1).map((o, i) => [X.X(i), X.Y(o.m)]), c, 2.8); g.dot(X.X(s.t), X.Y(s[k][s.t].m), c, 5); } const W = s.A[s.t].w, M = Math.max(...W), Y = g.axes({ x: 36, y: 262, w, h: 86, xd: [0, 47], yd: [0, 1], title: `指数门记忆由哪些周组成（最高 ${fmt(M * 100, 0)}%）` }); W.forEach((v, i) => g.rect(Y.X(i) - w / 110, Y.Y(v / M), w / 55, Y.Y(0) - Y.Y(v / M), "c", 1, 2)); }
+});
+</script>
+</body>
+</html>

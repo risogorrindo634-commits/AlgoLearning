@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多尺度预测相加</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="series.js"></script>
+<script>
+const { rng, fmt } = Demo, { ridge, apply, mse } = Series, L = 48, H = 24, cache = {}, pool = (x, k) => Array.from({ length: x.length / k }, (_, i) => { let s = 0; for (let j = 0; j < k; j++) s += x[i * k + j]; return s / k; });
+const gen = (r, noise) => { const a = r.u() * 6.283, b = r.u() * 6.283, w = .05 + r.u() * .03, A = .6 + r.u() * .6; return Array.from({ length: L + H }, (_, t) => 1.3 * Math.sin(w * t + b) + A * Math.sin(t / 8 * 6.283 + a) + noise * r.n()); };
+Demo.mount({
+  title: "每个尺度各出一份预测，再相加",
+  lead: "历史 48 步，预测 24 步。先让最粗的尺度预测，再让更细的尺度去预测剩下的部分。各尺度都是线性模型，在浏览器里求解。",
+  legend: [["ink", "真实值"], ["a", "本尺度的贡献"], ["b", "累加后的预测"]],
+  controls: [{ id: "noise", label: "噪声", min: .1, max: 1.5, step: .2, value: .5 }, { id: "n", label: "训练条数", value: "60", options: [["30", "30"], ["60", "60"], ["400", "400"]] }], height: 370, hold: 1600,
+  frames({ noise, n }) {
+    const q = cache[[noise, n]] ??= (() => { const r = rng(3), D = Array.from({ length: +n }, () => gen(r, noise)), r2 = rng(55), T = Array.from({ length: 300 }, () => gen(r2, noise)), ks = [16, 8, 4, 2, 1], X = (d, k) => pool(d.slice(0, L), k), Y = D.map(d => d.slice(L)), YT = T.map(d => d.slice(L)); let R = Y, P = T.map(() => Array(H).fill(0)); const out = []; for (const k of ks) { const W = ridge(D.map(d => X(d, k)), R, 2), c = T.map(d => apply(W, X(d, k))); R = R.map((y, i) => { const p = apply(W, X(D[i], k)); return y.map((v, j) => v - p[j]); }); P = P.map((p, i) => p.map((v, j) => v + c[i][j])); out.push({ k, c: c[4], p: P[4], e: mse(P, YT) }); } const F = ridge(D.map(d => d.slice(0, L)), Y, 2); return { out, s: T[4], one: mse(T.map(d => apply(F, d.slice(0, L))), YT), noise }; })();
+    const b = q.out.reduce((a, o, i) => o.e < q.out[a].e ? i : a, 0); return q.out.map((o, i) => ({ q, i, hold: i === 4 ? 3500 : undefined, say: `加入每 ${o.k} 步一个点的尺度（历史只有 ${L / o.k} 个点）。${i ? `误差 ${fmt(q.out[i - 1].e, 3)} → ` : "误差 "}<b>${fmt(o.e, 3)}</b>。${i === 0 ? "最粗的尺度只能看到缓慢的走势。" : i === 2 ? "周期是 8 步，每 4 步一个点时恰好能看见起伏，误差明显下降。" : ""}${i === 4 ? `到“每 ${q.out[b].k} 步”为止最好。只用原始尺度的单个模型误差是 ${fmt(q.one, 3)}，${q.one > q.out[b].e ? "因为 48 个输入都带噪声，更容易过拟合。" : "数据足够时，单个细尺度模型同样能学好。"}` : ""}` }));
+  },
+  draw(g, s) { const w = g.W - 46, A = g.axes({ x: 36, y: 26, w, h: 180, xd: [0, L + H], yd: [-3.6, 3.6], yt: [-2, 0, 2], xt: [0, 24, 48, 72], title: `一条测试序列，已用 ${s.i + 1} 个尺度` }), c = v => Math.max(-3.6, Math.min(3.6, v)), O = s.q.out[s.i]; g.line(s.q.s.map((v, i) => [A.X(i), A.Y(c(v))]), "ink", 1.3, [], .6); g.line([[A.X(L - .5), 26], [A.X(L - .5), 206]], "soft", 1.3, [5, 4]); const P = v => v.map((y, i) => [A.X(L + i), A.Y(c(y))]); const h = pool(s.q.s.slice(0, L), O.k); g.line(h.flatMap((v, i) => [[A.X(i * O.k), A.Y(c(v))], [A.X((i + 1) * O.k), A.Y(c(v))]]), "a", 2.2); g.line(P(O.c), "a", 1.8, [4, 3]); g.line(P(O.p), "b", 3); const M = Math.max(...s.q.out.map(o => o.e), s.q.one) * 1.15, B = g.axes({ x: 36, y: 254, w, h: 84, xd: [0, 6], yd: [0, M], title: "测试误差" }), b = w / 6; [...s.q.out.map(o => [`+每${o.k}步`, o.e]), ["只用原始", s.q.one]].forEach(([n, v], i) => { if (i > s.i && !(i === 5 && s.i === 4)) return; g.rect(B.X(i) + b * .2, B.Y(v), b * .6, B.Y(0) - B.Y(v), i === 5 ? "soft" : "b", i === s.i || i === 5 ? 1 : .5, 3); g.text(fmt(v, 2), B.X(i + .5), B.Y(v) - 8, { size: 11, align: "center" }); g.text(n, B.X(i + .5), 352, { size: g.W < 500 ? 10 : 12, align: "center", c: "soft" }); }); }
+});
+</script>
+</body>
+</html>

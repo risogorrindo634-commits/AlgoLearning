@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分辨率前缀</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="series.js"></script>
+<script>
+const { rng, fmt } = Demo, { ridge, apply, mse } = Series, N = 384, cache = {}, r0 = rng(2), base = Array.from({ length: N }, (_, i) => Math.sin(i / 96 * 6.283) + .35 * Math.sin(i / 12 * 6.283) + .3 * r0.n()), Hs = 6;
+/** 两种分辨率的数据：甲按 12 步重复；乙是会回归均值的缓慢波动。 */
+const gen = (r, k, L) => { if (k) { let v = r.n(); return Array.from({ length: L + Hs }, () => v = .8 * v + .6 * r.n()); } const p = Array.from({ length: 12 }, () => r.n()); return Array.from({ length: L + Hs }, (_, t) => p[t % 12] + .2 * r.n()); };
+Demo.mount({
+  title: "TTM：多分辨率采样与分辨率前缀",
+  lead: "上图把一条分钟级序列降采样成更粗的版本。下图比较：两种分辨率的数据混在一起训练时，告诉模型分辨率有没有用。",
+  legend: [["a", "降采样后的序列"], ["b", "一段 32 点历史覆盖的范围"]],
+  controls: [{ id: "L", label: "历史长度", min: 6, max: 36, step: 6, value: 12 }], height: 340, hold: 1700,
+  frames({ L }) {
+    const E = cache[L] ??= (() => { const r = rng(4), D = Array.from({ length: 800 }, (_, i) => gen(r, i % 2, L)), r2 = rng(66), T = Array.from({ length: 600 }, (_, i) => gen(r2, i % 2, L)), X = (d, i, p) => { const h = d.slice(0, L); return p ? i % 2 ? [...h.map(() => 0), ...h] : [...h, ...h.map(() => 0)] : h; }; return [0, 1].map(p => { const W = ridge(D.map((d, i) => X(d, i, p)), D.map(d => d.slice(L)), 1), P = T.map((d, i) => apply(W, X(d, i, p))); return [0, 1].map(k => mse(P.filter((_, i) => i % 2 === k), T.filter((_, i) => i % 2 === k).map(d => d.slice(L)))); }); })();
+    return [1, 2, 4, 8].map((f, i) => ({ f, E, say: `${f === 1 ? "原始分辨率，384 个点。32 点历史只覆盖不到半个大周期，模型看到的是短波动。" : `每 ${f} 点取平均，剩 ${N / f} 个点。同样 32 点的历史，现在覆盖 <b>${f} 倍</b>的时间${f >= 4 ? "，能看见完整的大周期，短波动则基本消失" : ""}。`}一条序列变成多条不同的训练样本，这是 TTM 最有效的数据增强。` })).concat({ f: 8, E, cmp: 1, hold: 4000, say: `混合训练，历史 ${L} 步。周期型数据：没有前缀误差 <b>${fmt(E[0][0], 3)}</b>，有前缀 <b>${fmt(E[1][0], 3)}</b>。回归型数据：${fmt(E[0][1], 3)} 对 <b>${fmt(E[1][1], 3)}</b>。${L < 12 ? "历史不足一个周期，周期型数据本身就没法预测，前缀也帮不上忙。" : L === 12 ? "历史太短，从波形里认不出是哪种数据，共用一套权重只能折中。" : "历史变长后，线性模型可以靠回看整周期部分弥补，差距缩小。"}` });
+  },
+  draw(g, s) { const w = g.W - 46, x = Array.from({ length: N / s.f }, (_, i) => { let q = 0; for (let j = 0; j < s.f; j++) q += base[i * s.f + j]; return q / s.f; }), A = g.axes({ x: 36, y: 26, w, h: 120, xd: [0, N], yd: [-2.2, 2.2], yt: [-2, 0, 2], xt: [0, 96, 192, 288, 384], title: `每 ${s.f} 分钟一个点` }); g.rect(A.X(0), 26, A.X(Math.min(N, 32 * s.f)) - A.X(0), 120, "b", .16, 4); g.line(x.map((v, i) => [A.X((i + .5) * s.f), A.Y(v)]), "a", s.f > 2 ? 2.4 : 1.4); if (s.f > 2) x.forEach((v, i) => g.dot(A.X((i + .5) * s.f), A.Y(v), "a", 3)); if (s.cmp) { const M = Math.max(...s.E.flat()); Series.bars(g, { x: 0, y: 188, w: g.W, title: "预测误差", label: 150, row: 28, max: M, rows: [["周期型，无前缀", s.E[0][0], "soft"], ["周期型，有前缀", s.E[1][0], "a"], ["回归型，无前缀", s.E[0][1], "soft"], ["回归型，有前缀", s.E[1][1], "a"]] }); } }
+});
+</script>
+</body>
+</html>

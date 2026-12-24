@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>不确定性要不要传下去</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, K = 48, S = 500, r = rng(31), paths = Array.from({ length: S }, () => { let v = 0; return Array.from({ length: K }, () => v += .5 * r.n()); }), q = (a, p) => a[Math.floor(p * (a.length - 1))], z = { 50: .674, 80: 1.282, 95: 1.96 };
+Demo.mount({
+  title: "把中位数写回去，不确定性就断了",
+  lead: "序列是随机游走，越远越难猜。灰线是 40 种可能的未来。比较两种多段预测方式给出的区间。",
+  legend: [["soft", "可能的未来"], ["b", "写回中位数后续写"], ["a", "未来视为缺失，状态继续滚动"]],
+  controls: [{ id: "h", label: "每段长度", min: 4, max: 24, step: 4, value: 8 }, { id: "p", label: "区间", value: "80", options: [["50", "50%"], ["80", "80%"], ["95", "95%"]] }], height: 370, hold: 900,
+  frames({ h, p }) { const n = K / h, W = Array.from({ length: K }, (_, t) => [z[p] * .5 * Math.sqrt(t % h + 1), z[p] * .5 * Math.sqrt(t + 1)]), cov = [0, 1].map(k => W.map((w, t) => paths.filter(x => Math.abs(x[t]) <= w[k]).length / S)); return Array.from({ length: Math.ceil(n) + 1 }, (_, i) => { const e = Math.min(K, i * h), m = k => cov[k].slice(0, e).reduce((a, b) => a + b, 0) / e; return { h, W, cov, e, p: +p, hold: e === K ? 4000 : undefined, say: !i ? "从 0 出发，每一步随机上下。中位数预测永远是 0，真正有信息的是区间有多宽。" : `已写出 ${e} 步。写回中位数：模型把上一段的预测当成事实，每段开头区间都<b>重新变窄</b>，平均覆盖率 <b>${fmt(m(0) * 100, 0)}%</b>。状态滚动：区间持续变宽，覆盖率 <b>${fmt(m(1) * 100, 0)}%</b>。${e === K ? `目标是 ${p}%。段越短，写回的次数越多，低估越严重。` : ""}` }; }); },
+  draw(g, s) { const w = g.W - 46, A = g.axes({ x: 36, y: 26, w, h: 200, xd: [0, K], yd: [-8, 8], yt: [-5, 0, 5], xt: [0, 12, 24, 36, 48], title: "预测区间" }), c = v => A.Y(Math.max(-8, Math.min(8, v))); paths.slice(0, 40).forEach(x => g.line([[A.X(0), c(0)], ...x.map((v, t) => [A.X(t + 1), c(v)])], "soft", 1, [], .25)); [[1, "a"], [0, "b"]].forEach(([k, col]) => { for (const g_ of [1, -1]) { const P = s.W.slice(0, s.e).map((v, t) => [A.X(t + 1), c(g_ * v[k])]); if (P.length) g.line(P, col, 2.6); } }); const B = g.axes({ x: 36, y: 268, w, h: 76, xd: [0, K], yd: [0, 1], yt: [0, .5, 1], title: "每一步的实际覆盖率（虚线为目标）" }); g.line([[36, B.Y(s.p / 100)], [36 + w, B.Y(s.p / 100)]], "ink", 1.3, [5, 4]); [[1, "a"], [0, "b"]].forEach(([k, col]) => { if (s.e) g.line(s.cov[k].slice(0, s.e).map((v, t) => [B.X(t + 1), B.Y(v)]), col, 2.4); }); }
+});
+</script>
+</body>
+</html>

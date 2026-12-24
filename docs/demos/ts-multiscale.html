@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多尺度分解</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, L = 96;
+const pool = x => Array.from({ length: x.length / 2 }, (_, i) => (x[2 * i] + x[2 * i + 1]) / 2), ma = (x, k) => x.map((_, i) => { let s = 0; for (let j = -((k - 1) / 2); j <= (k - 1) / 2; j++) s += x[Math.max(0, Math.min(x.length - 1, i + j))]; return s / k; });
+Demo.mount({
+  title: "TimeMixer：粗尺度看趋势，细尺度看波动",
+  lead: "模拟数据 = 平滑趋势 + 12 步一个周期的季节 + 噪声。真实趋势已知，所以能直接量出各尺度看得准不准。",
+  legend: [["a", "该尺度的序列"], ["b", "分解出的趋势"], ["ink", "真实趋势"], ["c", "季节项"]],
+  controls: [{ id: "noise", label: "噪声大小", min: 0, max: 1.5, step: .25, value: .75 }], height: 470, hold: 1700,
+  frames({ noise }) {
+    const r = rng(9), tr = Array.from({ length: L }, (_, i) => 1.5 * Math.sin(i / 96 * 5)), se = tr.map((_, i) => Math.sin(i / 12 * 6.283)); let x = tr.map((v, i) => v + se[i] + noise * r.n()), t = tr, sea = se; const S = [];
+    for (let m = 0; m < 4; m++) { const T = ma(x, 5); S.push({ x, t, T, s: x.map((v, i) => v - T[i]), err: Math.sqrt(T.reduce((q, v, i) => q + (v - t[i]) ** 2, 0) / T.length), amp: Math.sqrt(sea.reduce((q, v) => q + v * v, 0) / sea.length) }); x = pool(x); t = pool(t); sea = pool(sea); }
+    return [{ S, n: 1, say: "原始尺度，96 步。周期清楚可见，长期走向被噪声和周期遮住。" }, { S, n: 4, say: `每次把相邻两点取平均，得到 48、24、12 步的版本。周期部分的强度依次为 ${S.map(v => fmt(v.amp)).join("、")}（均方根）：最粗的尺度上，周期几乎被平均掉。` }, { S, n: 4, trend: 1, say: `用 5 步移动平均提取趋势。与真实趋势的误差从细到粗为 <b>${S.map(v => fmt(v.err)).join("、")}</b>。${S[3].err < S[0].err ? "粗尺度更干净，所以让粗的指导细的。" : ""}` }, { S, n: 4, season: 1, hold: 2500, say: "剩余部分是季节项。细尺度保留了完整的波形，粗尺度几乎只剩零头，所以季节信息从细往粗传。两个相反的箭头，就是 PDM 的设计。" }];
+  },
+  draw(g, s) { const w = g.W - 70; s.S.slice(0, s.n).forEach((v, m) => { const A = g.axes({ x: 34, y: 28 + m * 112, w, h: 72, xd: [0, 1], yd: [-4, 4], yt: [-3, 0, 3], title: `尺度 ${m}：${v.x.length} 步${s.trend ? `，趋势误差 ${fmt(v.err)}` : ""}` }), P = y => y.map((q, i) => [A.X((i + .5) / y.length), A.Y(Math.max(-4, Math.min(4, q)))]); if (s.season) g.line(P(v.s), "c", 2); else g.line(P(v.x), "a", s.trend ? 1.2 : 2, [], s.trend ? .5 : 1); if (s.trend) { g.line(P(v.t), "ink", 1.5, [5, 4]); g.line(P(v.T), "b", 2.5); } if (m && (s.trend || s.season)) { const x = g.W - 18, y = 28 + m * 112; s.trend ? g.arrow(x, y + 20, x, y - 50, "b", 2.5) : g.arrow(x, y - 50, x, y + 20, "c", 2.5); } }); }
+});
+</script>
+</body>
+</html>

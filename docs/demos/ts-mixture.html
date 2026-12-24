@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>混合分布输出</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, N = 400, kinds = { zero: ["大量零值的计数", r => r.u() < .45 ? .12 * Math.abs(r.n()) : 4 + 1.6 * r.n()], skew: ["右偏的金额", r => Math.exp(.6 * r.n() + .9)], two: ["工作日与周末两种水平", r => r.u() < .7 ? 7 + .7 * r.n() : 2.5 + .6 * r.n()] }, pdf = (x, m, s) => Math.exp(-((x - m) ** 2) / 2 / s / s) / s / 2.5066;
+Demo.mount({
+  title: "混合分布：一个形状不够，就用几个加权",
+  lead: "柱子是 400 个真实观测。用 k 个正态分量去拟合，每一步让似然升高。Moirai 的分量类型更多，原理相同。",
+  legend: [["a", "观测直方图"], ["b", "混合后的密度"], ["c", "各分量"]],
+  controls: [{ id: "kind", label: "数据", value: "zero", options: Object.entries(kinds).map(([k, v]) => [k, v[0]]) }, { id: "k", label: "分量数", min: 1, max: 4, step: 1, value: 2 }], height: 310, hold: 450,
+  frames({ kind, k }) {
+    const r = rng(7), y = Array.from({ length: N }, () => kinds[kind][1](r)), s = [...y].sort((a, b) => a - b); let C = Array.from({ length: k }, (_, i) => ({ w: 1 / k, m: s[Math.floor((i + .5) / k * N)], s: 1.5 })); const out = [], nll = C => -y.reduce((q, v) => q + Math.log(C.reduce((a, c) => a + c.w * pdf(v, c.m, c.s), 0) + 1e-12), 0) / N;
+    for (let t = 0; t <= 24; t++) { if (t < 8 || t % 4 === 0) out.push({ y, C, t, say: `第 ${t} 步，平均负对数似然 <b>${fmt(nll(C), 3)}</b>。${C.map((c, i) => `分量 ${i + 1}：权重 ${fmt(c.w)}，中心 ${fmt(c.m, 1)}，宽 ${fmt(c.s)}`).join("；")}。` }); const R = y.map(v => { const p = C.map(c => c.w * pdf(v, c.m, c.s) + 1e-300), q = p.reduce((a, b) => a + b); return p.map(a => a / q); }); C = C.map((_, i) => { const n = R.reduce((a, q) => a + q[i], 0) + 1e-9, m = R.reduce((a, q, j) => a + q[i] * y[j], 0) / n; return { w: n / N, m, s: Math.max(.08, Math.sqrt(R.reduce((a, q, j) => a + q[i] * (y[j] - m) ** 2, 0) / n)) }; }); }
+    const e = out.at(-1); e.hold = 3500; e.say += k === 1 ? "<b>一个正态只能给出一个宽宽的钟形</b>，把最多的概率放在几乎没有数据的地方。" : kind === "zero" ? "一个很窄的分量专门负责零值，其余分量负责非零部分。" : kind === "skew" ? "用几个对称的分量去拼右偏分布，尾部总是拼不准，所以 Moirai 直接提供对数正态分量。" : "两个分量各自找到了一种水平。"; return out;
+  },
+  draw(g, s) { const B = 40, X1 = 10, h = Array(B).fill(0); s.y.forEach(v => { const i = Math.floor(v / X1 * B); if (i >= 0 && i < B) h[i] += B / X1 / N; }); const R = Array.from({ length: 241 }, (_, i) => -.4 + i * (X1 + .4) / 240), mix = R.map(x => s.C.reduce((a, c) => a + c.w * pdf(x, c.m, c.s), 0)), top = Math.max(...h) * 1.15, A = g.axes({ x: 36, y: 26, w: g.W - 46, h: 250, xd: [-.4, X1], yd: [0, top], xt: [0, 2, 4, 6, 8, 10], yt: [0, +(top / 2).toPrecision(1)], title: "概率密度" }), c = v => Math.min(top, v); h.forEach((v, i) => g.rect(A.X(i * X1 / B) + 1, A.Y(v), A.X(X1 / B) - A.X(0) - 2, A.Y(0) - A.Y(v), "a", .45, 2)); g.line(R.map((x, i) => [A.X(x), A.Y(c(mix[i]))]), "b", 2.8); s.C.forEach(q => g.line(R.map(x => [A.X(x), A.Y(c(q.w * pdf(x, q.m, q.s)))]), "c", 1.8, [5, 3])); }
+});
+</script>
+</body>
+</html>

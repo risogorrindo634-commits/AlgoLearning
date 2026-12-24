@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多变量注意力的三种做法</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo;
+Demo.mount({
+  title: "多变量序列：谁能看见谁",
+  lead: "3 个变量、每个 4 段，共 12 个 Token。格子（行看列）亮起，表示这一层可以直接取到信息。",
+  legend: [["a", "同一变量"], ["b", "不同变量"]],
+  controls: [{ id: "mode", label: "做法", value: "any", options: [["any", "Moirai：全部展平"], ["axis", "Toto、Chronos-2：分轴交替"], ["ci", "PatchTST：通道独立"]] }, { id: "du", label: "偏置 u(同)−u(异)", min: -3, max: 3, step: .5, value: 1 }], height: W => Math.min(W - 60, 360) + 60, hold: 2000,
+  frames({ mode, du }) {
+    const M = 3, N = 4, big = (m, n) => mode === "any" ? (m * n) ** 2 : mode === "axis" ? m * n * n + n * m * m : m * n * n, B = { mode, M, N }, cost = `按 346 个指标、12 周计算，每次要算约 <b>${(big(346, 12) / 1e4).toLocaleString("zh-CN", { maximumFractionDigits: 0 })} 万</b>个分数。`;
+    if (mode === "ci") return [{ ...B, f: (a, b) => a.v === b.v ? .8 : 0, say: `通道独立：每个变量只看自己，堆多少层都看不到别人。${cost}` }];
+    if (mode === "axis") return [{ ...B, f: (a, b) => a.v === b.v ? .8 : 0, say: "第 1 步，时间注意力：每个变量在自己内部看各个时间段。" }, { ...B, f: (a, b) => a.t === b.t ? .8 : 0, say: "第 2 步，变量注意力：同一时间段内，变量之间互看。" }, { ...B, f: () => .35, hold: 2500, say: `两步合起来，任意格子之间都有通路，但要经过中转。例如变量 A 第 1 段，先传到 A 第 3 段，再传到 B 第 3 段。${cost}` }];
+    const e = Math.exp(du), same = N * e, other = (M - 1) * N; return [{ ...B, f: () => .5, say: `全部展平：12 个 Token 互相可见，一步就能看到“别的变量、别的时间”。${cost}` }, { ...B, f: (a, b) => a.v === b.v ? Math.min(1, .25 + .25 * e) * .9 : Math.min(.9, .5 / Math.max(e, .55)), hold: 2500, say: `只加两个可学习的偏置来区分“自己”和“别人”。内容分数相同时，同变量的总权重为 <b>${fmt(same / (same + other) * 100, 0)}%</b>。差值趋于正无穷就退化成通道独立，等于 0 则完全不区分。` }];
+  },
+  draw(g, s) { const n = s.M * s.N, c = Math.min(g.W - 60, 360) / n, tok = i => ({ v: Math.floor(i / s.N), t: i % s.N }), L = i => "ABC"[tok(i).v] + (tok(i).t + 1); for (let i = 0; i < n; i++) { g.text(L(i), 44, 40 + c * (i + .5), { align: "right", size: 12, c: "soft" }); g.text(L(i), 50 + c * (i + .5), 26, { align: "center", size: 12, c: "soft" }); for (let j = 0; j < n; j++) { const a = tok(i), b = tok(j), v = s.f(a, b); g.rect(50 + j * c, 40 + i * c, c - 2, c - 2, "shade", 1, 3); if (v) g.rect(50 + j * c, 40 + i * c, c - 2, c - 2, a.v === b.v ? "a" : "b", v, 3); } } for (let k = 1; k < s.M; k++) { g.line([[50, 39 + c * k * s.N], [50 + c * n, 39 + c * k * s.N]], "ink", 1.5); g.line([[49 + c * k * s.N, 40], [49 + c * k * s.N, 40 + c * n]], "ink", 1.5); } }
+});
+</script>
+</body>
+</html>

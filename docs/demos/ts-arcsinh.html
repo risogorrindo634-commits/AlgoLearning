@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>arcsinh 缩放</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, r = rng(8), x = Array.from({ length: 60 }, (_, i) => Math.max(0, 5 + 3 * Math.sin(i / 4) + r.n()));
+Demo.mount({
+  title: "Toto：一个尖峰怎样毁掉归一化",
+  lead: "监控指标平时在个位数波动，第 40 点出现尖峰。比较三种缩放之后，模型还能不能看见平时的波动。",
+  legend: [["a", "缩放后的数值"], ["b", "尖峰"]],
+  controls: [{ id: "p", label: "尖峰高度 10 的几次方", min: 1, max: 6, step: 1, value: 4 }], height: 420, hold: 1800,
+  frames({ p }) { const y = x.map((v, i) => i === 40 ? 10 ** p : v), z = (a) => { const m = a.reduce((s, v) => s + v) / 60, d = Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / 60); return a.map(v => (v - m) / d); }, h = y.slice(0, 40), m = h.reduce((s, v) => s + v) / 40, d = Math.sqrt(h.reduce((s, v) => s + (v - m) ** 2, 0) / 40), S = [["整段标准化（用到了未来）", z(y)], ["只用尖峰之前的统计量", y.map(v => (v - m) / d)], ["再取 arcsinh", y.map(v => Math.asinh((v - m) / d))]], sd = a => { const b = a.filter((_, i) => i !== 40), m = b.reduce((s, v) => s + v) / 59; return Math.sqrt(b.reduce((s, v) => s + (v - m) ** 2, 0) / 59); }; return S.map((_, k) => ({ S, n: k + 1, say: k === 0 ? `尖峰高 ${(10 ** p).toLocaleString()}。它撑大了标准差，平时波动的幅度只剩 <b>${fmt(sd(S[0][1]), 4)}</b>，几乎是一条直线。而且尖峰之前的点也被未来的尖峰压扁，这是信息泄漏。` : k === 1 ? `只用过去的统计量：平时波动保持 <b>${fmt(sd(S[1][1]))}</b>，不受未来影响。但尖峰变成 ${Math.round(S[1][1][40]).toLocaleString()}，会让梯度爆掉。` : `arcsinh：平时波动为 <b>${fmt(sd(S[2][1]))}</b>，尖峰只有 <b>${fmt(S[2][1][40], 1)}</b>。小值近似不变，大值按对数压缩，还能精确还原。`, hold: k === 2 ? 3000 : 1800 })); },
+  draw(g, s) { const w = g.W - 60; s.S.slice(0, s.n).forEach(([t, v], k) => { const M = Math.max(...v) * 1.05, lo = Math.min(-2, ...v), A = g.axes({ x: 52, y: 28 + k * 135, w, h: 90, xd: [0, 59], yd: [lo, M], yt: [0, M > 1000 ? Math.round(M / 1.05) : +fmt(M / 1.05, 1)], title: t }); g.line(v.map((q, i) => [A.X(i), A.Y(q)]), "a", 2); g.dot(A.X(40), A.Y(v[40]), "b", 5); }); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>噪声日程：一百步都花在哪里</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, cos = u => Math.cos(u * Math.PI / 2) ** 2;
+Demo.mount({
+  title: "余弦日程与线性日程",
+  lead: "左图是每一步还剩多少信号。右图是只看加噪块时能恢复多少信息，按难度把所有步数分成五档。",
+  legend: [["a", "剩余信号比例"], ["c", "被抽到的步"], ["b", "几乎全是噪声的步"]],
+  controls: [{ id: "how", label: "日程", value: "cos", options: [["cos", "余弦"], ["lin", "线性"]] }, { id: "T", label: "总步数 T", min: 100, max: 1250, step: 50, value: 1000 }, { id: "n", label: "每条序列几块", min: 4, max: 24, step: 4, value: 12 }], height: 330, hold: 500,
+  frames({ how, T, n }) {
+    let p = 1; const ab = Array.from({ length: T + 1 }, (_, i) => { if (how === "cos") return cos(i / T); if (i) p *= 1 - (1e-4 + (.02 - 1e-4) * (i - 1) / (T - 1)); return p; }), B = [0, 0, 0, 0, 0]; for (let i = 1; i <= T; i++) B[Math.min(4, Math.floor((1 - ab[i]) * 5))]++; const F = B.map(v => v / T), r = rng(8), out = [];
+    for (let k = 0; k < 8; k++) { const S = Array.from({ length: n }, () => 1 + Math.floor(r.u() * T)), z = S.filter(s => ab[s] < .05).length; out.push({ ab, F, S, T, say: `第 ${k + 1} 条序列抽到的 ${n} 个噪声步：其中 <b>${z}</b> 块的信号不到 5%，只能靠过去来猜。` }); }
+    const d = ab.slice(1).filter(v => v < .05).length / T; out.push({ ...out[7], hold: 3200, say: `信号低于 5% 的步占 <b>${fmt(d * 100, 0)}%</b>，各档难度的占比最小 ${fmt(Math.min(...F) * 100, 0)}%、最大 ${fmt(Math.max(...F) * 100, 0)}%。${how === "cos" ? "余弦日程两端平缓、中间匀速，各种难度都练得到。" : d > .3 ? "线性日程大量步数已是纯噪声，退化成普通自回归。" : d < .02 ? "步数太少时，线性日程加的噪声不够，最难的题一道也没有。" : "线性日程的难度分布取决于总步数，换 T 就要重调。"}` }); return out;
+  },
+  draw(g, s) {
+    const wide = g.W > 560, w = wide ? g.W * .5 - 50 : g.W - 60, h = wide ? 240 : 130, A = g.axes({ x: 40, y: 28, w, h, xd: [0, s.T], yd: [0, 1], xt: [0, s.T / 2, s.T], yt: [0, .5, 1], title: "剩余信号比例" }), P = []; for (let i = 0; i <= 100; i++) { const k = Math.round(i / 100 * s.T); P.push([A.X(k), A.Y(s.ab[k])]); } g.line(P, "a", 2.4); s.S.forEach(k => g.dot(A.X(k), A.Y(s.ab[k]), s.ab[k] < .05 ? "b" : "c", 4.5));
+    const x = wide ? g.W * .5 + 50 : 40, y = wide ? 28 : 206, W = wide ? g.W * .5 - 70 : g.W - 60, H = wide ? 240 : 88; g.text("各档难度占全部步数的比例", x, y - 16, { bold: true, size: 12 }); const m = Math.max(...s.F, .3) * 1.12, c = W / 5; s.F.forEach((v, i) => { const e = H * v / m; g.rect(x + i * c + 4, y + H - e, c - 8, e, i === 4 ? "b" : "a", 1, 3); g.text(fmt(v * 100, 0) + "%", x + (i + .5) * c, y + H - e - 8, { size: 11, align: "center" }); g.text(["很易", "较易", "中等", "较难", "很难"][i], x + (i + .5) * c, y + H + 13, { size: 11, align: "center", c: "soft" }); });
+  }
+});
+</script>
+</body>
+</html>

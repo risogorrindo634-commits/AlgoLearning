@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>可靠性图：说 80% 的时候，真的有 80% 吗</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, N = 20000, sg = v => 1 / (1 + Math.exp(-v));
+Demo.mount({
+  title: "可靠性图：说 80% 的时候，真的有 80% 吗", lead: "把用户按预测概率分成 10 组，横轴是平均预测，纵轴是实际流失比例。落在对角线上就是校准的。播放时温度从 1 逐步调到最佳值。",
+  legend: [["a", "各组用户"], ["b", "与对角线的差距"], ["soft", "完全校准"]],
+  controls: [{ id: "k", label: "过度自信倍数", min: .4, max: 5, step: .2, value: 3 }, { id: "b", label: "整体偏移", min: -2, max: 2, step: .5, value: 0 }], height: 340, hold: 900,
+  frames({ k, b }) {
+    const q = rng(1), D = [...Array(N)].map(() => { const z = 1.3 * q.n() - .5; return { z: z * k + b, y: q.u() < sg(z) ? 1 : 0 }; }), nll = T => D.reduce((s, d) => { const m = d.z / T; return s + Math.log(1 + Math.exp(-Math.abs(m))) + Math.max(m, 0) - d.y * m; }, 0) / N; let a = Math.log(.1), c = Math.log(20); for (let i = 0; i < 40; i++) { const u = a + (c - a) * .382, v = a + (c - a) * .618; nll(Math.exp(u)) < nll(Math.exp(v)) ? c = v : a = u; } const T = Math.exp((a + c) / 2), o = D.sort((u, v) => u.z - v.z);
+    return [0, .25, .5, .75, 1].map((s, i) => { const t = Math.exp(s * Math.log(T)), G = [...Array(10)].map((_, j) => { const v = o.slice(j * N / 10, (j + 1) * N / 10); return [v.reduce((x, d) => x + sg(d.z / t), 0) / v.length, v.reduce((x, d) => x + d.y, 0) / v.length]; }), e = G.reduce((x, g) => x + Math.abs(g[0] - g[1]), 0) / 10; return { G, hold: i === 4 ? 4500 : undefined, say: `温度 <b>${fmt(t)}</b>：平均差距 ECE <b>${fmt(e, 3)}</b>，对数损失 ${fmt(nll(t), 3)}。${i === 0 && k > 1.2 ? "最低的几组说得太低，最高的几组说得太高，这是典型的过度自信。" : i === 4 ? (Math.abs(b) >= .5 ? "温度只能把分数往 0 收缩，修不了整体偏高或偏低，还需要再加一个平移，也就是 Platt 缩放。" : "所有分数除以同一个数，排序没有变化，AUC 也完全不变。") : ""}` }; });
+  },
+  draw(g, s, p, t) { const w = Math.min(g.W - 60, 420), A = g.axes({ x: (g.W - w) / 2 + 14, y: 24, w, h: 268, xd: [0, 1], yd: [0, 1], xt: [0, .25, .5, .75], yt: [0, .25, .5, .75, 1], title: "实际流失比例", xl: "平均预测概率" }); g.line([[A.X(0), A.Y(0)], [A.X(1), A.Y(1)]], "soft", 1.5, [5, 4]); const P = s.G.map((v, i) => [Demo.lerp(p.G[i][0], v[0], t), v[1]]); P.forEach(v => g.line([[A.X(v[0]), A.Y(v[1])], [A.X(v[0]), A.Y(v[0])]], "b", 3, [], .7)); g.line(P.map(v => [A.X(v[0]), A.Y(v[1])]), "a", 2); P.forEach(v => g.dot(A.X(v[0]), A.Y(v[1]), "a", 6)); }
+});
+</script>
+</body>
+</html>

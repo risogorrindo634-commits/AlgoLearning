@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数一数：第几大的误差当作半径</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo;
+Demo.mount({
+  title: "数一数：第几大的误差当作半径", lead: "模型训练好之后，用一批没见过的样本量误差，从小到大排好，取靠后的那一个当作区间半径。再看新样本有多少落在里面。",
+  legend: [["a", "校准样本的误差"], ["b", "选中的半径"], ["c", "新样本落在区间内"]],
+  controls: [{ id: "n", label: "校准样本数", min: 5, max: 200, step: 5, value: 20 }, { id: "a", label: "允许出错 %", min: 5, max: 50, step: 5, value: 10 }, { id: "d", label: "误差的分布", options: [["n", "正态"], ["h", "重尾"], ["u", "均匀"]], value: "h" }], height: 330, hold: 1800,
+  frames({ n, a, d }) {
+    const q = rng(12), dr = { n: () => Math.abs(q.n()), h: () => Math.abs(q.n()) / Math.sqrt(Math.max(.02, (q.n() ** 2 + q.n() ** 2 + q.n() ** 2) / 3)), u: () => q.u() * 2 }[d], k = Math.ceil((n + 1) * (1 - a / 100)), P = [...Array(20000)].map(dr), one = () => { const s = [...Array(n)].map(dr).sort((x, y) => x - y); return { s, r: k > n ? Infinity : s[k - 1] }; }, cov = r => P.filter(e => e <= r).length / P.length, C = [], F = [], f = one(), c0 = cov(f.r), nw = [...Array(40)].map(dr), pc = v => fmt(v * 100, 1) + "%"; C.push(c0);
+    F.push({ s: f.s, r: null, nw: [], C: [], a, say: `校准集 <b>${n}</b> 个样本的误差，已排好序。` }, { s: f.s, r: f.r, k, nw: [], C: [], a, say: k > n ? `要取第 ${k} 小的误差，但只有 ${n} 个样本。<b>样本太少，只能给出无穷宽的区间</b>。` : `取第 ⌈${n + 1} × ${fmt(1 - a / 100)}⌉ = <b>${k}</b> 小的误差作为半径：${fmt(f.r)}。` }, { s: f.s, r: f.r, k, nw, C: [], a, say: `拿新样本检验，这一次的覆盖率是 <b>${pc(c0)}</b>。单次会高一点或低一点。` });
+    while (C.length < 500) C.push(cov(one().r)); F.push({ s: f.s, r: f.r, k, nw, C, a, hold: 4500, say: `换 500 份校准集重复，覆盖率平均 <b>${pc(C.reduce((x, y) => x + y, 0) / 500)}</b>，目标是 ${100 - a}%。不管误差服从什么分布，这个平均都有保证。` }); return F;
+  },
+  draw(g, s) { const m = Math.min(6, Math.max(...s.s) * 1.08), A = g.axes({ x: 16, y: 24, w: g.W - 30, h: 90, xd: [0, m], yd: [0, 1], xt: [0, 1, 2, 3, 4, 5].filter(v => v <= m), title: "误差的大小" }), X = v => A.X(Math.min(m, v)); s.s.forEach((v, i) => g.dot(X(v), 92 - (i * 7 % 5) * 9, i === s.k - 1 && s.r !== null ? "b" : "a", i === s.k - 1 && s.r !== null ? 7 : 4, .8)); if (s.r !== null && isFinite(s.r)) g.line([[X(s.r), 24], [X(s.r), 170]], "b", 2, [4, 4]); s.nw.forEach((v, i) => g.dot(X(v), 142 + (i * 7 % 4) * 7, v <= s.r ? "c" : "soft", 3.5, .8)); if (s.C.length) { const H = Array(25).fill(0); s.C.forEach(c => { const k = Math.floor((c - .5) / .5 * 25); H[Math.max(0, Math.min(24, k))]++; }); const B = g.axes({ x: 16, y: 208, w: g.W - 30, h: 84, xd: [.5, 1], yd: [0, Math.max(...H)], xt: [.5, .6, .7, .8, .9, 1], title: "500 次的覆盖率", xl: "" }), w = B.w / 25; H.forEach((v, i) => v && g.rect(B.x + i * w, B.Y(v), w - 1, B.Y(0) - B.Y(v), "a", .6, 1)); g.line([[B.X(1 - s.a / 100), B.y], [B.X(1 - s.a / 100), B.y + B.h]], "ink", 1.5, [5, 4]); } }
+});
+</script>
+</body>
+</html>

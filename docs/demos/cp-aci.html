@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>漏了就放宽，中了就收紧</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, T = 1200;
+Demo.mount({
+  title: "漏了就放宽，中了就收紧", lead: "每天给一个 90% 区间，第二天看到答案。第 400 到 800 天，波动突然变大。比较固定做法和会自我调整的做法。",
+  legend: [["b", "固定做法"], ["a", "自适应"], ["ink", "目标 90%"]],
+  controls: [{ id: "g", label: "调整步长", options: [["0.002", "0.002"], ["0.005", "0.005"], ["0.02", "0.02"], ["0.1", "0.1"]], value: "0.02" }, { id: "j", label: "波动放大倍数", min: 1, max: 5, step: .5, value: 3 }], height: 380, hold: 700,
+  frames({ g, j }) {
+    g = +g; const q = rng(14), H = 300, e = [...Array(T + H)].map((_, t) => Math.abs(q.n()) * (t - H >= 400 && t - H < 800 ? j : 1)), run = G => { let a = .1; const M = [], R = [], A = []; for (let t = 0; t < T; t++) { const w = e.slice(t, t + H).sort((x, y) => x - y), r = a <= 0 ? Infinity : a >= 1 ? 0 : w[Math.min(H - 1, Math.ceil(H * (1 - a)) - 1)], m = e[t + H] > r ? 1 : 0; M.push(m); R.push(r); A.push(a); a += G * (.1 - m); } return { M, R, A }; }, F0 = run(0), F1 = run(g), ro = M => { const o = []; let s = 0; for (let t = 0; t < T; t++) { s += M[t]; if (t >= 100) s -= M[t - 100]; o.push(1 - s / Math.min(100, t + 1)); } return o; }, c0 = ro(F0.M), c1 = ro(F1.M), F = [], pc = v => fmt(v * 100, 0) + "%", av = M => 1 - M.reduce((a, b) => a + b, 0) / T;
+    for (let k = 1; k <= 12; k++) { const t = k * 100 - 1, inf = F1.R.filter(r => !isFinite(r)).length; F.push({ e: e.slice(H), R0: F0.R, R1: F1.R, c0, c1, t, hold: k === 12 ? 5000 : undefined, say: k < 12 ? `第 ${t + 1} 天，最近 100 天的覆盖率：固定 <b>${pc(c0[t])}</b>，自适应 <b>${pc(c1[t])}</b>。${t > 400 && t < 600 && j > 1 ? "波动刚变大，旧误差还占多数，固定做法反应迟钝。" : ""}` : `全程覆盖率：固定 ${pc(av(F0.M))}，自适应 <b>${pc(av(F1.M))}</b>；最差的 100 天：固定 ${pc(Math.min(...c0.slice(99)))}，自适应 <b>${pc(Math.min(...c1.slice(99)))}</b>。自适应有 ${inf} 天给出无穷宽的区间${g >= .1 ? "，步长太大时会来回猛摆" : ""}。` }); } return F;
+  },
+  draw(g, s) { const m = 10, A = g.axes({ x: 40, y: 22, w: g.W - 54, h: 160, xd: [0, T], yd: [0, m], yt: [0, 5, 10], title: "每天的误差与区间半径" }), B = g.axes({ x: 40, y: 226, w: g.W - 54, h: 120, xd: [0, T], yd: [.4, 1], yt: [.5, .7, .9], xt: [0, 400, 800], title: "最近 100 天的覆盖率", xl: "天" }), st = Math.max(1, Math.floor(T / 400)); g.rect(A.X(400), A.y, A.X(400) - A.X(0), A.h, "shade", .8); const pts = (v, C, lo, hi, a = 0) => v.slice(a, s.t + 1).map((y, i) => [C.X(i + a), C.Y(Math.max(lo, Math.min(hi, y)))]).filter((_, i) => i % st === 0); for (let t = 0; t <= s.t; t += st) g.rect(A.X(t), A.Y(Math.min(m, s.e[t])), 1, A.Y(0) - A.Y(Math.min(m, s.e[t])), "soft", .45); g.line(pts(s.R0, A, 0, m), "b", 2); g.line(pts(s.R1, A, 0, m), "a", 2); g.line([[B.X(0), B.Y(.9)], [B.X(T), B.Y(.9)]], "ink", 1.5, [5, 4]); if (s.t > 99) { g.line(pts(s.c0, B, .4, 1, 99), "b", 2.5); g.line(pts(s.c1, B, .4, 1, 99), "a", 2.5); } }
+});
+</script>
+</body>
+</html>

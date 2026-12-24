@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>把同一条序列的两个裁剪拉到一起</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, n = 8;
+Demo.mount({
+  title: "把同一条序列的两个裁剪拉到一起", lead: "8 条序列，每条裁剪出两个版本，各得到一个向量（圆上的点）。训练让同色的两点靠近，让不同色的点分开。",
+  legend: [["a", "同一条序列（对角线）"], ["b", "不同序列"]],
+  controls: [{ id: "t", label: "温度", min: .05, max: 1, step: .05, value: .1 }, { id: "s", label: "裁剪造成的偏差", min: 0, max: 1.5, step: .1, value: .6 }], height: 300, hold: 900,
+  frames({ t, s }) {
+    const q = rng(7), c = [...Array(n)].map(() => 6.28 * q.u()), A = c.map(v => v + s * q.n()), B = c.map(v => v + s * q.n()), F = [], T = [0, 5, 15, 40, 100, 300, 1000]; let k = 0;
+    for (let e = 0; e <= 1000; e++) {
+      const S = A.map(a => B.map(b => Math.cos(a - b))), P = S.map(r => { const m = Math.max(...r), z = r.map(v => Math.exp((v - m) / t)), Z = z.reduce((x, y) => x + y, 0); return z.map(v => v / Z); });
+      if (e === T[k]) { const l = P.reduce((x, r, i) => x - Math.log(Math.max(r[i], 1e-9)), 0) / n, ok = S.filter((r, i) => r[i] === Math.max(...r)).length, near = Math.min(...S.flatMap((r, i) => r.filter((_, j) => j !== i).map(v => 1 - v))); F.push({ A: [...A], B: [...B], P, say: `第 ${e} 步：损失 <b>${fmt(l)}</b>，8 条里认对 <b>${ok}</b> 条。${e === 0 ? `瞎猜的损失是 ${fmt(Math.log(n))}。` : e === 1000 ? "没有任何类别标签，只靠“是不是同一条”就把向量摊开了。" : ""}` }); k++; }
+      const lr = .05 * Math.min(1, t * 3), ga = A.map((a, i) => B.reduce((x, b, j) => x + (P[i][j] - (i === j)) * -Math.sin(a - b), 0) / t), gb = B.map((b, j) => A.reduce((x, a, i) => x + (P[i][j] - (i === j)) * Math.sin(a - b), 0) / t); A.forEach((_, i) => A[i] -= lr * Math.max(-3, Math.min(3, ga[i]))); B.forEach((_, i) => B[i] -= lr * Math.max(-3, Math.min(3, gb[i])));
+    } return F;
+  },
+  draw(g, s, p, k) { const W = g.W, R = Math.min(110, W * .21), cx = R + 18, cy = 150, m = Math.min(26, (W - 2 * R - 70) / n), x0 = 2 * R + 60; g.text("向量空间", cx, 16, { align: "center", bold: true }); g.line([...Array(61)].map((_, i) => [cx + R * Math.cos(i * Math.PI / 30), cy + R * Math.sin(i * Math.PI / 30)]), "line", 1.5); const pt = a => [cx + R * Math.cos(a), cy + R * Math.sin(a)]; s.A.forEach((a, i) => { const u = pt(Demo.lerp(p.A[i], a, k)), v = pt(Demo.lerp(p.B[i], s.B[i], k)); g.line([u, v], "a", 1.5); g.dot(...u, "a", 6); g.dot(...v, "c", 6); g.text(String(i + 1), cx + (u[0] - cx) * .84, cy + (u[1] - cy) * .84, { size: 11, align: "center" }); }); g.text("认成谁的概率", x0, 16, { bold: true }); s.P.forEach((r, i) => r.forEach((v, j) => { const y0 = 150 - n * m / 2; g.rect(x0 + j * m, y0 + i * m, m - 2, m - 2, "shade", 1, 2); g.rect(x0 + j * m, y0 + i * m, m - 2, m - 2, i === j ? "a" : "b", v, 2); })); }
+});
+</script>
+</body>
+</html>

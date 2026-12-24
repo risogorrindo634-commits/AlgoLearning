@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>跷跷板：一头升，一头降</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo;
+Demo.mount({
+  title: "跷跷板：一头升，一头降", lead: "两个任务共用参数时，调损失权重只能沿曲线滑动。每个任务能多占一点自己的参数，整条曲线就往左下移。",
+  legend: [["a", "完全共享"], ["c", "有专属参数"], ["ink", "各自单独训练"]],
+  controls: [{ id: "g", label: "任务冲突程度", min: 0, max: 1, step: .1, value: .6 }, { id: "o", label: "专属参数的比例", min: 0, max: 1, step: .1, value: .5 }, { id: "n", label: "单独训练的额外误差", min: 0, max: .5, step: .05, value: .25 }], height: 330, hold: 700,
+  frames({ g, o, n }) { const pt = (w, q) => { const d = g * (1 - q), e = n * q * .5, b = .1; return [b + e + d * (1 - w) ** 2, b + e + d * w ** 2]; }, F = []; for (let i = 0; i <= 10; i++) { const w = i / 10, a = pt(w, 0), c = pt(w, o), s = .1 + n, win = p => p[0] < s && p[1] < s; F.push({ a, c, s, A: [...Array(41)].map((_, j) => pt(j / 40, 0)), C: [...Array(41)].map((_, j) => pt(j / 40, o)), hold: i === 5 ? 2600 : undefined, say: `任务一的权重 <b>${fmt(w, 1)}</b>。完全共享：误差 ${fmt(a[0])} / ${fmt(a[1])}；有专属参数：<b>${fmt(c[0])} / ${fmt(c[1])}</b>；单独训练都是 ${fmt(s)}。${win(c) && win(a) ? "两种共享都让两个任务同时受益。" : win(c) ? "只有带专属参数的结构<b>两头都赢</b>。" : win(a) ? "只有完全共享两头都赢。" : "此处总有一个任务不如单独训练。"}` }); } return F; },
+  draw(g, s, p, t) { const A = g.axes({ x: 44, y: 24, w: g.W - 60, h: 258, xd: [0, 1.2], yd: [0, 1.2], xt: [0, .4, .8], yt: [0, .4, .8, 1.2], title: "任务二的误差", xl: "任务一的误差" }); g.rect(A.X(0), A.Y(s.s), A.X(s.s) - A.X(0), A.Y(0) - A.Y(s.s), "c", .1); g.text("都比单独训练好", A.X(0) + 6, A.Y(0) - 10, { size: 11, c: "soft" }); [["A", "a", "a"], ["C", "c", "c"]].forEach(([K, c, k]) => { g.line(s[K].map(v => [A.X(v[0]), A.Y(v[1])]), c, 2.5); g.dot(A.X(Demo.lerp(p[k][0], s[k][0], t)), A.Y(Demo.lerp(p[k][1], s[k][1], t)), c, 7); }); g.dot(A.X(s.s), A.Y(s.s), "ink", 6); }
+});
+</script>
+</body>
+</html>

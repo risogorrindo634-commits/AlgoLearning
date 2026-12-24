@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>两张保险：一个模型错了也没关系</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, R = 200, n = 1000;
+Demo.mount({
+  title: "两张保险：一个模型错了也没关系", lead: "用三种公式估计平均增量，重复 200 次。可以故意把“结果模型”或“发券概率模型”弄错，看谁还能答对。",
+  legend: [["a", "单次估计"], ["b", "平均值"], ["ink", "真实增量 1.0"]],
+  controls: [{ id: "q", label: "结果模型正确", value: true }, { id: "g", label: "发券概率模型正确", value: true }, { id: "k", label: "混杂强度", min: 0, max: 2, step: .2, value: 1 }], height: 300, hold: 2200,
+  frames({ q: Q, g: G, k }) {
+    const q = rng(6), sg = v => 1 / (1 + Math.exp(-v)), E = [[], [], []]; for (let r = 0; r < R; r++) { const D = [...Array(n)].map(() => { const x = q.n(), e = sg(k * x), w = q.u() < e ? 1 : 0; return { x, e, w, y: 1.5 * x + w + q.n() }; }), av = f => D.reduce((s, d) => s + f(d), 0) / n, y1 = D.filter(d => d.w), y0 = D.filter(d => !d.w), M = (v, f) => v.reduce((s, d) => s + f(d), 0) / v.length, fit = v => { if (!Q) { const m = M(v, d => d.y); return () => m; } const a = M(v, d => d.x), b = M(v, d => d.y), c = M(v, d => (d.x - a) * (d.y - b)) / M(v, d => (d.x - a) ** 2); return x => b + c * (x - a); }, f1 = fit(y1), f0 = fit(y0), p = y1.length / n, g = d => Math.max(.02, Math.min(.98, G ? d.e : p));
+      E[0].push(av(d => f1(d.x) - f0(d.x))); E[1].push(av(d => d.w * d.y / g(d)) / av(d => d.w / g(d)) - av(d => (1 - d.w) * d.y / (1 - g(d))) / av(d => (1 - d.w) / (1 - g(d)))); E[2].push(av(d => f1(d.x) - f0(d.x) + (d.w ? (d.y - f1(d.x)) / g(d) : -(d.y - f0(d.x)) / (1 - g(d))))); }
+    const m = E.map(v => v.reduce((a, b) => a + b, 0) / R), N = ["只靠结果模型", "只靠发券概率加权", "双重稳健"], T = ["用模型补出每个人发券与不发券的结果，再相减。", "按发券概率的倒数加权，让两组人的构成一致。", ""]; return N.map((s, i) => ({ E, m, k: i, hold: i === 2 ? 5000 : undefined, say: i < 2 ? `<b>${s}</b>：平均估计 <b>${fmt(m[i])}</b>。${T[i]}` : `<b>双重稳健</b>：先用结果模型，再用加权后的残差补正，平均 <b>${fmt(m[2])}</b>。${Q && G ? "两个模型都对时，三者都准。" : Q || G ? "只要有一个模型是对的，它就能答对。" : k > 0 ? "两个都错，它也无能为力。" : "没有混杂时，怎么算都对。"}` }));
+  },
+  draw(g, s) { const A = g.axes({ x: 16, y: 10, w: g.W - 30, h: 254, xd: [.4, 3.4], yd: [0, 3], xt: [.5, 1, 1.5, 2, 2.5, 3], xl: "估计的平均增量" }); g.line([[A.X(1), A.y], [A.X(1), A.y + A.h]], "ink", 1.5, [5, 4]); ["只靠结果模型", "只靠发券概率加权", "双重稳健"].forEach((n, i) => { const y = A.Y(2.45 - i); if (i > s.k) return; g.text(n, g.W - 16, y - 26, { size: 12, c: "soft", align: "right" }); s.E[i].forEach((v, j) => g.dot(A.X(Math.max(.4, Math.min(3.4, v))), y + (j * 37 % 23 - 11), "a", 3, .35)); g.dot(A.X(s.m[i]), y, "b", 8); }); }
+});
+</script>
+</body>
+</html>

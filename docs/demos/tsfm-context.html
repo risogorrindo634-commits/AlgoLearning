@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>把训练集当成参考资料来读</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, L = 48;
+Demo.mount({
+  title: "把训练集当成参考资料来读", lead: "每条序列先变成两个卷积特征，成为平面上一个点。新来的样本去“看”所有带标签的点，按相似度加权投票，全程不更新参数。",
+  legend: [["a", "没有抖动"], ["b", "含一串抖动"], ["ink", "待判断的样本"]],
+  controls: [{ id: "n", label: "每类几条标签", min: 1, max: 30, step: 1, value: 8 }, { id: "h", label: "注意力宽度", min: .1, max: 2, step: .1, value: .5 }, { id: "z", label: "噪声", min: .2, max: 1.4, step: .1, value: .8 }], height: 330, hold: 1500,
+  frames({ n, h, z }) {
+    const q = rng(11), mk = y => { const c = 8 + q.u() * 32, x = [...Array(L)].map((_, t) => z * q.n() + (y && Math.abs(t - c) < 6 ? 1.6 * Math.cos(Math.PI * t) : 0)); return x; }, ft = x => { const d = x.slice(1).map((v, i) => v - x[i]), a = d.filter(v => v > 1.6).length / d.length, s = x.slice(1).map((v, i) => Math.abs(v + x[i])).reduce((u, v) => u + v, 0) / d.length; return [a * 10, s]; };
+    const tr = [...Array(2 * n)].map((_, i) => ({ y: i % 2, f: ft(mk(i % 2)) })), te = [...Array(400)].map((_, i) => ({ y: i % 2, f: ft(mk(i % 2)) })), sd = [0, 1].map(k => { const v = tr.map(o => o.f[k]), m = v.reduce((a, b) => a + b, 0) / v.length; return [m, Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length) + .05]; }), Z = f => f.map((v, k) => (v - sd[k][0]) / sd[k][1]); tr.forEach(o => o.z = Z(o.f)); te.forEach(o => o.z = Z(o.f));
+    const vote = o => { const e = tr.map(p => -((p.z[0] - o.z[0]) ** 2 + (p.z[1] - o.z[1]) ** 2) / 2 / h / h), m = Math.max(...e), w = e.map(v => Math.exp(v - m)), S = w.reduce((a, b) => a + b, 0); return { w: w.map(v => v / S), p: w.reduce((a, v, i) => a + v * tr[i].y, 0) / S }; }, acc = te.filter(o => (vote(o).p > .5) == o.y).length / te.length;
+    const F = [{ tr, q: null, say: `参考资料：<b>${2 * n}</b> 条带标签的序列，每条是一个点。` }]; for (const i of [0, 1, 4, 7]) { const v = vote(te[i]); F.push({ tr, q: te[i], w: v.w, say: `新样本与各点的相似度决定连线粗细。加权投票后，“含抖动”的概率 <b>${fmt(v.p)}</b>，真实答案：${te[i].y ? "含抖动" : "没有抖动"}。` }); } F.push({ tr, q: null, te: te.slice(0, 120), hold: 3500, say: `400 条新样本的准确率 <b>${fmt(acc * 100, 0)}%</b>。TabPFN 做的事形式相同，但“怎样算相似”由预训练学会，不需要手调宽度。` }); return F;
+  },
+  draw(g, s) { const A = g.axes({ x: 34, y: 14, w: g.W - 46, h: 270, xd: [-2.8, 2.8], yd: [-3, 3], xt: [-2, 0], yt: [-2, 0, 2], xl: "快速上跳的占比（标准化）" }), c = v => Math.max(-2.8, Math.min(2.8, v)), P = z => [A.X(c(z[0])), A.Y(c(z[1]))]; if (s.te) s.te.forEach(o => g.dot(...P(o.z), o.y ? "b" : "a", 3, .35)); if (s.q) s.tr.forEach((o, i) => g.line([P(s.q.z), P(o.z)], o.y ? "b" : "a", 1 + 14 * s.w[i], [], Math.min(1, .08 + 4 * s.w[i]))); s.tr.forEach(o => g.dot(...P(o.z), o.y ? "b" : "a", 6)); if (s.q) g.dot(...P(s.q.z), "ink", 8); }
+});
+</script>
+</body>
+</html>

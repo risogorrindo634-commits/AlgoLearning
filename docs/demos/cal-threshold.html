@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>概率不准，按成本定的阈值就会错</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, N = 20000, sg = v => 1 / (1 + Math.exp(-v));
+Demo.mount({
+  title: "概率不准，按成本定的阈值就会错", lead: "挽留一次要花钱，真正要流失的人被挽留才有收益（假设一定有效）。理论上，概率高于“成本 ÷ 收益”就该出手。",
+  legend: [["a", "阈值变化时的净收益"], ["c", "校准后按公式"], ["b", "未校准按公式"]],
+  controls: [{ id: "c", label: "成本", min: 1, max: 20, step: 1, value: 4 }, { id: "v", label: "收益", min: 10, max: 60, step: 5, value: 40 }, { id: "k", label: "过度自信倍数", min: .4, max: 5, step: .2, value: 3 }], height: 320, hold: 2600,
+  frames({ c, v, k }) {
+    const q = rng(1), D = [...Array(N)].map(() => { const z = 1.3 * q.n() - 1; return { p: sg(z), r: sg(k * z), y: q.u() < sg(z) ? 1 : 0 }; }), gain = f => D.reduce((s, d) => s + (f(d) ? v * d.y - c : 0), 0) / N * 1000, t = Math.min(1, c / v), G = [...Array(51)].map((_, i) => gain(d => d.p >= i / 50)), a = gain(d => d.p >= t), b = gain(d => d.r >= t), eq = sg(Math.log(Math.max(1e-6, t) / Math.max(1e-6, 1 - t)) / k), na = D.filter(d => d.p >= t).length / N, nb = D.filter(d => d.r >= t).length / N;
+    const z = { G }; return [{ ...z, say: "横轴是真实概率上的阈值，曲线是每 1000 人的净收益。太低会白花钱，太高会错过人。" }, { ...z, a: [t, a], say: `校准的概率：按 ${c} ÷ ${v} = <b>${fmt(t)}</b> 出手，触达 ${fmt(na * 100, 0)}% 的人，净收益 <b>${fmt(a, 0)}</b>，正好在最高点附近。` }, { ...z, a: [t, a], b: [eq, b], hold: 4500, say: `过度自信的概率：同样按 ${fmt(t)} 出手，等于在真实概率 <b>${fmt(eq)}</b> 处划线，触达 ${fmt(nb * 100, 0)}% 的人，净收益 <b>${fmt(b, 0)}</b>，少赚 ${fmt((a - b) / Math.abs(a || 1) * 100, 0)}%。两个模型的 AUC 完全相同。` }];
+  },
+  draw(g, s) { const hi = Math.max(...s.G) * 1.15, lo = Math.min(0, ...s.G), A = g.axes({ x: 54, y: 24, w: g.W - 70, h: 250, xd: [0, 1], yd: [lo, hi], xt: [0, .25, .5, .75], yt: [0, Math.round(hi / 2 / 100) * 100, Math.round(hi / 1.15 / 100) * 100], title: "每 1000 人的净收益", xl: "真实概率阈值" }); g.line(s.G.map((v, i) => [A.X(i / 50), A.Y(v)]), "a", 2.5); [["a", "c"], ["b", "b"]].forEach(([k, c]) => { if (!s[k]) return; const [x, y] = s[k]; g.line([[A.X(x), A.y + A.h], [A.X(x), A.Y(y)]], c, 2, [4, 4]); g.dot(A.X(x), A.Y(y), c, 7); }); }
+});
+</script>
+</body>
+</html>

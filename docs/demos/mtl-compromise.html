@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>两个任务共用一个方向，只能互相迁就</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, S = { shared: "底层共享", one: "单门 OMoE", multi: "多门 MMoE", cgc: "CGC / PLE" };
+Demo.mount({
+  title: "两个任务共用一个方向，只能互相迁就", lead: "箭头表示“这个任务需要的特征方向”。几个专家各提供一个方向，门决定怎样混合。现场用梯度下降训练。",
+  legend: [["a", "任务一"], ["b", "任务二"], ["c", "专家"]],
+  controls: [{ id: "k", label: "结构", options: Object.entries(S), value: "shared" }, { id: "g", label: "两任务夹角（度）", min: 0, max: 180, step: 10, value: 90 }], height: 320, hold: 900,
+  frames({ k, g }) {
+    const a = 1.9, W = [[Math.cos(a), Math.sin(a)], [Math.cos(a - g * Math.PI / 180), Math.sin(a - g * Math.PI / 180)]], E = [[.5, .1], [.1, .45], [-.3, .3]], M = { shared: [[1, 1, 1], [1, 1, 1]], one: [[1, 1, 1], [1, 1, 1]], multi: [[1, 1, 1], [1, 1, 1]], cgc: [[1, 0, 1], [0, 1, 1]] }[k], G = k === "one" ? (z => [z, z])([0, 0, 0]) : [[.2, 0, 0], [0, .2, 0]], H = [1, 1], F = [], T = [0, 20, 60, 150, 400, 1200, 4000];
+    const sm = i => { const e = G[i].map((v, j) => M[i][j] ? Math.exp(k === "shared" ? 0 : v) : 0), z = e.reduce((x, y) => x + y, 0); return e.map(v => v / z); }; const mix = i => { const p = sm(i); return [0, 1].map(d => H[i] * p.reduce((x, v, j) => x + v * E[j][d], 0)); };
+    for (let t = 0, c = 0; t <= 4000; t++) {
+      const v = [mix(0), mix(1)], L = v.map((q, i) => (q[0] - W[i][0]) ** 2 + (q[1] - W[i][1]) ** 2);
+      if (t === T[c]) { c++; F.push({ W, v, E: E.map(e => [...e]), P: [sm(0), sm(1)], M, hold: t === 4000 ? 3500 : undefined, say: `第 ${t} 步：误差 任务一 <b>${fmt(L[0])}</b>，任务二 <b>${fmt(L[1])}</b>。${t < 4000 ? "" : k === "shared" || k === "one" ? (g > 20 ? "两个任务拿到的是<b>同一个</b>混合结果，方向冲突时只能取中间。" : "两个任务几乎一致，共用没有损失。") : k === "multi" ? "同样的专家，不同的混合比例，就能各自到位。" : "每个任务有专属专家兜底，冲突时不必争抢共享专家。"}` }); }
+      const lr = .03, gE = E.map(() => [0, 0]), gG = G.map(() => [0, 0, 0]); v.forEach((q, i) => { const p = sm(i), r = [2 * (q[0] - W[i][0]), 2 * (q[1] - W[i][1])], m = [q[0] / H[i], q[1] / H[i]]; let gh = r[0] * m[0] + r[1] * m[1]; E.forEach((e, j) => { gE[j][0] += r[0] * H[i] * p[j]; gE[j][1] += r[1] * H[i] * p[j]; gG[i][j] = H[i] * p[j] * (r[0] * (e[0] - m[0]) + r[1] * (e[1] - m[1])); }); H[i] = Math.max(0, H[i] - lr * gh); }); E.forEach((e, j) => { e[0] -= lr * gE[j][0]; e[1] -= lr * gE[j][1]; }); if (k !== "shared") [0, 1].forEach(i => gG[i].forEach((x, j) => G[i][j] -= lr * 3 * x));
+    } return F;
+  },
+  draw(g, s, p, t) { const R = Math.min(105, g.W * .2), cx = R + 24, cy = 160, V = v => [cx + v[0] * R, cy - v[1] * R], L = (a, b) => a.map((x, i) => Demo.lerp(x, b[i], t)); g.text("特征方向", cx, 16, { align: "center", bold: true }); g.line([...Array(61)].map((_, i) => [cx + R * Math.cos(i * Math.PI / 30), cy + R * Math.sin(i * Math.PI / 30)]), "line", 1); s.W.forEach((w, i) => g.line([[cx, cy], V(w)], "ab"[i], 2, [4, 4])); s.E.forEach((e, j) => { const q = V(L(p.E[j], e)); g.dot(...q, "c", 5); g.text(String(j + 1), q[0] + 10, q[1] - 8, { size: 11, c: "soft" }); }); s.v.forEach((v, i) => g.arrow(cx, cy, ...V(L(p.v[i], v)), "ab"[i], 4)); const x0 = 2 * R + 64, w = (g.W - x0 - 12) / 3; g.text("门的权重", x0, 16, { bold: true }); [0, 1].forEach(i => { g.text(["任务一", "任务二"][i], x0, 62 + i * 100, { size: 12, c: "soft" }); s.P[i].forEach((v, j) => { const y = 78 + i * 100; g.rect(x0 + j * w, y, w - 5, 44, "shade", 1, 4); if (s.M[i][j]) { g.rect(x0 + j * w, y, w - 5, 44, "ab"[i], v * .85, 4); g.text(Demo.fmt(v), x0 + j * w + (w - 5) / 2, y + 22, { align: "center", size: 12 }); } else g.text("不可用", x0 + j * w + (w - 5) / 2, y + 22, { align: "center", size: 11, c: "soft" }); }); }); ["专家 1", "专家 2", "专家 3"].forEach((n, j) => g.text(n, x0 + j * w + (w - 5) / 2, 246, { align: "center", size: 11, c: "soft" })); }
+});
+</script>
+</body>
+</html>

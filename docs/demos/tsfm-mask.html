@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>遮住几块，靠上下文还原</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, L = 96, P = 8, N = 12;
+Demo.mount({
+  title: "遮住几块，靠上下文还原", lead: "一条序列切成 12 块，随机遮住一部分，只用剩下的块还原。这里用平滑插值代替神经网络，演示题目的难度从哪里来。",
+  legend: [["ink", "看得见"], ["b", "被遮住的真实值"], ["a", "还原结果"]],
+  controls: [{ id: "r", label: "遮住比例", min: .1, max: .8, step: .1, value: .3 }, { id: "T", label: "周期", min: 6, max: 48, step: 2, value: 24 }, { id: "s", label: "噪声", min: 0, max: .6, step: .1, value: .2 }], height: 300, hold: 1600,
+  frames({ r, T, s }) {
+    const q = rng(4), clean = [...Array(L)].map((_, t) => Math.sin(2 * Math.PI * t / T) + .4 * Math.sin(2 * Math.PI * t / 40 + 1)), x = clean.map(v => v + s * q.n()), k = Math.max(1, Math.round(r * N)), F = [];
+    F.push({ x, m: [], y: null, say: "原始序列，切成 12 块，每块 8 个时刻。" });
+    for (let e = 0; e < 4; e++) {
+      const o = [...Array(N).keys()]; for (let i = N - 1; i; i--) { const j = Math.floor(q.u() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } const m = o.slice(0, k), hid = t => m.includes(Math.floor(t / P)), vis = [...Array(L).keys()].filter(t => !hid(t));
+      const K = (a, b) => Math.exp(-2 * Math.sin(Math.PI * (a - b) / T) ** 2) * .8 + Math.exp(-((a - b) ** 2) / 72) * .3, n = vis.length, A = vis.map((a, i) => [...vis.map((b, j) => K(a, b) + (i === j ? .02 + s * s : 0)), x[a]]);
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const f = A[j][i] / A[i][i]; if (f) for (let c = i; c <= n; c++) A[j][c] -= f * A[i][c]; } const w = Array(n); for (let i = n - 1; i >= 0; i--) { let v = A[i][n]; for (let j = i + 1; j < n; j++) v -= A[i][j] * w[j]; w[i] = v / A[i][i]; }
+      const y = [...Array(L)].map((_, t) => vis.reduce((c, b, i) => c + w[i] * K(t, b), 0)), h = [...Array(L).keys()].filter(hid), err = h.reduce((c, t) => c + (y[t] - x[t]) ** 2, 0) / h.length;
+      F.push({ x, m, y: null, say: `第 ${e + 1} 次出题：随机遮住 <b>${k}</b> 块，占 ${fmt(k / N * 100, 0)}%。` }, { x, m, y, say: `还原误差 <b>${fmt(err)}</b>，其中噪声本身占 ${fmt(s * s)}，无论如何都猜不出来。${err > 3 * (s * s + .03) ? "可见部分不够看清规律，猜错的主要是形状。" : "周期在可见部分里看得清楚，形状就能补出来。"}` });
+    } return F;
+  },
+  draw(g, s) { const A = g.axes({ x: 34, y: 20, w: g.W - 46, h: 240, xd: [0, L - 1], yd: [-2.4, 2.4], yt: [-2, 0, 2], xt: [0, 24, 48, 72], xl: "时刻" }), seg = (v, i, c, w) => g.line(v.slice(i * P, i * P + P + 1).map((q, j) => [A.X(i * P + j), A.Y(q)]), c, w); for (let i = 0; i < N; i++) { const h = s.m.includes(i); if (h) g.rect(A.X(i * P), A.y, A.X(P) - A.X(0) - 1, A.h, "b", .12); seg(s.x, i, h ? "b" : "ink", h ? 1.5 : 2); if (h && s.y) seg(s.y, i, "a", 3); } }
+});
+</script>
+</body>
+</html>

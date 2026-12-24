@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>同样是 90%，宽度该不该一样</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo;
+Demo.mount({
+  title: "同样是 90%，宽度该不该一样", lead: "越活跃的用户，消费波动越大。比较三种区间：固定宽度、只用分位数模型、分位数模型再用校准集修正。",
+  legend: [["a", "落在区间内"], ["b", "落在区间外"], ["c", "预测区间"]],
+  controls: [{ id: "h", label: "波动差异", min: 0, max: 2, step: .2, value: 1.2 }, { id: "e", label: "分位数模型偏窄 %", min: 0, max: 60, step: 10, value: 30 }], height: 330, hold: 3000,
+  frames({ h, e }) {
+    const q = rng(4), sd = x => .25 + h * x * x * .5, mu = x => 1.5 * x, mk = n => [...Array(n)].map(() => { const x = q.u() * 2; return [x, mu(x) + sd(x) * q.n()]; }), C = mk(500), T = mk(5000), Q = v => { v.sort((a, b) => a - b); return v[Math.ceil(501 * .9) - 1]; }, w = x => 1.645 * sd(x) * (1 - e / 100), r1 = Q(C.map(([x, y]) => Math.abs(y - mu(x)))), r2 = Q(C.map(([x, y]) => Math.abs(y - mu(x)) - w(x))), W = [() => r1, w, x => Math.max(0, w(x) + r2)], N = ["分割保形（固定宽度）", "只用分位数模型", "CQR"], pc = v => fmt(v * 100, 0) + "%";
+    return W.map((f, i) => { const c = D => D.filter(([x, y]) => Math.abs(y - mu(x)) <= f(x)).length / D.length, a = c(T), lo = c(T.filter(t => t[0] < .5)), hi = c(T.filter(t => t[0] > 1.5)); return { T: T.slice(0, 400), mu, f, n: N[i], hold: i === 2 ? 5000 : undefined, say: `<b>${N[i]}</b>：总覆盖 <b>${pc(a)}</b>，低活跃 ${pc(lo)}，高活跃 ${pc(hi)}，平均宽度 ${fmt(2 * T.reduce((s, t) => s + f(t[0]), 0) / 5000)}。${i === 0 ? (hi < .8 ? "总数达标，却是靠低活跃的人凑出来的。" : "波动处处接近，固定宽度就够了。") : i === 1 ? (a < .87 ? "形状对了，但整体偏窄，没有保证。" : "此时恰好准确，但没有保证。") : `每人统一${r2 >= 0 ? "加宽" : "收窄"} ${fmt(Math.abs(r2))}，总覆盖回到 90% 附近。${hi < .86 ? `高活跃仍只有 ${pc(hi)}：<b>保证的是总体，不是每一类人</b>。` : ""}`}` }; });
+  },
+  draw(g, s) { const A = g.axes({ x: 34, y: 24, w: g.W - 48, h: 264, xd: [0, 2], yd: [-4, 10], xt: [0, .5, 1, 1.5], yt: [-4, 0, 4, 8], title: s.n, xl: "活跃度" }), x = [...Array(41)].map((_, i) => i / 20), c = v => Math.max(-4, Math.min(10, v)); for (let i = 0; i < 40; i++) { const a = c(s.mu(x[i]) + s.f(x[i])), b = c(s.mu(x[i]) - s.f(x[i])); g.rect(A.X(x[i]), A.Y(a), A.X(.05) - A.X(0) + .5, A.Y(b) - A.Y(a), "c", .22); } for (const k of [1, -1]) g.line(x.map(v => [A.X(v), A.Y(c(s.mu(v) + k * s.f(v)))]), "c", 2); s.T.forEach(([u, y]) => g.dot(A.X(u), A.Y(c(y)), Math.abs(y - s.mu(u)) <= s.f(u) ? "a" : "b", 3, .6)); }
+});
+</script>
+</body>
+</html>

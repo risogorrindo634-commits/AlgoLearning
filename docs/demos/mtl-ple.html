@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>两层提取：谁能看到谁</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const S = { mmoe: "MMoE", cgc: "CGC（一层）", ple: "PLE（两层）" };
+Demo.mount({
+  title: "两层提取：谁能看到谁", lead: "方块是专家，圆点是门。选一种结构，看任务一、任务二的训练信号分别会改动哪些专家。",
+  legend: [["a", "只受任务一影响"], ["b", "只受任务二影响"], ["c", "两个任务都会改动"]],
+  controls: [{ id: "k", label: "结构", options: Object.entries(S), value: "ple" }], height: 350, hold: 1800,
+  frames({ k }) {
+    const L = k === "ple" ? 2 : 1, own = k !== "mmoe", ex = [0, 0, 2, 2, 1, 1].map(o => own ? o : 2), F = []; const reach = (task, l, e) => { if (l === L - 1) return ex[e] === task || ex[e] === 2; return ex[e] === task || ex[e] === 2 || L > 1; };
+    const col = (l, e, t) => { const r = [0, 1].map(i => t.includes(i) && (l === L - 1 ? ex[e] === i || ex[e] === 2 : ex[e] === i || ex[e] === 2 || true)); return r[0] && r[1] ? "c" : r[0] ? "a" : r[1] ? "b" : null; };
+    F.push({ L, ex, t: [], col: () => null, say: `${S[k]}：${own ? "左边两个专家只给任务一，右边两个只给任务二，中间两个共享。" : "六个专家全部共享，靠两个门区分。"}` });
+    for (const t of [[0], [1], [0, 1]]) F.push({ L, ex, t, col: (l, e) => col(l, e, t), say: t.length === 2 ? (k === "mmoe" ? "合起来看：<b>所有专家都被两个任务拉扯</b>。门可以学着避开，但没有任何结构上的保证。" : k === "cgc" ? "合起来看：两边各有不受打扰的专家，只有中间的共享专家需要协调。" : "合起来看：<b>最上层</b>仍有专属专家，不受打扰；下层经由共享专家互通，任务越往上分得越开。") : `任务${"一二"[t[0]]}的梯度经过的专家${L > 1 ? "：上层只到自己的和共享的；共享专家又读取下层的全部专家，所以下层都会被改动。" : "。"}` });
+    F[3].hold = 4000; return F;
+  },
+  draw(g, s) { const W = g.W, m = Math.min(76, (W - 20) / 6), x = e => W / 2 + (e - 2.5) * m, Y = l => s.L === 2 ? 236 - l * 108 : 190; g.text("输入特征", W / 2, 320, { align: "center", size: 12, c: "soft" }); for (let l = 0; l < s.L; l++) for (let e = 0; e < 6; e++) { const c = s.col(l, e), y = Y(l); if (l === 0) g.line([[x(e), y + 20], [W / 2, 308]], c || "line", c ? 1.5 : 1, [], .6); const up = l === s.L - 1 ? [0, 1].filter(i => s.ex[e] === i || s.ex[e] === 2).map(i => [x(i ? 4.5 : .5), y - 62, i]) : [[x(.5), y - 48, 0], [x(4.5), y - 48, 1], [x(2.5), y - 48, 2]].filter(q => q[2] === 2 || s.ex[e] === q[2] || s.ex[e] === 2); up.forEach(q => { const on = s.t.includes(q[2]) || q[2] === 2 && s.t.length; g.line([[x(e), y - 20], [q[0], q[1] + 7]], on ? (q[2] === 2 ? "c" : "ab"[q[2]]) : "line", on ? 2 : 1, [], on ? .7 : 1); }); g.rect(x(e) - m / 2 + 4, y - 20, m - 8, 40, "shade", 1, 5); if (c) g.rect(x(e) - m / 2 + 4, y - 20, m - 8, 40, c, .55, 5); g.text(["任务一", "任务二", "共享"][s.ex[e]], x(e), y, { align: "center", size: 11 }); if (e === 0 && l < s.L - 1) [.5, 2.5, 4.5].forEach((q, i) => g.dot(x(q), y - 48, ["a", "c", "b"][i], 6)); }
+    const y = Y(s.L - 1) - 62; [0, 1].forEach(i => { const q = x(i ? 4.5 : .5); g.dot(q, y, "ab"[i], 7); g.arrow(q, y - 8, q, y - 28, "soft"); g.text(`任务${"一二"[i]}输出`, q, y - 40, { align: "center", bold: true, size: 12 }); }); }
+});
+</script>
+</body>
+</html>

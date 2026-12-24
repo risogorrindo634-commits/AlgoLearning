@@ -222,4 +222,4 @@ CPU 上约 50 秒。测试准确率（瞎猜约 0.33）：
 
 ---
 
-[返回目录](../../../README.md) ｜ 下一篇：[DLinear](dlinear.md)
+[返回目录](../../../README.md) ｜ 下一篇：[时序分类的预训练模型](ts-classification.md)

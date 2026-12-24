@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>只看点击过的人，会高估转化率</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, n = 400;
+Demo.mount({
+  title: "只看点击过的人，会高估转化率", lead: "每格是一次曝光。先决定是否点击，再决定点击之后是否转化。喜欢点的人往往也更愿意买，于是点击人群不能代表所有人。",
+  legend: [["line", "没有点击"], ["a", "点击未转化"], ["b", "点击并转化"], ["c", "参与计算"]],
+  controls: [{ id: "r", label: "点击与转化的关联", min: 0, max: 1, step: .1, value: .8 }, { id: "c", label: "点击率 %", min: 5, max: 60, step: 5, value: 20 }], height: 310, hold: 2400,
+  frames({ r, c }) {
+    const q = rng(5), sg = v => 1 / (1 + Math.exp(-v)), mk = m => [...Array(m)].map(() => { const z = q.n(), v = r * z + Math.sqrt(1 - r * r) * q.n(); return { z, pv: sg(1.6 * v - 1.6), a: q.u(), b: q.u() }; }), P = mk(20000), Z = P.map(p => p.z); let lo = -8, hi = 8; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; Z.reduce((s, z) => s + sg(1.6 * z + m), 0) / Z.length > c / 100 ? hi = m : lo = m; }
+    const D = P.map(p => { const pc = sg(1.6 * p.z + lo), k = p.a < pc, y = p.b < p.pv; return { pv: p.pv, pc, k, y }; }), all = D.reduce((s, d) => s + d.pv, 0) / D.length, ck = D.filter(d => d.k), on = ck.reduce((s, d) => s + d.pv, 0) / ck.length, both = D.filter(d => d.k && d.y).length / D.length, G = D.slice(0, n), f1 = v => fmt(v * 100, 1) + "%";
+    return [{ G, m: 0, say: `400 次曝光中点击 <b>${G.filter(d => d.k).length}</b> 次，点击并转化 <b>${G.filter(d => d.k && d.y).length}</b> 次。没点的人买不买，我们看不到。` }, { G, m: 1, say: `传统做法只用点击样本训练：平均转化率 <b>${f1(on)}</b>。但上线时要给<b>所有曝光</b>打分，真实平均是 <b>${f1(all)}</b>${on - all > .02 ? "，偏高了" : "，几乎没有偏差"}。` }, { G, m: 2, say: `把没点击当成“不转化”：平均变成 <b>${f1(both)}</b>，又大大偏低。没点不等于不会买。` }, { G, m: 3, hold: 4000, say: `ESMM 只在<b>看得见标签</b>的两件事上算损失，而且都用全部曝光：点击率 ${f1(ck.length / D.length)}，点击且转化率 ${f1(both)}。转化率藏在两者之间，作为中间量被学出来。` }];
+  },
+  draw(g, s) { const k = 25, w = Math.min(26, (g.W - 10) / k), x0 = (g.W - w * k) / 2; s.G.forEach((d, i) => { const x = x0 + i % k * w, y = 8 + Math.floor(i / k) * 17, use = s.m === 0 || s.m > 1 || d.k; g.rect(x, y, w - 2, 15, d.k ? (d.y ? "b" : "a") : s.m === 2 ? "a" : "line", use ? (d.k ? .9 : s.m === 2 ? .35 : .8) : .25, 2); if (s.m && use) g.box(x, y, w - 2, 15, "c", 1.5, 2); }); g.text(["全部曝光", "只用点击样本", "未点击当负例", "两个目标都覆盖全部曝光"][s.m], g.W / 2, 296, { align: "center", bold: true }); }
+});
+</script>
+</body>
+</html>

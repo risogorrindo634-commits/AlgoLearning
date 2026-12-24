@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>先剥掉混杂，再比较</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, N = 500;
+Demo.mount({
+  title: "先剥掉混杂，再比较", lead: "客服更爱给高活跃的人发券，而高活跃的人本来就消费多。每个点是一位用户，斜率就是估出的增量。",
+  legend: [["a", "未发券"], ["b", "发券"], ["c", "估出的增量（斜率）"]],
+  controls: [{ id: "k", label: "发券偏向高活跃", min: 0, max: 2, step: .2, value: 1.2 }, { id: "f", label: "真实增量", min: -1, max: 2, step: .5, value: 1 }], height: 330, hold: 2800,
+  frames({ k, f }) {
+    const q = rng(9), sg = v => 1 / (1 + Math.exp(-v)), U = [...Array(N)].map(() => { const x = q.n(), e = sg(k * x), w = q.u() < e ? 1 : 0; return { x, e, w, y: 1.5 * x + f * w + .6 * q.n(), j: q.n() * .035 }; }), slope = (a, b) => { const m = v => v.reduce((s, t) => s + t, 0) / N, A = m(a), B = m(b); return [a.reduce((s, v, i) => s + (v - A) * (b[i] - B), 0) / a.reduce((s, v) => s + (v - A) ** 2, 0), A, B]; }, W = U.map(u => u.w), Y = U.map(u => u.y), m = U.map(u => 1.5 * u.x + f * u.e), Wr = U.map(u => u.w - u.e), Yr = U.map((u, i) => u.y - m[i]), [a, a1, a2] = slope(W, Y), [b, b1, b2] = slope(Wr, Yr);
+    return [{ X: W, Y, U, l: [a, a1, a2], say: `直接比较两组：估出 <b>${fmt(a)}</b>，真实是 ${fmt(f, 1)}。${Math.abs(a - f) > .3 ? "发券的人本来就更活跃，功劳被算到了券头上。" : "发券是随机的，直接比较就对。"}` }, { X: Wr, Y, U, l: null, say: "横轴改成“实际发券 − 预计会发券的概率”。高活跃却没拿到券的人，会落在很靠左的位置。" }, { X: Wr, Y: Yr, U, l: [b, b1, b2], hold: 4500, say: `纵轴也减去“按特征预计的消费”。剩下的波动里，斜率 <b>${fmt(b)}</b>，接近真实的 ${fmt(f, 1)}。这就是局部中心化。` }];
+  },
+  draw(g, s, p, t) { const A = g.axes({ x: 38, y: 16, w: g.W - 50, h: 276, xd: [-1.1, 1.2], yd: [-5, 6], xt: [-1, 0], yt: [-4, 0, 4], xl: "是否发券 / 残差" }); s.U.forEach((u, i) => g.dot(A.X(Demo.lerp(p.X[i], s.X[i], t) + u.j), A.Y(Demo.lerp(p.Y[i], s.Y[i], t)), u.w ? "b" : "a", 3.5, .5)); if (s.l && t > .6) { const [k, a, b] = s.l, x0 = Math.min(...s.X), x1 = Math.max(...s.X); g.line([[A.X(x0), A.Y(b + k * (x0 - a))], [A.X(x1), A.Y(b + k * (x1 - a))]], "c", 4); } }
+});
+</script>
+</body>
+</html>

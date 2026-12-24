@@ -90,6 +90,19 @@
      ]
     },
     {
+     "id": "algorithms/00-foundations/mamba-xlstm",
+     "title": "Mamba 与 xLSTM：不用注意力，怎样记住长历史",
+     "short": "Mamba 与 xLSTM",
+     "summary": "注意力要保存全部历史，循环网络只留一个固定大小的状态。Mamba 让每个输入自己决定“写入还是跳过”，xLSTM 给老的 LSTM 换上指数门和矩阵记忆。",
+     "time": "Mamba 2023；xLSTM 2024",
+     "year": 2023,
+     "related": [
+      "algorithms/00-foundations/linear-attention-deltanet",
+      "algorithms/10-time-series/tirex",
+      "algorithms/00-foundations/transformer"
+     ]
+    },
+    {
      "id": "algorithms/00-foundations/batchensemble",
      "title": "BatchEnsemble：共享权重的集成",
      "short": "BatchEnsemble",
@@ -552,6 +565,20 @@
      ]
     },
     {
+     "id": "algorithms/30-user-behavior/pragma",
+     "title": "PRAGMA：把银行流水做成一个通用底座",
+     "short": "PRAGMA",
+     "summary": "每条流水是一组“字段名 + 字段值”，先在流水内部汇总，再在流水之间互看。遮住字段、整条流水或整类字段来预训练，然后用很少的参数适配各种金融任务。",
+     "time": "2026",
+     "year": 2026,
+     "related": [
+      "algorithms/30-user-behavior/nuformer",
+      "algorithms/30-user-behavior/tapes",
+      "algorithms/30-user-behavior/coles-mlem",
+      "algorithms/00-foundations/ssl-paradigms"
+     ]
+    },
+    {
      "id": "algorithms/30-user-behavior/tapes",
      "title": "TAPES：先挑目标，再联合预测",
      "short": "TAPES",
@@ -622,6 +649,19 @@
      ]
     },
     {
+     "id": "algorithms/30-user-behavior/tiger",
+     "title": "TIGER：给商品编一个有含义的号码，再逐位生成",
+     "short": "TIGER",
+     "summary": "把商品内容压成几位由粗到细的码，相似的商品共享前几位。推荐变成“逐位写出下一件商品的号码”，新商品也能靠共享的前缀得到推荐。",
+     "time": "2023，发表于 NeurIPS 2023",
+     "year": 2023,
+     "related": [
+      "algorithms/30-user-behavior/sasrec",
+      "algorithms/30-user-behavior/gts-lum",
+      "algorithms/30-user-behavior/generative-rec"
+     ]
+    },
+    {
      "id": "algorithms/30-user-behavior/generative-rec",
      "title": "OneRec 与 PinRec：生成式推荐",
      "short": "OneRec 与 PinRec",
@@ -655,6 +695,19 @@
      "related": [
       "algorithms/10-time-series/ttm"
      ]
+    },
+    {
+     "id": "algorithms/30-user-behavior/ziln",
+     "title": "ZILN：同时预测“会不会花钱”和“花多少”",
+     "short": "ZILN",
+     "summary": "多数用户未来消费是 0，少数人消费极高。ZILN 用三个输出描述这种分布：花钱的概率、金额对数的均值和标准差，再用似然一起训练。",
+     "time": "2019",
+     "year": 2019,
+     "related": [
+      "algorithms/60-optimization-transfer/esmm-pcgrad",
+      "algorithms/50-world-models/hl-gauss",
+      "algorithms/70-decision/calibration"
+     ]
     }
    ]
   },
@@ -662,6 +715,21 @@
    "id": "algorithms/40-self-supervised",
    "name": "自监督",
    "items": [
+    {
+     "id": "algorithms/40-self-supervised/ts2vec-scarf",
+     "title": "TS2Vec 与 SCARF：对比学习的两种“另一个版本”",
+     "short": "TS2Vec 与 SCARF",
+     "summary": "对比学习要给同一个样本造出两个版本，让它们互相认得。TS2Vec 用不同的上下文，SCARF 用别人的列值。造得好不好，决定模型学到什么。",
+     "time": "TS2Vec 2021，发表于 AAAI 2022；SCARF 2021，发表于 ICLR 2022",
+     "year": 2021,
+     "related": [
+      "algorithms/30-user-behavior/coles-mlem",
+      "algorithms/40-self-supervised/timemae",
+      "algorithms/40-self-supervised/t-jepa",
+      "algorithms/40-self-supervised/lejepa",
+      "algorithms/00-foundations/ssl-paradigms"
+     ]
+    },
     {
      "id": "algorithms/40-self-supervised/timemae",
      "title": "TimeMAE：可见与遮蔽分开编码",
@@ -859,6 +927,32 @@
      ]
     },
     {
+     "id": "algorithms/60-optimization-transfer/survival-analysis",
+     "title": "生存分析：从 Cox 到神经网络，预测什么时候流失",
+     "short": "生存分析",
+     "summary": "很多用户到观察结束时还没流失，这不等于不会流失。生存分析把“还没看到”当作一条有用的信息，预测每个时间点仍然留存的概率。",
+     "time": "DeepSurv 2016，发表于 2018；Nnet-survival 2018；表格基础模型做生存分析 2026",
+     "year": 2016,
+     "related": [
+      "algorithms/60-optimization-transfer/deephit",
+      "algorithms/10-time-series/point-process",
+      "algorithms/40-self-supervised/hepa",
+      "algorithms/60-optimization-transfer/delayed-feedback"
+     ]
+    },
+    {
+     "id": "algorithms/60-optimization-transfer/delayed-feedback",
+     "title": "延迟反馈：标签还没到，模型怎么先学起来",
+     "short": "延迟反馈",
+     "summary": "转化可能在几天后才发生，今天的“没转化”不一定是真的没转化。延迟反馈方法先用不完整的标签训练，再用权重纠正由此产生的偏差。",
+     "time": "DFM 2014；ES-DFM 2020，发表于 AAAI 2021",
+     "year": 2014,
+     "related": [
+      "algorithms/60-optimization-transfer/esmm-pcgrad",
+      "algorithms/60-optimization-transfer/survival-analysis"
+     ]
+    },
+    {
      "id": "algorithms/60-optimization-transfer/sample-age",
      "title": "Sample Age：把样本新旧当作输入",
      "short": "Sample Age",
@@ -896,6 +990,20 @@
       "algorithms/70-decision/uplift-metalearners",
       "algorithms/70-decision/causal-forest-dragonnet",
       "algorithms/60-optimization-transfer/revin-san"
+     ]
+    },
+    {
+     "id": "algorithms/60-optimization-transfer/muon",
+     "title": "Muon：让权重矩阵的每个方向都动起来",
+     "short": "Muon",
+     "summary": "Adam 逐个参数调整步长，Muon 把整个权重矩阵的更新“拉圆”，让强方向和弱方向走同样远。它在表格网络上的平均名次很好，但并非处处更优。",
+     "time": "Muon 2024；表格优化器评测 2026",
+     "year": 2024,
+     "related": [
+      "algorithms/10-time-series/toto",
+      "algorithms/20-tabular/tabicl",
+      "algorithms/20-tabular/realmlp",
+      "algorithms/60-optimization-transfer/plasticity"
      ]
     }
    ]

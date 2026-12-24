@@ -266,4 +266,4 @@ print("分块并行 与逐步循环的最大差异", f"{(torch.cat(outs) - ref).
 
 ---
 
-上一篇：[Transformer 与自注意力](transformer.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[BatchEnsemble](batchensemble.md)
+上一篇：[Transformer 与自注意力](transformer.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[Mamba 与 xLSTM](mamba-xlstm.md)

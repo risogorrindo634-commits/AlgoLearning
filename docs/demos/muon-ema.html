@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>把最近的权重平均一下</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, N = 200;
+Demo.mount({
+  title: "把最近的权重平均一下", lead: "训练后期，权重在最低点附近来回抖动。细线是每一步的权重，粗线是它的指数滑动平均。真正的最优值是虚线。",
+  legend: [["soft", "每一步的权重"], ["a", "滑动平均"], ["ink", "最优值"]],
+  controls: [{ id: "b", label: "平均的保留比例", min: 0, max: .99, step: .01, value: .95 }, { id: "l", label: "学习率", min: .02, max: .8, step: .02, value: .3 }, { id: "z", label: "梯度噪声", min: 0, max: 2, step: .1, value: 1 }], height: 290, hold: 140,
+  frames({ b, l, z }) { const run = (r, n) => { let w = -2, e = -2; const W = [], E = []; for (let t = 0; t < n; t++) { W.push(w); E.push(e); w -= l * (w - 1 + z * r.n()); e = b * e + (1 - b) * w; } return { W, E }; }, S = run(rng(4), N), sq = [0, 0], M = 60; for (let q = 0; q < M; q++) { const o = run(rng(100 + q), N); for (let t = N / 2; t < N; t++) { sq[0] += (o.W[t] - 1) ** 2; sq[1] += (o.E[t] - 1) ** 2; } } const e = sq.map(v => Math.sqrt(v / M / (N / 2))); return [...Array(41)].map((_, k) => { const t = Math.min(N - 1, k * 5), end = k === 40; return { ...S, t, hold: end ? 3500 : undefined, say: end ? `后半程离最优值的平均距离：原始权重 <b>${fmt(e[0])}</b>，滑动平均 <b>${fmt(e[1])}</b>。${b > .97 ? "保留比例很高时，要等很久才能忘掉起点。" : b < .5 ? "保留比例太低，几乎没有平均。" : "抖动互相抵消，而且不需要改变训练本身。"}` : `第 ${t} 步：原始 ${fmt(S.W[t])}，滑动平均 ${fmt(S.E[t])}。${t < 40 && b > .8 ? "一开始滑动平均落在后面。" : ""}` }; }); },
+  draw(g, s) { const A = g.axes({ x: 42, y: 26, w: g.W - 60, h: 210, xd: [0, N], yd: [-2.5, 3], xt: [0, 50, 100, 150], yt: [-2, 0, 2], title: "权重", xl: "步" }), c = v => A.Y(Math.max(-2.5, Math.min(3, v))); g.line([[A.X(0), A.Y(1)], [A.X(N), A.Y(1)]], "ink", 1.5, [5, 4]); if (s.t) { g.line(s.W.slice(0, s.t + 1).map((v, i) => [A.X(i), c(v)]), "soft", 1.2, [], .7); g.line(s.E.slice(0, s.t + 1).map((v, i) => [A.X(i), c(v)]), "a", 3); } g.dot(A.X(s.t), c(s.E[s.t]), "a", 5); }
+});
+</script>
+</body>
+</html>

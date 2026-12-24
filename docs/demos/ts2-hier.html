@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>逐级合并，粗细都要对得上</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, T = 16;
+Demo.mount({
+  title: "逐级合并，粗细都要对得上", lead: "每两个相邻时刻取较大的值，合并成一个，直到只剩一个。每一层都做一次对比，于是短事件和整体走势都被照顾到。",
+  legend: [["a", "数值越大颜色越深"], ["ink", "突发事件的去向"]],
+  controls: [{ id: "p", label: "突发事件的位置", min: 0, max: 15, step: 1, value: 5 }, { id: "h", label: "突发事件的强度", min: 0, max: 3, step: .5, value: 2 }, { id: "m", label: "合并办法", value: "x", options: [["x", "取最大"], ["a", "取平均"]] }], height: 270, hold: 1200,
+  frames({ p, h, m }) { const r = rng(4), x = [...Array(T)].map((_, i) => .3 + .3 * r.u() + (i === p ? h : 0)), L = [x]; while (L.at(-1).length > 1) { const v = L.at(-1); L.push([...Array(v.length / 2)].map((_, i) => m === "x" ? Math.max(v[2 * i], v[2 * i + 1]) : (v[2 * i] + v[2 * i + 1]) / 2)); } return L.map((v, k) => ({ L, k, p, say: `第 ${k + 1} 层：${v.length} 个位置，每个代表 ${2 ** k} 个时刻。突发事件所在的位置数值为 <b>${fmt(v[p >> k])}</b>。${k === 4 ? (m === "x" ? "取最大时，短暂的突发一直保留到最顶层。" : "取平均时，短暂的突发被稀释了。") : ""}` })); },
+  draw(g, s) { const w = g.W - 28, h = 48, mx = Math.max(1, ...s.L[0]); s.L.forEach((v, k) => { if (k > s.k) return; const c = w / v.length, y = 200 - k * h; v.forEach((q, i) => { g.rect(14 + i * c + 1, y, c - 2, 34, "shade", 1, 4); g.rect(14 + i * c + 1, y, c - 2, 34, "a", Math.min(1, q / mx) * .9, 4); if (c > 28) g.text(fmt(q, 1), 14 + (i + .5) * c, y + 17, { size: 11, align: "center" }); }); g.box(14 + (s.p >> k) * c + 1, y, c - 2, 34, "ink", 2, 4); if (k) g.line([[14 + ((s.p >> (k - 1)) + .5) * c / 2, y + h], [14 + ((s.p >> k) + .5) * c, y + 34]], "ink", 1.5); }); g.text("时刻 →", 14, 248, { size: 11, c: "soft" }); }
+});
+</script>
+</body>
+</html>

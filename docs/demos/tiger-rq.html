@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一层层逼近：残差量化</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo;
+Demo.mount({
+  title: "一层层逼近：残差量化", lead: "每个点是一件商品的内容向量。第一层选最近的中心，剩下的偏差交给第二层，再剩下的交给第三层。选中的编号连起来就是语义码。",
+  legend: [["soft", "商品"], ["a", "可选的码"], ["b", "已逼近的位置"], ["c", "目标商品"]],
+  controls: [{ id: "k", label: "每层几个码", min: 2, max: 8, step: 1, value: 4 }, { id: "i", label: "哪件商品", min: 0, max: 119, step: 1, value: 17 }], height: w => Math.min(360, w - 20) + 20, hold: 2000,
+  frames({ k, i }) {
+    const r = rng(9), ce = [[-2, 1.6], [2.1, 1.9], [-1.7, -2], [2, -1.6]], X = [...Array(120)].map((_, j) => [ce[j % 4][0] + .75 * r.n(), ce[j % 4][1] + .75 * r.n()]); let R = X.map(x => x.slice()); const books = [], ids = X.map(() => []), errs = [];
+    for (let l = 0; l < 3; l++) { let C = [R[0]]; while (C.length < k) C.push(R.reduce((b, x) => Math.min(...C.map(c => (c[0] - x[0]) ** 2 + (c[1] - x[1]) ** 2)) > Math.min(...C.map(c => (c[0] - b[0]) ** 2 + (c[1] - b[1]) ** 2)) ? x : b)); C = C.map(c => c.slice()); const near = x => C.reduce((b, c, q) => (c[0] - x[0]) ** 2 + (c[1] - x[1]) ** 2 < (C[b][0] - x[0]) ** 2 + (C[b][1] - x[1]) ** 2 ? q : b, 0); for (let t = 0; t < 25; t++) { const a = R.map(near); C = C.map((c, q) => { const m = R.filter((_, j) => a[j] === q); return m.length ? [0, 1].map(d => m.reduce((s, x) => s + x[d], 0) / m.length) : c; }); } R = R.map((x, j) => { const q = near(x); ids[j].push(q); return [x[0] - C[q][0], x[1] - C[q][1]]; }); books.push(C); errs.push(Math.sqrt(R.reduce((s, x) => s + x[0] ** 2 + x[1] ** 2, 0) / 120)); }
+    const pos = [[0, 0]]; ids[i].forEach((q, l) => pos.push(pos[l].map((v, d) => v + books[l][q][d]))); const uniq = new Set(ids.map(String)).size, mates = l => ids.filter(d => String(d.slice(0, l)) === String(ids[i].slice(0, l))).length, F = [{ X, i, l: 0, books, pos, say: `120 件商品，${k} 个码，三层最多 ${k ** 3} 种组合。绿点是要编码的商品。` }];
+    for (let l = 1; l <= 3; l++) F.push({ X, i, l, books, pos, id: ids[i].slice(0, l), ids, hold: l === 3 ? 3500 : undefined, say: `第 ${l} 层选中 ${ids[i][l - 1]} 号。当前编码 <b>(${ids[i].slice(0, l).join(", ")})</b>，全体平均误差 ${fmt(errs[l - 1])}，编码前 ${l} 位相同的商品有 ${mates(l)} 件。${l === 3 ? `共用到 ${uniq} 种组合，仍有重复的，要再加一位来区分。` : ""}` }); return F;
+  },
+  draw(g, s, p, t) { const S = Math.min(360, g.W - 20), x0 = (g.W - S) / 2, X = v => x0 + (v + 4.2) / 8.4 * S, Y = v => 10 + (4.2 - v) / 8.4 * S; g.rect(x0, 10, S, S, "shade", .5, 6); s.X.forEach((x, j) => { const m = s.l && s.id.every((q, d) => q === s.ids[j][d]); g.dot(X(x[0]), Y(x[1]), "soft", m ? 5 : 3, m ? .9 : .3); }); for (let l = 0; l < s.l; l++) { const b = s.pos[l], cur = l === s.l - 1; s.books[l].forEach(c => cur && g.line([[X(b[0]), Y(b[1])], [X(b[0] + c[0]), Y(b[1] + c[1])]], "a", 1, [3, 3], .5)); if (cur) s.books[l].forEach((c, q) => { g.dot(X(b[0] + c[0]), Y(b[1] + c[1]), "a", 6); g.text(q, X(b[0] + c[0]) + 9, Y(b[1] + c[1]) - 8, { size: 11, c: "a" }); }); const e = s.pos[l + 1], q = cur ? t : 1; g.arrow(X(b[0]), Y(b[1]), X(b[0] + (e[0] - b[0]) * q), Y(b[1] + (e[1] - b[1]) * q), "b", 2.5); } g.dot(X(s.X[s.i][0]), Y(s.X[s.i][1]), "c", 7); }
+});
+</script>
+</body>
+</html>

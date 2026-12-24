@@ -295,4 +295,4 @@ Densing Law 实验里，约 3000 万用户、60 天、2 亿参数之后收益明
 
 ---
 
-上一篇：[CoLES 与 MLEM](coles-mlem.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[TimeMAE](../40-self-supervised/timemae.md)
+上一篇：[CoLES 与 MLEM](coles-mlem.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[ZILN](ziln.md)

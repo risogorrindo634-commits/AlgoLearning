@@ -233,4 +233,4 @@ ResNet-32，4 个成员：
 
 ---
 
-上一篇：[线性注意力与 Gated DeltaNet](linear-attention-deltanet.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[自监督三大范式](ssl-paradigms.md)
+上一篇：[Mamba 与 xLSTM](mamba-xlstm.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[自监督三大范式](ssl-paradigms.md)

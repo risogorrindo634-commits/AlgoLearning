@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>给一行数据造“另一个版本”</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, C = ["年龄", "收入", "消费", "登录", "投诉"], N = 400;
+Demo.mount({
+  title: "给一行数据造“另一个版本”", lead: "随机挑几列，换成别的用户在同一列的真实数值。左边是这一行的变化，右边看换过之后的数值是否仍像真实数据。",
+  legend: [["a", "真实用户"], ["b", "改动后的数值"]],
+  controls: [{ id: "r", label: "改动的比例", min: 0, max: 1, step: .1, value: .6 }, { id: "h", label: "改动办法", value: "m", options: [["m", "换成别人的值"], ["z", "换成 0"], ["n", "加正态噪声"]] }], height: 300, hold: 1300,
+  frames({ r, h }) {
+    const g = rng(5), gen = () => { const z = g.n(); return [g.n(), 5 + 2.5 * z + .8 * g.n(), Math.exp(.6 * z + .5 * g.n()) * 3, 6 + 2 * g.n(), g.u() < .8 ? 0 : 3 + g.n()]; }, D = [...Array(N)].map(gen), F = []; let bad = 0, tot = 0, same = 0; const lo = C.map((_, j) => Math.min(...D.map(d => d[j]))), hi = C.map((_, j) => Math.max(...D.map(d => d[j])));
+    const cor = x => x.map((v, j) => { const m = g.u() < r; return [m, !m ? v : h === "m" ? D[Math.floor(g.u() * N)][j] : h === "z" ? 0 : v + 3 * g.n()]; }); for (let i = 0; i < 4000; i++) cor(D[i % N]).forEach(([m, v], j) => { if (m) { tot++; if (v < lo[j] - 1e-9 || v > hi[j] + 1e-9) bad++; } });
+    for (let k = 0; k < 6; k++) { const x = D[k * 7 + 3], c = cor(x), n = c.filter(q => q[0]).length; F.push({ D, x, c, hold: k === 5 ? 3500 : undefined, say: k < 5 ? `第 ${k + 1} 位用户：改动了 ${n} 列，其余 ${5 - n} 列不变。模型要在一批用户里认出这是同一个人。` : `四千次改动中，数值超出真实范围的占 <b>${fmt(tot ? bad / tot * 100 : 0, 0)}%</b>。${h === "m" ? "每一列都是真实出现过的数值，但列与列的搭配可能不合理。" : h === "z" ? "收入为 0 的用户并不存在，模型一眼就能看出哪里被改过。" : "噪声大小要按列调整，否则容易越界。"}` }); } return F;
+  },
+  draw(g, s) { const w = Math.min(150, g.W * .36), h = 44; g.text("原来", 46, 14, { size: 12, c: "soft" }); g.text("改动后", 46 + w / 2, 14, { size: 12, c: "soft" }); C.forEach((n, i) => { const y = 28 + i * h; g.text(n, 6, y + h / 2 - 2, { size: 12 }); g.rect(44, y, w / 2 - 4, h - 6, "a", .15, 4); g.text(fmt(s.x[i], 1), 44 + w / 4 - 2, y + h / 2 - 3, { size: 12, align: "center" }); g.rect(44 + w / 2, y, w / 2 - 4, h - 6, s.c[i][0] ? "b" : "a", s.c[i][0] ? .4 : .15, 4); g.text(fmt(s.c[i][1], 1), 44 + w * .75 - 2, y + h / 2 - 3, { size: 12, align: "center", bold: s.c[i][0] }); });
+    const A = g.axes({ x: w + 80, y: 28, w: g.W - w - 98, h: 220, xd: [-4, 14], yd: [-3, 16], xt: [0, 5, 10], yt: [0, 5, 10, 15], title: "消费", xl: "收入" }); s.D.forEach(d => d[2] < 16 && g.dot(A.X(d[1]), A.Y(d[2]), "a", 2.5, .3)); const q = [Math.max(-4, Math.min(14, s.c[1][1])), Math.max(-3, Math.min(16, s.c[2][1]))]; g.line([[A.X(s.x[1]), A.Y(Math.min(16, s.x[2]))], [A.X(q[0]), A.Y(q[1])]], "b", 1.5, [4, 3]); g.dot(A.X(s.x[1]), A.Y(Math.min(16, s.x[2])), "a", 6); g.dot(A.X(q[0]), A.Y(q[1]), "b", 7); }
+});
+</script>
+</body>
+</html>

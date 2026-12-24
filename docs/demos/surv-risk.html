@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>偏似然：在还在的人里，走的为什么是他</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, P = [["甲", 2, 1, 1.6], ["乙", 4, 0, .4], ["丙", 6, 1, .9], ["丁", 9, 1, 1.1], ["戊", 14, 0, -.6], ["己", 20, 0, -1.2]];
+Demo.mount({
+  title: "偏似然：在还在的人里，走的为什么是他", lead: "六位用户，柱子是模型给的相对风险。每当有人流失，就问：在当时还在的人里，走的是他的概率有多大？",
+  legend: [["b", "此刻流失的人"], ["a", "还在的人"], ["soft", "已经离开"]],
+  controls: [{ id: "k", label: "风险分数的放大倍数", min: -1, max: 3, step: .25, value: 1 }, { id: "b", label: "全体加上同一个数", min: -2, max: 2, step: .5, value: 0 }], height: 260, hold: 2000,
+  frames({ k, b }) { let L = 0; const R = P.map(p => Math.exp(k * p[3] + b)), F = [{ R, at: -1, t: 0, say: "右侧数字是离开的时间。乙、戊、己是失去观察，他们不单独计入，但在离开之前都算“还在的人”。" }]; P.forEach((p, i) => { if (!p[2]) return; const set = P.map((q, j) => q[1] >= p[1]), tot = R.reduce((a, r, j) => a + (set[j] ? r : 0), 0), pr = R[i] / tot; L += Math.log(pr); F.push({ R, at: i, t: p[1], say: `第 ${p[1]} 周，${p[0]}流失。还在的 ${set.filter(Boolean).length} 人风险合计 ${fmt(tot)}，${p[0]}占 ${fmt(R[i])}，概率 <b>${fmt(pr)}</b>。` }); }); F.push({ R, at: -2, t: 99, hold: 3500, say: `三次相乘再取对数：<b>${fmt(L)}</b>，越大越好。${b ? "全体加上同一个数，结果完全不变，所以它<b>只学到相对风险</b>，绝对概率要另外估计。" : k < 0 ? "分数反了，似然明显变差。" : ""}` }); return F; },
+  draw(g, s) { const mx = Math.max(...s.R), w = g.W - 130; P.forEach((p, i) => { const y = 20 + i * 38, on = s.at === -1 || p[1] >= s.t, now = i === s.at; g.text(p[0], 14, y + 12, { alpha: on || s.at === -2 ? 1 : .4 }); g.rect(40, y, w * s.R[i] / mx, 24, now ? "b" : on ? "a" : "soft", on ? .85 : .25, 3); g.text(`${p[2] ? "流失" : "失去观察"} ${p[1]} 周`, g.W - 84, y + 12, { size: 11, c: now ? "ink" : "soft", bold: now }); }); }
+});
+</script>
+</body>
+</html>

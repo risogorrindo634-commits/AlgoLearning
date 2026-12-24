@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>把椭圆拉成圆：正交化做了什么</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, mul = (A, B) => A.map(r => [0, 1].map(j => r[0] * B[0][j] + r[1] * B[1][j])), T = A => [[A[0][0], A[1][0]], [A[0][1], A[1][1]]];
+const svd2 = ([[a, b], [c, d]]) => { const E = (a + d) / 2, F = (a - d) / 2, G = (c + b) / 2, H = (c - b) / 2, Q = Math.hypot(E, H), R = Math.hypot(F, G); return [Q + R, Math.abs(Q - R)]; };
+Demo.mount({
+  title: "把椭圆拉成圆：正交化做了什么", lead: "一个 2×2 的更新矩阵把圆变成椭圆，长轴是它最看重的方向。反复代入一个多项式，两个轴的长度都趋向 1，方向保持不变。",
+  legend: [["soft", "单位圆"], ["b", "更新矩阵作用后的形状"]],
+  controls: [{ id: "r", label: "短轴与长轴之比", min: .02, max: 1, step: .02, value: .1 }, { id: "a", label: "方向（度）", min: 0, max: 180, step: 10, value: 30 }], height: 310, hold: 1300,
+  frames({ r, a }) { const c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180), U = [[c, -s], [s, c]], V = [[.8, .6], [-.6, .8]]; let X = mul(mul(U, [[1, 0], [0, r]]), V); const n = Math.hypot(...X.flat()); X = X.map(q => q.map(v => v / n)); const F = []; for (let k = 0; k <= 6; k++) { const [p, q] = svd2(X); F.push({ X, k, hold: k === 6 ? 3200 : undefined, say: k === 0 ? `起点：两个轴长 ${fmt(p)} 与 ${fmt(q, 3)}，相差 ${fmt(p / q, 0)} 倍。直接按它更新，几乎只动一个方向。` : `迭代 ${k} 次：两个轴长 <b>${fmt(p)}</b> 与 <b>${fmt(q, 3)}</b>。${k === 6 ? (q > .7 ? "两个方向的更新力度差不多了。" : "短轴原本太短，几次迭代还拉不上来。") : ""}` }); const A = mul(T(X), X), A2 = mul(A, A), M = [0, 1].map(i => [0, 1].map(j => (i === j ? 3.4445 : 0) - 4.775 * A[i][j] + 2.0315 * A2[i][j])); X = mul(X, M); } return F; },
+  draw(g, s, p, t) { const R = Math.min(105, g.W / 3.4), cx = g.W / 2, cy = 152, X = s.X.map((q, i) => q.map((v, j) => Demo.lerp(p.X[i][j], v, t))), C = [...Array(73)].map((_, i) => [Math.cos(i * Math.PI / 36), Math.sin(i * Math.PI / 36)]); g.line([[cx - R * 1.4, cy], [cx + R * 1.4, cy]], "line", 1); g.line([[cx, cy - R * 1.35], [cx, cy + R * 1.35]], "line", 1); g.line(C.map(q => [cx + R * q[0], cy - R * q[1]]), "soft", 1.5, [4, 4]); g.line(C.map(q => [cx + R * (X[0][0] * q[0] + X[0][1] * q[1]), cy - R * (X[1][0] * q[0] + X[1][1] * q[1])]), "b", 3); }
+});
+</script>
+</body>
+</html>

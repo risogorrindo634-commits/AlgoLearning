@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>遮什么，决定了模型必须看哪里</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, R = ["类型", "商户", "金额", "间隔"], N = 12;
+Demo.mount({
+  title: "遮什么，决定了模型必须看哪里", lead: "每列是一次事件，每行是一个字段。问号是要猜的内容，深色是最能帮上忙的线索。",
+  legend: [["b", "被遮住，要猜"], ["a", "同一次事件里的线索"], ["c", "其他事件里的线索"]],
+  controls: [{ id: "p", label: "遮挡比例", min: .05, max: .5, step: .05, value: .15 }, { id: "s", label: "随机种子", min: 1, max: 9, step: 1, value: 3 }], height: 260, hold: 2600,
+  frames({ p, s }) { const mk = f => { const r = rng(s * 11), M = [...Array(4)].map(() => Array(N).fill(false)); f(r, M); let n = 0, own = 0; M.forEach((row, i) => row.forEach((m, j) => { if (m) { n++; if (M.some((q, k) => k !== i && !q[j])) own++; } })); return { M, n, own }; }, A = mk((r, M) => M.forEach(q => q.forEach((_, j) => q[j] = r.u() < p))), B = mk((r, M) => { for (let j = 0; j < N; j++) if (r.u() < p || j === 7) M.forEach(q => q[j] = true); }), C = mk((r, M) => { const k = 1 + Math.floor(r.u() * 3); M[k].fill(true); });
+    const say = (o, a, b) => `${a}遮住 ${o.n} 格，其中 <b>${o.n ? fmt(o.own / o.n * 100, 0) : 0}%</b> 能从同一次事件的其他字段里找线索。${b}`; return [{ ...A, say: say(A, "随机遮单个字段：", "看商户就能猜到类型，学到的多是字段之间的搭配。") }, { ...B, say: say(B, "遮住整次事件：", "同列没有线索，只能根据<b>前后的事件</b>推断，这才需要理解习惯。") }, { ...C, say: say(C, `遮住整个字段（${R[C.M.findIndex(q => q[0])]}）：`, "看不到这个字段的任何历史，只能从其他字段推断它与它们的关系。"), hold: 3500 }]; },
+  draw(g, s) { const w = (g.W - 58) / N, h = 44; R.forEach((n, i) => g.text(n, 8, 40 + i * h, { size: 12 })); s.M.forEach((q, i) => q.forEach((m, j) => { const col = s.M.some(r => r[j]), x = 46 + j * w, y = 20 + i * h; g.rect(x + 1, y, w - 2, h - 6, m ? "b" : col ? "a" : "c", m ? .8 : col ? .55 : .18, 4); if (m) g.text("?", x + w / 2, y + h / 2 - 3, { size: 14, align: "center", bold: true, c: "bg" }); })); g.text("事件从早到晚 →", 46, 20 + 4 * h + 10, { size: 11, c: "soft" }); }
+});
+</script>
+</body>
+</html>

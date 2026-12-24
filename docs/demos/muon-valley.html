@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>狭长的山谷里，三种走法</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, S = 40;
+Demo.mount({
+  title: "狭长的山谷里，三种走法", lead: "要学的是一个 2×2 矩阵，两个方向的陡峭程度相差很多倍，而且与坐标轴不对齐。看误差怎样下降。",
+  legend: [["soft", "普通梯度"], ["b", "Adam：逐个参数调步长"], ["a", "Muon：按方向调步长"]],
+  controls: [{ id: "c", label: "两个方向陡峭程度之比", min: 1, max: 100, step: 1, value: 50 }, { id: "a", label: "与坐标轴的夹角（度）", min: 0, max: 45, step: 5, value: 45 }, { id: "z", label: "梯度噪声", min: 0, max: .5, step: .05, value: 0 }], height: 300, hold: 160,
+  frames({ c, a, z }) {
+    const q = a * Math.PI / 180, R = [[Math.cos(q), -Math.sin(q)], [Math.sin(q), Math.cos(q)]], m = (A, B) => A.map(r => B[0].map((_, j) => r.reduce((s, v, k) => s + v * B[k][j], 0))), T = A => A[0].map((_, j) => A.map(r => r[j])), H = m(m(R, [[1, 0], [0, 1 / c]]), T(R)), W = [[1, .4], [-.3, 1.1]], orth = X => { const n = Math.hypot(...X.flat()) || 1; X = X.map(r => r.map(v => v / n)); for (let i = 0; i < 9; i++) { const A = m(T(X), X); X = m(X, A.map((r, i) => r.map((v, j) => (i === j ? 1.5 : 0) - .5 * v))); } return X; };
+    const run = kind => { const r = Demo.rng(3); let X = [[0, 0], [0, 0]], v = [0, 0, 0, 0], u = [0, 0, 0, 0]; const E = []; for (let t = 1; t <= S + 1; t++) { const d = X.map((r, i) => r.map((x, j) => x - W[i][j])); E.push(Math.sqrt(d.flat().reduce((s, x) => s + x * x, 0) / 4)); const g = m(d, H).map(r_ => r_.map(x => x + z * .3 * r.n())), lr = (kind === "g" ? .9 : .12) * (kind === "g" ? 1 : 1 - (t - 1) / (S + 1)); if (kind === "g") X = X.map((r, i) => r.map((x, j) => x - lr * g[i][j])); else if (kind === "m") { const o = orth(g); X = X.map((r, i) => r.map((x, j) => x - lr * o[i][j])); } else { const f = g.flat(); v = v.map((x, i) => .9 * x + .1 * f[i]); u = u.map((x, i) => .99 * x + .01 * f[i] ** 2); X = X.map((r, i) => r.map((x, j) => { const k = i * 2 + j; return x - lr * v[k] / (1 - .9 ** t) / (Math.sqrt(u[k] / (1 - .99 ** t)) + 1e-8); })); } } return E; };
+    const L = { g: run("g"), a: run("a"), m: run("m") }; return [...Array(S / 2 + 1)].map((_, k) => { const t = 2 * k, E = [L.g[t], L.a[t], L.m[t]], end = t === S; return { L, t, hold: end ? 3500 : undefined, say: `第 ${t} 步的误差：普通梯度 ${fmt(E[0])}，Adam ${fmt(E[1])}，Muon <b>${fmt(E[2])}</b>。${end ? (z > .2 ? "平缓方向上的梯度大半是噪声，放大它反而有害。" : c > 10 ? "普通梯度在平缓方向上几乎不动。" : "两个方向差不多陡时，普通梯度就很好。") : ""}` }; });
+  },
+  draw(g, s) { const mx = Math.max(...s.L.g, ...s.L.a, ...s.L.m) * 1.08, A = g.axes({ x: 42, y: 26, w: g.W - 60, h: 220, xd: [0, S], yd: [0, mx], xt: [0, 10, 20, 30], yt: [0, .2, .4, .6, .8], title: "与目标矩阵的误差", xl: "步" }); [["g", "soft"], ["a", "b"], ["m", "a"]].forEach(([k, c]) => { const q = s.L[k].slice(0, s.t + 1); if (q.length > 1) g.line(q.map((v, i) => [A.X(i), A.Y(v)]), c, 2.5); g.dot(A.X(s.t), A.Y(q.at(-1)), c, 5); }); }
+});
+</script>
+</body>
+</html>

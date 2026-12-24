@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>给样本加权，把转化率拉回真实值</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo;
+Demo.mount({
+  title: "给样本加权，把转化率拉回真实值", lead: "一群相似的用户，每 1000 次触达。先看数据流里进来多少正负样本，再看两种权重怎样修正。",
+  legend: [["c", "正例"], ["b", "真负例"], ["soft", "假负例"]],
+  controls: [{ id: "p", label: "真实转化率", min: .05, max: .6, step: .05, value: .3 }, { id: "l", label: "等待后仍未显现的比例", min: 0, max: 1, step: .05, value: .5 }, { id: "e", label: "对假负例的估计误差", min: -.5, max: .5, step: .1, value: 0 }], height: 250, hold: 2000,
+  frames({ p, l, e }) { const dp = p * l, N = 1000, pos = N * p, neg = N * (1 - p), fake = N * dp, tot = N + fake, est = Math.max(0, dp * (1 + e)), rn = Math.min(1, (1 - p) / (1 - p + est)), W = 1 + est, naive = pos / (N + fake), A = pos * W, B = (neg + fake) * W * rn, out = A / (A + B);
+    return [{ b: [pos, neg, 0], say: `真实情况：1000 次触达里 ${fmt(pos, 0)} 次转化，转化率 <b>${fmt(p * 100, 1)}%</b>。` }, { b: [pos, neg, fake], say: `数据流里：${fmt(fake, 0)} 位晚转化的人先以负例进入，之后又补成正例，被算了两次。直接训练得到 <b>${fmt(naive * 100, 1)}%</b>。` }, { b: [pos, neg * rn, fake * rn], say: `负例乘以“它真的是负例”的概率 ${fmt(rn)}，相当于把假负例的份量扣掉。` }, { b: [A, neg * W * rn, fake * W * rn], say: `再整体乘以 ${fmt(W)}，补回样本总量的变化。转化率变成 <b>${fmt(out * 100, 1)}%</b>。${Math.abs(e) < .05 ? "估计准确时，正好还原真实值。" : "辅助模型估不准，修正也就有偏差。"}` }]; },
+  draw(g, s, p, t) { const b = s.b.map((v, i) => Demo.lerp(p.b[i], v, t)), mx = 1700, w = g.W - 40, X = v => v / mx * w; g.text("正例", 14, 24, { bold: true }); g.rect(14, 38, X(b[0]), 46, "c", .85, 4); g.text(fmt(b[0], 0), 22 + X(b[0]), 61, { size: 12 }); g.text("负例", 14, 112, { bold: true }); g.rect(14, 126, X(b[1]), 46, "b", .8, 4); g.rect(14 + X(b[1]), 126, X(b[2]), 46, "soft", .5, 4); g.text(fmt(b[1] + b[2], 0), 22 + X(b[1] + b[2]), 149, { size: 12 }); const r = b[0] / (b[0] + b[1] + b[2]); g.text("训练数据中的转化率", 14, 204, { c: "soft", size: 12 }); g.text(fmt(r * 100, 1) + "%", 14, 228, { size: 18, bold: true }); }
+});
+</script>
+</body>
+</html>

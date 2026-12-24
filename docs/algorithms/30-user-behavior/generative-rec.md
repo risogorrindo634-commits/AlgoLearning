@@ -313,4 +313,4 @@ for name, o in {"语义编号": {}, "随机编号": dict(rand=True)}.items(): pr
 
 ---
 
-上一篇：[时间间隔编码与目标解耦（TIN / TdPE）](time-interval.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[CoLES 与 MLEM](coles-mlem.md)
+上一篇：[TIGER](tiger.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[CoLES 与 MLEM](coles-mlem.md)

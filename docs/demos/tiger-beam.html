@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>逐位生成，边走边留几条候选</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, K = 4;
+Demo.mount({
+  title: "逐位生成，边走边留几条候选", lead: "生成下一件商品的三位码。每一位只保留累计概率最高的几条前缀，灰色的组合没有对应的商品。",
+  legend: [["a", "保留的前缀"], ["c", "最终候选"], ["b", "没有对应商品（无效）"]],
+  controls: [{ id: "w", label: "保留几条", min: 1, max: 6, step: 1, value: 3 }, { id: "t", label: "温度", min: .5, max: 3, step: .25, value: 1 }], height: 330, hold: 1900,
+  frames({ w, t }) {
+    const r = rng(23), valid = new Set(); for (let i = 0; i < 22; i++) valid.add([0, 0, 0].map(() => Math.floor(r.u() * K)).join("")); const soft = l => { const e = l.map(v => Math.exp(v / t)), s = e.reduce((a, b) => a + b); return e.map(v => v / s); }, node = {}; const P = pre => node[pre] ??= soft([...Array(K)].map((_, q) => 1.3 * r.n() + (pre.length === 2 && valid.has(pre + q) ? 1.6 : 0))); [...Array(K)].forEach((_, a) => { P(""); P("" + a); [...Array(K)].forEach((_, b) => P("" + a + b)); });
+    let B = [["", 1]]; const lev = [], F = [{ lev: [], say: "从用户历史出发，先预测第一位，也就是最粗的类别。" }]; for (let d = 0; d < 3; d++) { const all = B.flatMap(([p, q]) => P(p).map((v, c) => [p + c, q * v])).sort((a, b) => b[1] - a[1]); B = all.slice(0, w); lev.push({ all, keep: new Set(B.map(b => b[0])) }); const bad = B.filter(b => !valid.has(b[0])).length; F.push({ lev: lev.slice(), valid, hold: d === 2 ? 3500 : undefined, say: d < 2 ? `第 ${d + 1} 位：比较 ${all.length} 条，保留 <b>${B.map(b => b[0]).join("、")}</b>，合计概率 ${fmt(B.reduce((a, b) => a + b[1], 0))}。` : `完成。概率最高的是 <b>${B[0][0]}</b>（${fmt(B[0][1])}）。${bad ? `${B.length} 条里有 ${bad} 条没有对应商品，要跳过，所以应多保留几条。` : "全部对应真实商品。"}${(() => { let best = ["", 0]; valid.forEach(v => { const q = P("")[v[0]] * P(v[0])[v[1]] * P(v.slice(0, 2))[v[2]]; if (q > best[1]) best = [v, q]; }); return B.some(b => b[0] === best[0]) ? "" : `真正概率最高的有效商品是 ${best[0]}，它在中途被丢掉了。`; })()}` }); } return F;
+  },
+  draw(g, s) { const cols = [.12, .42, .74].map(v => v * g.W); g.dot(14, 160, "ink", 6); s.lev.forEach((L, d) => { const n = L.all.length, vis = L.all.slice(0, 14).sort((a, b) => a[0] < b[0] ? -1 : 1), h = 300 / Math.max(vis.length, 4); L.pos = {}; vis.forEach(([p, q], i) => { const y = 14 + (i + .5) * h, k = L.keep.has(p), bad = d === 2 && !s.valid.has(p); L.pos[p] = y; const y0 = d ? s.lev[d - 1].pos[p.slice(0, -1)] : 160, x0 = d ? cols[d - 1] + 62 : 20; if (y0 !== undefined) g.line([[x0, y0], [cols[d] - 4, y]], k ? "a" : "line", k ? 2 : 1, [], k ? .9 : .6); g.rect(cols[d], y - Math.min(10, h / 2 - 1), 58, Math.min(20, h - 2), k ? (bad ? "b" : d === 2 ? "c" : "a") : "shade", k ? .45 : 1, 4); g.text(`${p} ${fmt(q)}`, cols[d] + 29, y, { size: 10.5, align: "center", c: k ? "ink" : "soft" }); }); if (n > 14) g.text(`另有 ${n - 14} 条`, cols[d], 322, { size: 10, c: "soft" }); }); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一条曲线装不下“零”和“长尾”</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, N = 4000, pdf = (x, m, s) => Math.exp(-((Math.log(x) - m) ** 2) / 2 / s / s) / (x * s * Math.sqrt(2 * Math.PI)), cdf = z => { const t = 1 / (1 + .3275911 * Math.abs(z) / Math.SQRT2), e = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-z * z / 2); return z < 0 ? (1 - e) / 2 : (1 + e) / 2; };
+Demo.mount({
+  title: "一条曲线装不下“零”和“长尾”", lead: "柱子是用户未来 90 天的消费。先看一条正态曲线能不能描述它，再把“买不买”和“买多少”拆开。",
+  legend: [["a", "实际人数占比"], ["b", "正态"], ["c", "零的概率加对数正态"]],
+  controls: [{ id: "p", label: "会消费的比例", min: .05, max: .9, step: .05, value: .3 }, { id: "s", label: "长尾程度", min: .2, max: 1.4, step: .1, value: .8 }], height: 300, hold: 1800,
+  frames({ p, s }) {
+    const r = rng(3), y = [...Array(N)].map(() => r.u() < p ? Math.exp(3.4 + s * r.n()) : 0), pos = y.filter(v => v > 0), mean = y.reduce((a, b) => a + b) / N, sd = Math.sqrt(y.reduce((a, b) => a + (b - mean) ** 2, 0) / N), l = pos.map(Math.log), m = l.reduce((a, b) => a + b) / l.length, sg = Math.sqrt(l.reduce((a, b) => a + (b - m) ** 2, 0) / l.length), P = pos.length / N, w = 8, B = 20, H = Array(B).fill(0); y.forEach(v => v > 0 && v < w * B && H[Math.floor(v / w)]++);
+    const base = { z: 1 - P, H: H.map(h => h / N), w, B, nrm: [...Array(B + 1)].map((_, i) => cdf((i * w - mean) / sd)), ln: [...Array(B + 1)].map((_, i) => i ? P * cdf((Math.log(i * w) - m) / sg) : 0) }, neg = cdf(-mean / sd), est = P * Math.exp(m + sg * sg / 2);
+    return [{ ...base, k: 0, say: `${N} 位用户，<b>${fmt((1 - P) * 100, 0)}%</b> 消费为 0。平均 ${fmt(mean, 1)} 元，消费者的中位数是 ${fmt(Math.exp(m), 1)} 元。` }, { ...base, k: 1, say: `用一条正态曲线去套：均值 ${fmt(mean, 1)}，标准差 ${fmt(sd, 1)}。它认为有 <b>${fmt(neg * 100, 0)}%</b> 的人消费为负，又完全没有零处的尖峰。` }, { ...base, k: 2, say: `拆成两部分：会不会买 ${fmt(P)}，买的话金额取对数后服从正态。平均消费 = ${fmt(P)} × exp(${fmt(m)} + ${fmt(sg)}² ÷ 2) = <b>${fmt(est, 1)} 元</b>，与实际 ${fmt(mean, 1)} 元相符。` }];
+  },
+  draw(g, s) { const mx = Math.max(...s.H, .02) * 1.5, A = g.axes({ x: 62, y: 30, w: g.W - 80, h: 212, xd: [0, s.w * s.B], yd: [0, mx], xt: [0, 40, 80, 120], yt: [], title: "人数占比", xl: "消费（元）" }), bw = A.w / s.B; g.rect(14, A.Y(0) - 212 * s.z, 30, 212 * s.z, "a", .8, 3); g.text(fmt(s.z * 100, 0) + "%", 29, A.Y(0) - 212 * s.z - 9, { size: 11, align: "center" }); g.text("零", 29, A.Y(0) + 12, { size: 11, align: "center", c: "soft" });
+    s.H.forEach((h, i) => g.rect(A.x + i * bw + 1, A.Y(h), bw - 2, A.Y(0) - A.Y(h), "a", .5)); if (s.k === 1) g.line(s.nrm.slice(1).map((v, i) => [A.x + (i + .5) * bw, A.Y(Math.min(mx, v - s.nrm[i]))]), "b", 2.5); if (s.k === 2) g.line(s.ln.slice(1).map((v, i) => [A.x + (i + .5) * bw, A.Y(v - s.ln[i])]), "c", 2.5); }
+});
+</script>
+</body>
+</html>

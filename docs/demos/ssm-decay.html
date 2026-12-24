@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>记忆像水桶：漏得多快，由步长决定</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, N = 40, X = [...Array(N)].map((_, t) => t === 4 ? 2 : t === 5 ? 1.5 : t === 20 ? 1 : t > 8 ? .35 * Math.sin(t * 2.1) : .1);
+Demo.mount({
+  title: "记忆像水桶：漏得多快，由步长决定", lead: "状态每一步先按 exp(−Δ) 漏掉一部分，再加入当前输入。Δ 大，忘得快、写得多；Δ 小，记得久、写得少。",
+  legend: [["soft", "输入"], ["a", "小步长"], ["b", "大步长"]],
+  controls: [{ id: "a", label: "小步长", min: .01, max: .3, step: .01, value: .05 }, { id: "b", label: "大步长", min: .3, max: 3, step: .1, value: 1 }], height: 380, hold: 170,
+  frames({ a, b }) { const run = d => { let h = 0; return X.map(x => h = Math.exp(-d) * h + (1 - Math.exp(-d)) * x); }, A = run(a), B = run(b), hf = d => Math.log(2) / d; return X.map((x, t) => ({ A, B, t, hold: t === N - 1 ? 3500 : undefined, say: t < N - 1 ? `第 ${t} 步：输入 ${fmt(x)}，小步长状态 ${fmt(A[t], 3)}，大步长状态 ${fmt(B[t], 3)}。` : `小步长每 ${fmt(hf(a), 1)} 步忘掉一半，大步长每 ${fmt(hf(b), 1)} 步忘掉一半。大步长紧跟最近的输入，小步长留住平均水平。<b>步长固定时，只能二选一</b>。` })); },
+  draw(g, s) { const A = g.axes({ x: 42, y: 26, w: g.W - 60, h: 120, xd: [0, N], yd: [-.5, 2.2], yt: [0, 1, 2], title: "输入" }); X.forEach((x, t) => g.rect(A.X(t) + 1, A.Y(x), A.w / N - 2, A.Y(0) - A.Y(x), "soft", t <= s.t ? .7 : .2)); const B = g.axes({ x: 42, y: 200, w: g.W - 60, h: 140, xd: [0, N], yd: [-.5, 2], xt: [0, 10, 20, 30], yt: [0, 1, 2], title: "状态", xl: "步" }); [["A", "a"], ["B", "b"]].forEach(([k, c]) => { const q = s[k].slice(0, s.t + 1); if (q.length > 1) g.line(q.map((v, t) => [B.X(t + .5), B.Y(v)]), c, 2.5); g.dot(B.X(s.t + .5), B.Y(q.at(-1)), c, 4); }); }
+});
+</script>
+</body>
+</html>

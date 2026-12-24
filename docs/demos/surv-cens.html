@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>没看到流失，不等于没有流失</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, N = 14, T = 24;
+Demo.mount({
+  title: "没看到流失，不等于没有流失", lead: "每条横线是一位用户的观察期。实心点是流失，空心端点表示观察到此中断，之后的事情不知道。看三种处理方法得到的留存率。",
+  legend: [["b", "流失"], ["a", "失去观察"], ["c", "生存曲线估计"]],
+  controls: [{ id: "c", label: "失去观察的快慢", min: 0, max: .1, step: .01, value: .04 }, { id: "h", label: "每周流失风险", min: .01, max: .1, step: .01, value: .04 }], height: 420, hold: 200,
+  frames({ c, h }) {
+    const gen = (r, n) => [...Array(n)].map(() => { const a = -Math.log(1 - r.u()) / h, b = c ? -Math.log(1 - r.u()) / c : 1e9; return { t: Math.min(a, b, T), e: a <= Math.min(b, T), full: b >= T && a > T }; }), A = gen(rng(6), N).sort((a, b) => a.t - b.t), B = gen(rng(2), 6000), km = []; let S = 1; const s = B.slice().sort((a, b) => a.t - b.t); let i = 0; for (let w = 0; w <= T; w++) { while (i < s.length && s[i].t <= w) { if (s[i].e) S *= 1 - 1 / (s.length - i); i++; } km.push([w, S]); }
+    const tr = Math.exp(-h * T), n1 = 1 - B.filter(u => u.e).length / B.length, k = B.filter(u => u.e || u.t >= T), n2 = k.length ? k.filter(u => !u.e).length / k.length : 0;
+    return [...Array(T + 1)].map((_, w) => ({ A, km, w, tr: [...Array(T + 1)].map((_, q) => [q, Math.exp(-h * q)]), hold: w === T ? 4000 : undefined, say: w < T ? `第 ${w} 周：流失 ${A.filter(u => u.e && u.t <= w).length} 人，失去观察 ${A.filter(u => !u.e && u.t <= w).length} 人，还在观察 <b>${A.filter(u => u.t > w).length}</b> 人。只有还在观察的人才能参与这一周的计算。` : `用 6000 人估计 24 周留存率。当作没流失：${fmt(n1 * 100, 0)}%；直接丢掉：${fmt(n2 * 100, 0)}%；逐周相乘：<b>${fmt(km.at(-1)[1] * 100, 0)}%</b>；真实：${fmt(tr * 100, 0)}%。` }));
+  },
+  draw(g, s) { const A = g.axes({ x: 38, y: 24, w: g.W - 56, h: 190, xd: [0, T], yd: [0, N], xt: [0, 6, 12, 18], title: "14 位用户", xl: "周" }); s.A.forEach((u, i) => { const y = A.Y(i + .5), e = Math.min(u.t, s.w); g.line([[A.X(0), y], [A.X(e), y]], "soft", 2, [], .6); if (u.t <= s.w && u.t < T) { if (u.e) g.dot(A.X(u.t), y, "b", 5); else { g.dot(A.X(u.t), y, "a", 5); g.dot(A.X(u.t), y, "bg", 2.5); } } }); const B = g.axes({ x: 38, y: 268, w: g.W - 56, h: 110, xd: [0, T], yd: [0, 1], xt: [0, 6, 12, 18], yt: [0, .5, 1], title: "还没流失的比例", xl: "周" }); g.line(s.tr.map(p => [B.X(p[0]), B.Y(p[1])]), "soft", 1.5, [4, 4]); const k = s.km.slice(0, s.w + 1); if (k.length > 1) g.line(k.map(p => [B.X(p[0]), B.Y(p[1])]), "c", 2.5); }
+});
+</script>
+</body>
+</html>

@@ -1,10 +1,10 @@
 # 用户行为：从一串点击到一个可用的用户表示
 
-这一族的 18 篇大多来自工业系统，论文里结构、工程和业务目标混在一起。拆开来看，它们都在回答六个问题中的一两个。
+这一族的 21 篇大多来自工业系统，论文里结构、工程和业务目标混在一起。拆开来看，它们都在回答七个问题中的一两个。
 
 两条主线是理解其余各篇的起点：[SASRec 主线](sasrec.md)问“下一个会是什么”，[DIN → SIM → TWIN](din-sim.md) 问“这一个会不会点”。
 
-## 六个问题
+## 七个问题
 
 | 问题 | 关键矛盾 | 在哪里讲透 |
 | --- | --- | --- |
@@ -12,8 +12,9 @@
 | 历史怎样读 | 次数、时间远近、历史长短都是信息，标准注意力会丢掉一部分 | [HSTU](hstu.md)、[时间间隔编码](time-interval.md)、[LAIN](lain.md) |
 | 历史很长怎样算得起 | 上万条行为逐条计算来不及，截断又会丢信息 | [DIN → SIM → TWIN](din-sim.md)、[LONGER 与 HyFormer](longer-hyformer.md) |
 | 异质特征怎样混 | 年龄与视频标签没有共同的语义空间 | [DCN V2](dcn-v2.md)、[RankMixer](rankmixer.md)、[FAT](fat.md)、[OneTrans](onetrans.md) |
-| 大模型怎样用起来 | 效果随规模增长，线上延迟却不能增长 | [LUM](lum.md)、[NuFormer](nuformer.md)、[规模规律](scaling-laws.md) |
-| 内容和行为怎样编号 | 上亿个随机编号学不过来 | [GTS-LUM](gts-lum.md)、[OneRec 与 PinRec](generative-rec.md) |
+| 大模型怎样用起来 | 效果随规模增长，线上延迟却不能增长 | [LUM](lum.md)、[NuFormer](nuformer.md)、[PRAGMA](pragma.md)、[规模规律](scaling-laws.md) |
+| 内容和行为怎样编号 | 上亿个随机编号学不过来 | [TIGER](tiger.md)、[GTS-LUM](gts-lum.md)、[OneRec 与 PinRec](generative-rec.md) |
+| 用户值多少钱 | 大多数人是 0，少数人极高 | [ZILN](ziln.md) |
 
 ## 一条数据的旅程
 
@@ -64,7 +65,7 @@ flowchart LR
 1. **先懂目标**：PinnerFormer → CoLES 与 MLEM → TAPES。目标决定表示里留下什么，比结构更根本。
 2. **再看怎样读历史**：时间间隔编码 → HSTU → LAIN。
 3. **然后看怎样融合**：DCN V2 → RankMixer → FAT → OneTrans。
-4. **最后看怎样落地**：NuFormer → LUM → 规模规律。GTS-LUM 与生成式推荐按兴趣阅读。
+4. **最后看怎样落地**：NuFormer → PRAGMA → LUM → 规模规律。语义编号按 TIGER → GTS-LUM → 生成式推荐的顺序读。需要预测消费金额时读 ZILN。
 
 ## 用于流失或衰减预测时
 

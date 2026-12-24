@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>树深与特征交互</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="trees.js"></script>
+<script>
+Trees.lab({
+  title: "树深决定能表达几阶交互",
+  lead: "两个特征 x₁（横）与 x₂（纵），颜色是模型输出，蓝为正、橙为负。三个模型分别用深 1、深 2、深 4 的树。",
+  tasks: {
+    xor: { label: "两个特征交互：同号为正", dim: 2, n: 400, noise: .3, f: ([a, b]) => (a > .5) === (b > .5) ? 1 : -1 },
+    add: { label: "各管各的：相加即可", dim: 2, n: 400, noise: .3, f: ([a, b]) => (a > .5 ? .8 : -.8) + (b > .5 ? .6 : -.6) },
+    ring: { label: "圆环：越靠中心越高", dim: 2, n: 400, noise: .3, f: ([a, b]) => Math.hypot(a - .5, b - .5) < .3 ? 1 : -1 }
+  },
+  base: { loss: "sq", rounds: 200, eta: .1, minLeaf: 5 },
+  params: { depth: { label: "树深", values: [1, 2, 4], names: ["深 1", "深 2", "深 4"], why: t => ({ xor: "深 1 的树一次只能问一个特征，加多少棵都只是“x₁ 的函数加 x₂ 的函数”，所以永远学不会同号规律。深 2 能学会，但第一刀单看毫无收益，只能靠偶然切在哪里，进展很慢。", add: "规律本来就是两个特征各自的作用相加，深 1 已经够用。更深的树多出来的表达能力只会用来拟合噪声。", ring: "“在圆内”要求左右、上下四个条件同时成立。深 1 只能画出十字形的亮带，深 4 一棵树就能框出中心。" })[t] } }
+});
+</script>
+</body>
+</html>

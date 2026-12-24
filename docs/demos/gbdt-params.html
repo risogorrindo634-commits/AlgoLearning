@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GBDT 关键参数</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="trees.js"></script>
+<script>
+Trees.lab({
+  title: "GBDT 关键参数：改一个旋钮，看三种结果",
+  lead: "120 个带噪数据点。每次只改一个参数，三个取值同时训练。上排是学出的函数，下图是误差。",
+  data: { dim: 1, n: 120, noise: .45, f: ([x]) => Math.sin(x * 9) * .9 + (x > .65 ? .7 : -.2) },
+  base: { loss: "sq", rounds: 400, eta: .1, depth: 3, minLeaf: 1 },
+  params: {
+    eta: { label: "学习率 η", values: [1, .1, .02], names: ["η=1", "η=0.1", "η=0.02"], why: "η 越小，到达最低点所需的棵数越多。η=1 几轮就到底，随后迅速背噪声；很小的 η 曲线平缓，早停选错几十轮也没关系。" },
+    depth: { label: "树深", values: [1, 3, 6], names: ["深 1", "深 3", "深 6"], why: "树越深，每一轮学得越多，也越快开始背噪声。深 6 的训练误差几乎降到 0，验证误差却在上升。" },
+    minLeaf: { label: "叶子最少样本数", values: [1, 8, 30], names: ["至少 1", "至少 8", "至少 30"], why: "限制叶子大小后，单个离群点无法独占一片叶子，后期的上升明显变缓。限制过大，则切不出细节。" },
+    subsample: { label: "行采样比例", values: [1, .5, .1], names: ["全部", "每轮 50%", "每轮 10%"], fix: { minLeaf: 3 }, why: "每棵树看到不同的一部分样本，单棵树的偶然错误会被后面的树平均掉。采样越少，单棵树越粗糙，需要的棵数也越多。" }
+  }
+});
+</script>
+</body>
+</html>

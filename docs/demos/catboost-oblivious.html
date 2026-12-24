@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>对称树与查表</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, Q = [["活跃天数 > 3", 0, 3], ["消息数 > 20", 1, 20], ["注册月数 > 12", 2, 12]], W = [-1.2, -.6, -.4, .1, .2, .5, .9, 1.8];
+Demo.mount({
+  title: "对称树：三个比较，拼出一个下标",
+  lead: "深 3 的对称树，同一层问同一个问题。每个答案是二进制的一位，三位拼起来就是叶子编号。",
+  legend: [["b", "当前用户"], ["a", "被查到的叶子"]],
+  controls: [{ id: "a", label: "活跃天数", min: 0, max: 7, step: 1, value: 5 }, { id: "m", label: "消息数", min: 0, max: 50, step: 5, value: 10 }, { id: "t", label: "注册月数", min: 0, max: 24, step: 2, value: 18 }], height: 360, hold: 1300,
+  frames({ a, m, t }) { const v = [a, m, t], bits = Q.map(([, j, c]) => +(v[j] > c)), out = [{ v, bits, k: 0, say: "普通的深 3 树有 7 个内部节点，要存 7 个条件，走哪条路取决于前一步的答案。对称树只存 <b>3 个条件</b>和 8 个叶子值。" }]; Q.forEach(([n], i) => out.push({ v, bits, k: i + 1, say: `第 ${i + 1} 层：“${n}”？这个用户是 ${v[i]}，答案 <b>${bits[i]}</b>。${i ? "" : "同一层的所有节点问的都是这个问题。"}剩余候选叶子 ${8 / 2 ** (i + 1)} 片。` })); const id = bits[0] * 4 + bits[1] * 2 + bits[2]; out.push({ v, bits, id, k: 4, hold: 3000, say: `下标 = ${bits[0]}×4 + ${bits[1]}×2 + ${bits[2]} = <b>${id}</b>，直接从数组取出 <b>${fmt(W[id], 1)}</b>。三个比较互不依赖，CPU 可以一次对许多用户同时做，没有难以预测的跳转，所以推理特别快。` }); return out; },
+  draw(g, s) {
+    const w = g.W, y = d => 24 + d * 56, x = (d, i) => (i + .5) / 2 ** d * w; const path = [0]; s.bits.forEach(b => path.push(path.at(-1) * 2 + b)); for (let d = 0; d < 3; d++) for (let i = 0; i < 2 ** d; i++) for (const c of [0, 1]) { const on = s.k > d && path[d] === i && s.bits[d] === c; g.line([[x(d, i), y(d)], [x(d + 1, i * 2 + c), y(d + 1)]], on ? "b" : "line", on ? 3.5 : 1.3); } for (let d = 0; d < 3; d++) { for (let i = 0; i < 2 ** d; i++) g.dot(x(d, i), y(d), s.k > d && path[d] === i ? "b" : "soft", 9); const T = Q[d][0]; g.rect(0, y(d) + 14, 98, 20, "bg", .85, 4); g.text(T, 2, y(d) + 24, { size: 12, bold: s.k === d + 1, c: s.k === d + 1 ? "ink" : "soft" }); }
+    const b = w / 8; W.forEach((v, i) => { const on = s.id === i; g.rect(i * b + 2, 186, b - 4, 34, on ? "a" : "shade", on ? .5 : 1, 5); g.text(fmt(v, 1), i * b + b / 2, 203, { align: "center", size: 13, bold: on }); g.text(i.toString(2).padStart(3, "0"), i * b + b / 2, 234, { align: "center", size: 12, c: "soft" }); }); g.text("叶子数组（下标为二进制）", 0, 256, { size: 12, c: "soft" }); const c = Math.min(64, w / 6); g.text("拼出的下标", 0, 292, { bold: true }); s.bits.forEach((q, i) => { const X = 100 + i * (c + 8); g.box(X, 274, c, 40, s.k > i ? "b" : "line", s.k > i ? 2.5 : 1, 6); if (s.k > i) g.text(q, X + c / 2, 294, { size: 20, bold: true, align: "center" }); g.text("×" + 2 ** (2 - i), X + c / 2, 328, { size: 12, c: "soft", align: "center" }); });
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>有序提升</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo;
+Demo.mount({
+  title: "有序提升：残差也不能偷看自己",
+  lead: "同一片叶子里有 n 个用户，标签是纯噪声（真实均值 0，方差 1），本来没有任何规律可学。比较两种算残差的方法。",
+  legend: [["a", "用来算预测的用户"], ["b", "正在算残差的用户"], ["c", "既算预测又算残差：泄漏"]],
+  controls: [{ id: "n", label: "叶子样本数 n", min: 2, max: 10, step: 1, value: 6 }], height: 400, hold: 1100,
+  frames({ n }) {
+    const r = rng(9), y = Array.from({ length: n }, () => r.n()), mean = a => a.reduce((s, v) => s + v, 0) / a.length, m = mean(y), plain = y.map(v => v - m), ord = y.map((v, i) => v - (i ? mean(y.slice(0, i)) : 0)); let A = 0, B = 0, C = 0; const q = rng(77), T = 6000; for (let t = 0; t < T; t++) { const z = Array.from({ length: n }, () => q.n()), a = mean(z), last = z[n - 1]; A += (last - a) ** 2 / T; B += (last - mean(z.slice(0, n - 1))) ** 2 / T; C += (q.n() - a) ** 2 / T; } const b = { n, y, plain, ord };
+    return [{ ...b, mode: 0, say: `${n} 个用户的标签。叶子输出它们的均值 <b>${fmt(m)}</b>。` }, { ...b, mode: 1, i: n - 1, hold: 2200, say: `普通做法：每个用户的残差都用全体均值来算，而均值里<b>包含他自己的标签</b>。预测被自己拉过去，残差系统性偏小。` }, ...Array.from({ length: n }, (_, i) => ({ ...b, mode: 2, i, say: i ? `有序做法：用户 ${i + 1} 只用排在前面的 ${i} 人的均值 ${fmt(mean(y.slice(0, i)))}，残差 <b>${fmt(ord[i])}</b>。` : `有序做法：先随机排队。用户 1 前面没人，用先验 0，残差 <b>${fmt(ord[0])}</b>。` })), { ...b, mode: 3, V: [A, B, C], hold: 4000, say: `重复 6000 次，残差的方差：普通做法 <b>${fmt(A)}</b>，有序（取排在最后的用户）<b>${fmt(B)}</b>，真正的新用户 <b>${fmt(C)}</b>。普通做法让模型以为自己学得不错，有序做法的残差不会偏小，与面对新用户时同一量级。${n <= 3 ? "叶子越小，偏差越严重。" : "把 n 调小，差距会更大。"}` }];
+  },
+  draw(g, s) {
+    const n = s.n, w = g.W - 46, A = g.axes({ x: 38, y: 26, w, h: 120, xd: [0, n], yd: [-2.6, 2.6], yt: [-2, 0, 2], title: "用户标签" }), b = w / n; s.y.forEach((v, i) => { const c = s.mode === 1 ? "c" : s.mode === 2 ? i < s.i ? "a" : i === s.i ? "b" : "soft" : "soft"; g.rect(A.X(i) + b * .22, A.Y(0), b * .56, A.Y(v) - A.Y(0), c, s.mode === 2 && i > s.i ? .3 : 1, 3); g.text(i + 1, A.X(i + .5), 160, { size: 12, align: "center", c: "soft" }); });
+    if (s.mode < 3) { const B = g.axes({ x: 38, y: 210, w, h: 130, xd: [0, n], yd: [-3, 3], yt: [-2, 0, 2], title: s.mode === 2 ? "有序残差（灰色为普通残差）" : "残差" }); if (s.mode) s.y.forEach((_, i) => { g.rect(B.X(i) + b * .15, B.Y(0), b * .3, B.Y(s.plain[i]) - B.Y(0), s.mode === 1 ? "c" : "soft", s.mode === 1 ? 1 : .5, 2); if (s.mode === 2 && i <= s.i) g.rect(B.X(i) + b * .5, B.Y(0), b * .3, B.Y(s.ord[i]) - B.Y(0), "b", 1, 2); }); }
+    else { const B = g.axes({ x: 38, y: 210, w, h: 130, xd: [0, 3], yd: [0, 2.1], yt: [0, 1, 2], title: "残差方差（6000 次模拟）" }); s.V.forEach((v, i) => { g.rect(B.X(i) + w / 12, B.Y(v), w / 6, B.Y(0) - B.Y(v), ["c", "b", "a"][i], 1, 4); g.text(fmt(v), B.X(i + .5), B.Y(v) - 10, { align: "center", bold: true }); g.text(["普通残差", "有序残差", "真正的新用户"][i], B.X(i + .5), 356, { align: "center", size: 12 }); }); }
+  }
+});
+</script>
+</body>
+</html>

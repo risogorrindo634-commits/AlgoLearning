@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>记忆容量</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, Ks = [2, 4, 8, 12, 16, 20, 24, 32, 40, 48], names = ["累加", "衰减", "Delta"], hues = ["b", "c", "a"];
+Demo.mount({
+  title: "固定大小的记忆能装多少东西",
+  lead: "写入若干随机的键值对，再反复改写其中一些，最后逐个读回。误差 1 相当于完全没记住。每个点是 12 次随机实验的平均。",
+  legend: [["b", "累加（线性注意力）"], ["c", "衰减（α）"], ["a", "Delta 规则"]],
+  controls: [{ id: "d", label: "状态维度 d", min: 8, max: 32, step: 8, value: 16 }, { id: "re", label: "改写次数", min: 0, max: 64, step: 16, value: 32 }, { id: "al", label: "衰减 α", min: .8, max: 1, step: .05, value: .95 }], height: 330, hold: 700,
+  frames({ d, re, al }) {
+    const E = Ks.map(K => { const e = [0, 0, 0]; for (let q = 0; q < 12; q++) { const r = rng(K * 100 + q + d), keys = Array.from({ length: K }, () => { const v = Array.from({ length: d }, () => r.n()), m = Math.hypot(...v); return v.map(x => x / m); }), S = [0, 1, 2].map(() => new Float64Array(d)), val = Array(K).fill(0), write = i => { val[i] = r.n(); const k = keys[i], dot = S[2].reduce((s, v, j) => s + v * k[j], 0); for (let j = 0; j < d; j++) { S[0][j] += val[i] * k[j]; S[1][j] = al * S[1][j] + val[i] * k[j]; S[2][j] += (val[i] - dot) * k[j]; } }; for (let i = 0; i < K; i++) write(i); for (let t = 0; t < re; t++) write(Math.floor(r.u() * K)); S.forEach((s, m) => keys.forEach((k, i) => e[m] += (s.reduce((a, v, j) => a + v * k[j], 0) - val[i]) ** 2 / K / 12)); } return e; });
+    return Ks.map((K, i) => { const e = E[i], b = e.indexOf(Math.min(...e)); return { E, i, d, K, hold: i === Ks.length - 1 ? 3500 : undefined, say: `${K} 个键。误差：${names.map((n, m) => `${n} ${m === b ? "<b>" : ""}${fmt(e[m])}${m === b ? "</b>" : ""}`).join("，")}。${K < d ? "键数少于维度，" + (b === 2 ? "Delta 规则能把旧值准确换掉。" : "各键之间仍有干扰。") : K === d ? "键数正好等于维度，这是能精确存储的上限。" : "键数超过维度，任何更新规则都装不下，差别只在忘掉谁。"}` }; });
+  },
+  draw(g, s) { const A = g.axes({ x: 40, y: 26, w: g.W - 54, h: 260, xd: [0, 50], yd: [0, 4], yt: [0, 1, 2, 3, 4], xt: [0, 10, 20, 30, 40, 50], title: "读回误差与键的个数", xl: "" }); g.rect(A.X(s.d), 26, A.X(50) - A.X(s.d), 260, "shade", .6); g.line([[A.X(s.d), 26], [A.X(s.d), 286]], "ink", 1.5, [5, 4]); g.text(`键数 = d = ${s.d}`, A.X(s.d) + 6, 38, { size: 12 }); g.line([[40, A.Y(1)], [g.W - 14, A.Y(1)]], "soft", 1.2, [3, 3]); hues.forEach((c, m) => { g.line(s.E.slice(0, s.i + 1).map((e, i) => [A.X(Ks[i]), A.Y(Math.min(4, e[m]))]), c, 2.6); s.E.slice(0, s.i + 1).forEach((e, i) => g.dot(A.X(Ks[i]), A.Y(Math.min(4, e[m])), c, 4)); }); g.text("键的个数", g.W - 14, 314, { size: 12, align: "right", c: "soft" }); }
+});
+</script>
+</body>
+</html>

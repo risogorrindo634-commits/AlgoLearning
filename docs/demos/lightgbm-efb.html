@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EFB 互斥特征捆绑</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, R = 12, names = ["北京", "上海", "广州", "学生", "会员", "退款"], bins = [1, 1, 1, 1, 3, 2];
+const r = rng(12), X = Array.from({ length: R }, () => { const c = Math.floor(r.u() * 4); return [+(c === 0), +(c === 1), +(c === 2), +(r.u() < .22), r.u() < .4 ? 1 + Math.floor(r.u() * 3) : 0, r.u() < .2 ? 1 + Math.floor(r.u() * 2) : 0]; });
+const conf = names.map((_, i) => names.map((_, j) => i === j ? 0 : X.filter(x => x[i] && x[j]).length));
+Demo.mount({
+  title: "EFB：把从不同时出现的列合成一列",
+  lead: "12 个用户、6 个稀疏列，空白表示 0。同一行里两列都非零就是一次冲突。冲突少的列可以共用一列。",
+  controls: [{ id: "K", label: "每个捆绑允许的冲突数", min: 0, max: 3, step: 1, value: 0 }], height: W => W < 560 ? 585 : 330, hold: 1500,
+  frames({ K }) {
+    const deg = conf.map(c => c.reduce((a, b) => a + b)), ord = names.map((_, i) => i).sort((a, b) => deg[b] - deg[a]), Bs = [], out = [{ B: [], say: "原始数据：大部分格子是 0，但直方图仍要为 6 列各扫一遍。" }, { B: [], graph: 1, say: `数出每两列的冲突次数。例如“北京”和“上海”从不冲突，为 0。按总冲突数从多到少处理：${ord.map(i => names[i]).join("、")}。` }];
+    for (const f of ord) { let k = Bs.findIndex(b => b.c + b.f.reduce((s, j) => s + conf[f][j], 0) <= K), why; if (k < 0) { k = Bs.length; Bs.push({ f: [], c: 0 }); why = Bs.length > 1 ? `和已有捆绑的冲突都超过 ${K}，新开一个` : "放进第一个捆绑"; } else why = `和捆绑 ${k + 1} 的冲突没有超过 ${K}，放进去`; Bs[k].c += Bs[k].f.reduce((s, j) => s + conf[f][j], 0); Bs[k].f.push(f); out.push({ B: Bs.map(b => ({ f: [...b.f], c: b.c })), graph: 1, cur: f, say: `“${names[f]}”：${why}。` }); }
+    const B = Bs.map(b => { let o = 0; return { ...b, off: b.f.map(f => { const v = o; o += bins[f]; return v; }) }; }), lost = B.reduce((s, b) => s + b.c, 0), M = B.reduce((a, b) => b.f.length > a.f.length ? b : a); out.push({ B, merge: 1, hold: 3000, say: `合并：同一捆绑里的列各占一段编号。${M.f.map((f, i) => `“${names[f]}”占 ${M.off[i] + 1}${bins[f] > 1 ? "–" + (M.off[i] + bins[f]) : ""}`).join("，")}。6 列变成 <b>${B.length}</b> 列，直方图工作量降到 ${fmt(B.length / 6 * 100, 0)}%。${lost ? `<b>有 ${lost} 处冲突，后写入的值覆盖了前面的，丢了信息。</b>` : "没有冲突，信息完全保留。"}` }); return out;
+  },
+  draw(g, s) {
+    const nar = g.W < 560, c = Math.min(nar ? 46 : 42, (g.W * (nar ? 1 : .48) - 24) / 6), h = 20, col = f => { const k = s.B.findIndex(b => b.f.includes(f)); return k < 0 ? "soft" : ["a", "b", "c", "ink"][k % 4]; }; names.forEach((n, j) => { g.text(n, 24 + c * (j + .5), 14, { size: 12, align: "center", bold: s.cur === j }); X.forEach((x, i) => { g.rect(24 + j * c, 28 + i * h, c - 2, h - 2, "shade", 1, 3); if (x[j]) { g.rect(24 + j * c, 28 + i * h, c - 2, h - 2, col(j), .45, 3); g.text(x[j], 24 + c * (j + .5) - 1, 27 + h * (i + .5), { size: 12, align: "center" }); } }); }); X.forEach((_, i) => g.text(i + 1, 16, 27 + h * (i + .5), { size: 11, align: "right", c: "soft" }));
+    const x0 = nar ? 40 : 24 + c * 6 + 56, y0 = nar ? 300 : 0; if (s.merge) { const w = Math.min(70, (g.W - x0) / s.B.length); s.B.forEach((b, k) => { g.text(`捆绑 ${k + 1}`, x0 + w * (k + .5), y0 + 14, { size: 12, align: "center", bold: true }); X.forEach((x, i) => { let v = 0, hit = 0; b.f.forEach((f, q) => { if (x[f]) { v = b.off[q] + x[f]; hit++; } }); g.rect(x0 + w * k, y0 + 28 + i * h, w - 3, h - 2, v ? ["a", "b", "c", "ink"][k % 4] : "shade", v ? .45 : 1, 3); if (hit > 1) g.box(x0 + w * k, y0 + 28 + i * h, w - 3, h - 2, "ink", 2, 3); if (v) g.text(v, x0 + w * (k + .5), y0 + 27 + h * (i + .5), { size: 12, align: "center" }); }); }); }
+    else if (s.graph) { const z = Math.min(38, (g.W - x0) / 6); g.text("两列同时非零的次数", x0, y0 + 14, { bold: true }); conf.forEach((q, i) => { g.text(names[i], x0 - 6, y0 + 52 + z * (i + .5), { size: 12, align: "right" }); g.text(names[i], x0 + z * (i + .5), y0 + 40, { size: 12, align: "center" }); q.forEach((v, j) => { if (i !== j) g.cell(x0 + j * z, y0 + 52 + i * z, z, z, -v, 4, String(v)); }); }); }
+  }
+});
+</script>
+</body>
+</html>

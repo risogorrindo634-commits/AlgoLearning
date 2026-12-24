@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>损失函数与离群点</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="trees.js"></script>
+<script>
+const { rng, fmt } = Demo, N = 50, names = { sq: "平方", abs: "绝对值", huber: "Huber（δ=1）", q90: "0.9 分位数" };
+Demo.mount({
+  title: "换一个损失，树追的东西就变了",
+  lead: "50 个点，其中 4 个被改成离群点。上图是累加预测，下图是每个样本此刻的负梯度，也就是下一棵树要拟合的目标。",
+  legend: [["a", "正常点"], ["b", "离群点"], ["c", "模型预测"], ["ink", "真实规律"]],
+  controls: [{ id: "loss", label: "损失", value: "sq", options: Object.entries(names) }, { id: "out", label: "离群幅度", min: 0, max: 8, step: 1, value: 6 }], height: 360, hold: 500, tween: 200,
+  frames({ loss, out }) {
+    const r = rng(5), f = x => Math.sin(x * 6), xs = Array.from({ length: N }, (_, i) => (i + .5) / N), bad = [8, 21, 30, 43], y = xs.map((x, i) => f(x) + r.n() * .3 + (bad.includes(i) ? out : 0)), F = {}; const m = Trees.boost(xs.map(x => [x]), y, { loss, rounds: 60, eta: .1, depth: 3, minLeaf: 4 }, [], (k, v) => F[k] = [...v[0]]);
+    return [0, 1, 2, 4, 7, 12, 20, 35, 60].map(k => { const g = y.map((v, i) => -Trees.losses[loss].g(v, F[k][i])), e = Math.sqrt(xs.reduce((s, x, i) => s + (bad.includes(i) ? 0 : (F[k][i] - f(x)) ** 2), 0) / (N - 4)), b = Math.max(...bad.map(i => Math.abs(g[i]))), under = y.filter((v, i) => v <= F[k][i] + 1e-9).length / N; const o = { xs, y, F: F[k], g, bad, f, k }; o.say = `第 ${k} 轮。离群点的负梯度最大为 <b>${fmt(b)}</b>。${loss === "q90" ? `当前有 <b>${fmt(under * 100, 0)}%</b> 的点在预测线以下。` : `正常点处偏离真实规律 <b>${fmt(e)}</b>。`}`; if (k === 60) { o.hold = 3000; o.say += { sq: "平方损失的梯度等于残差，拉力和距离成正比" + (out > 2 ? "，曲线被离群点拽出一个个鼓包。" : "。没有明显离群点时，这是最省样本的选择。"), abs: "绝对值损失的梯度只有正负号，离群再远拉力也是 1，叶子值取中位数，少数离群点几乎无影响。", huber: "Huber 在残差小于 1 时像平方损失，更大时把梯度截断为 1，兼顾平滑与稳健。", q90: "低于预测的点向下拉 0.1，高于预测的点向上拉 0.9，平衡时约九成的点在线下。" }[loss]; } return o; });
+  },
+  draw(g, s) { const w = g.W - 46, c = v => Math.max(-2, Math.min(9, v)), A = g.axes({ x: 36, y: 26, w, h: 180, xd: [0, 1], yd: [-2, 9], yt: [0, 4, 8], title: "数据与预测" }); g.line(s.xs.map(x => [A.X(x), A.Y(s.f(x))]), "ink", 1.3, [4, 3]); s.y.forEach((v, i) => g.dot(A.X(s.xs[i]), A.Y(c(v)), s.bad.includes(i) ? "b" : "a", 4)); g.line(s.F.flatMap((v, i) => [[A.X(i / N), A.Y(c(v))], [A.X((i + 1) / N), A.Y(c(v))]]), "c", 2.8); const M = Math.max(1.2, ...s.g.map(Math.abs)), B = g.axes({ x: 36, y: 246, w, h: 96, xd: [0, 1], yd: [-M, M], yt: [0, +M.toPrecision(2)], title: "负梯度" }); s.g.forEach((v, i) => g.rect(B.X(s.xs[i]) - w / N * .35, B.Y(0), w / N * .7, B.Y(v) - B.Y(0), s.bad.includes(i) ? "b" : "a", 1)); }
+});
+</script>
+</body>
+</html>

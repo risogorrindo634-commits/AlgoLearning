@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>函数空间里的梯度下降</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, Y = [3, 1];
+Demo.mount({
+  title: "拟合残差为什么就是梯度下降",
+  lead: "只有两个训练样本。横轴是模型对样本 1 的输出，纵轴是对样本 2 的输出，图上每一点就是一个“模型”。圆圈是误差等高线。",
+  legend: [["b", "走过的路径"], ["a", "负梯度（残差）"], ["c", "树能给出的方向"]],
+  controls: [{ id: "eta", label: "学习率 η", min: .1, max: 2.2, step: .1, value: .5 }, { id: "sep", label: "树能把两个样本分开", value: true }], height: W => Math.min(W - 40, 380) + 66, hold: 700,
+  frames({ eta, sep }) {
+    let F = [-1, -1]; const path = [F], out = [], L = F => ((Y[0] - F[0]) ** 2 + (Y[1] - F[1]) ** 2) / 2;
+    out.push({ F, path: [...path], r: null, hold: 1500, say: `目标是 (3, 1)，即两个样本的真实标签。起点 (−1, −1)，误差 <b>${fmt(L(F))}</b>。（为看清路径，这里没有从均值出发。）` });
+    for (let k = 1; k <= 8; k++) { const r = Y.map((y, i) => y - F[i]), m = (r[0] + r[1]) / 2, h = sep ? r : [m, m]; out.push({ F, path: [...path], r, h, say: `第 ${k} 轮：负梯度 = 残差 = (${fmt(r[0])}, ${fmt(r[1])})，垂直于等高线。${sep ? "树把两个样本分到不同叶子，能原样复现这个方向。" : `两个样本落在同一片叶子，只能输出同一个数 ${fmt(m)}，所以只能沿对角线走。`}` }); F = F.map((f, i) => f + eta * h[i]); path.push(F); out.push({ F, path: [...path], r: null, say: `走 η=${eta} 倍，到达 (${fmt(F[0])}, ${fmt(F[1])})，误差 <b>${fmt(L(F))}</b>。${eta > 2 ? "步子超过两倍残差，误差反而变大，训练发散。" : eta > 1 ? "越过了目标，再往回修正。" : ""}` }); }
+    out.at(-1).hold = 3000; if (!sep) out.at(-1).say += `停在对角线上离目标最近的点 (2, 2)，误差 1 再也降不下去：<b>树分不开的样本，只能得到同一个预测</b>。`; else if (eta <= 1) out.at(-1).say += "每轮剩余误差都乘以 (1−η)²。"; return out;
+  },
+  draw(g, s, p, t) {
+    const z = Math.min(g.W - 40, 380), A = g.axes({ x: 34, y: 24, w: z, h: z, xd: [-2, 6], yd: [-2.5, 5.5], xt: [-2, 0, 2, 4, 6], yt: [-2, 0, 2, 4], title: "模型对样本 2 的输出 ↑" }), u = z / 8, x = g.x; x.save(); x.beginPath(); x.rect(34, 24, z, z); x.clip(); x.strokeStyle = g.color("line"); for (let r = 1; r < 9; r++) { x.beginPath(); x.arc(A.X(Y[0]), A.Y(Y[1]), r * u, 0, 7); x.stroke(); } if (!s.h || s.h[0] === s.h[1]) g.line([[A.X(-3), A.Y(-3)], [A.X(7), A.Y(7)]], "line", 1.5, [5, 5]);
+    const n = s.path.length, P = s.path.map(q => [A.X(q[0]), A.Y(q[1])]); if (n > p.path.length && p.path.length === n - 1) P[n - 1] = [0, 1].map(i => Demo.lerp(P[n - 2][i], P[n - 1][i], t)); g.line(P, "b", 2.5); P.forEach((q, i) => g.dot(...q, "b", i === n - 1 ? 7 : 4)); if (s.r) { g.arrow(...P[n - 1], A.X(s.F[0] + s.r[0]), A.Y(s.F[1] + s.r[1]), "a", 2.5, t); g.arrow(...P[n - 1], A.X(s.F[0] + s.h[0] * .97), A.Y(s.F[1] + s.h[1] * .97), "c", 2.5, t); } x.restore();
+    g.dot(A.X(Y[0]), A.Y(Y[1]), "ink", 6); g.text("目标", A.X(Y[0]) + 10, A.Y(Y[1]) + 14, { size: 12 }); g.text("模型对样本 1 的输出 →", 34 + z, z + 54, { size: 12, align: "right", c: "soft" });
+  }
+});
+</script>
+</body>
+</html>

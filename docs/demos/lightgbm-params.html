@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LightGBM 关键参数</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="trees.js"></script>
+<script>
+Trees.lab({
+  title: "LightGBM 关键参数：叶子数、叶子大小与箱数",
+  lead: "二分类，300 个训练点，按叶生长，另有 3 列纯噪声特征。上排颜色是预测的对数几率。",
+  data: { dim: 2, n: 300, extra: 3, f: ([a, b]) => 5 * Math.sin(a * 6.5) * Math.cos(b * 5) },
+  base: { loss: "log", rounds: 200, eta: .1, grow: "leaf", depth: 30, leaves: 15, minLeaf: 10, lambda: 0, mcw: .001 },
+  params: {
+    leaves: { label: "num_leaves", values: [3, 15, 60], names: ["3 片", "15 片", "60 片"], fix: { minLeaf: 2 }, why: "叶子数是按叶生长最主要的复杂度旋钮。叶子多，训练误差很快见底，验证误差很早就掉头。" },
+    minLeaf: { label: "min_data_in_leaf", values: [1, 20, 80], names: ["1", "20", "80"], fix: { leaves: 31 }, why: "同样允许 31 片叶子，要求每片至少有一定样本后，树就无法在一小块里无限深挖。它是小数据上最有效的刹车。" },
+    bins: { label: "max_bin", values: [4, 16, 255], names: ["4 箱", "16 箱", "255 箱"], why: "切点只能落在箱边界。4 箱时决策面是粗格子，边界对不准；箱数够用之后再增加，几乎没有收益。" },
+    colsample: { label: "feature_fraction", values: [1, .6, .2], names: ["全部列", "60%", "20%"], why: "只有 5 列时，20% 意味着每棵树只看 1 列，大多数树看到的是噪声，也无法表达交互。" }
+  }
+});
+</script>
+</body>
+</html>

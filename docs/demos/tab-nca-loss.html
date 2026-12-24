@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ModernNCA 的损失：概率之和与对数概率</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo;
+const NAMES = ["几乎全对", "略占上风", "略处下风", "几乎全错"];
+Demo.mount({
+  title: "目标函数把力气花在谁身上",
+  lead: "P 是一个查询从同类邻居得到的总票数。横轴是 P 的初值，四个查询从不同的起点出发，按两种损失各自做梯度下降。",
+  legend: [["a", "概率之和（2004 年的 NCA）"], ["b", "对数概率（ModernNCA）"]],
+  controls: [{ id: "low", label: "最难查询的初始票数", min: .01, max: .3, step: .01, value: .02 }, { id: "lr", label: "步长", min: .1, max: 1, step: .1, value: .4 }, { id: "flip", label: "最难的那个其实标签标错了", value: false }], height: 400, hold: 420,
+  frames({ low, lr, flip }) {
+    const P0 = [.95, .65, .35, low], sig = z => 1 / (1 + Math.exp(-z)), Z = { a: P0.map(p => Math.log(p / (1 - p))), b: P0.map(p => Math.log(p / (1 - p))) }, out = [], first = {};
+    for (let t = 0; t <= 30; t++) {
+      const P = { a: Z.a.map(sig), b: Z.b.map(sig) }, G = { a: P.a.map(p => p * (1 - p)), b: P.b.map(p => 1 - p) }; for (const m of ["a", "b"]) if (first[m] === undefined && P[m][3] > .5) first[m] = t;
+      out.push({ P, G, t, say: t === 0 ? `起点：最难的查询 P=${fmt(low, 2)}。概率之和给它的推力是 P(1−P)=<b>${fmt(G.a[3], 3)}</b>，对数概率是 1−P=<b>${fmt(G.b[3], 3)}</b>，相差 ${fmt(G.b[3] / G.a[3], 0)} 倍。` : `第 ${t} 步：最难查询的票数，概率之和 <b>${fmt(P.a[3], 3)}</b>，对数概率 <b>${fmt(P.b[3], 3)}</b>。` });
+      for (const m of ["a", "b"]) Z[m] = Z[m].map((z, i) => z + lr * G[m][i]);
+    }
+    const e = out[30]; out.push({ ...e, hold: 3000, say: flip ? `如果最难的查询只是<b>标签标错</b>，情况就反过来：对数概率花了最大的力气把它推到 ${fmt(e.P.b[3], 2)}，等于在迁就错误标签；概率之和只推到 ${fmt(e.P.a[3], 2)}，几乎不理会。` : `30 步后，对数概率把最难的查询推到 <b>${fmt(e.P.b[3], 2)}</b>${first.b !== undefined ? `（第 ${first.b} 步越过一半）` : ""}，概率之和只到 <b>${fmt(e.P.a[3], 2)}</b>。后者的推力在 P 接近 0 时也接近 0，难样本等于被放弃。` }); return out;
+  },
+  draw(g, s) {
+    const w = g.W - 50, A = g.axes({ x: 38, y: 24, w, h: 140, xd: [0, 1], yd: [0, 1.05], xt: [0, .25, .5, .75, 1], yt: [0, .5, 1], title: "推力的大小（对票数的对数几率求导）" }), xs = Array.from({ length: 101 }, (_, i) => i / 100);
+    g.line(xs.map(p => [A.X(p), A.Y(p * (1 - p))]), "a", 1.6, [], .5); g.line(xs.map(p => [A.X(p), A.Y(1 - p)]), "b", 1.6, [], .5);
+    for (const m of ["a", "b"]) s.P[m].forEach((p, i) => { g.dot(A.X(p), A.Y(s.G[m][i]), m, i === 3 ? 7 : 4.5); });
+    g.text("四个查询当前的同类票数", 38, 208, { bold: true }); const L = 76, W = w - L - 40;
+    NAMES.forEach((n, i) => { const y = 234 + i * 40; g.text(n, 38, y + 6, { size: 12 }); ["a", "b"].forEach((m, j) => { g.rect(38 + L, y - 8 + j * 15, W, 12, "shade", 1, 3); g.rect(38 + L, y - 8 + j * 15, Math.max(2, W * s.P[m][i]), 12, m, 1, 3); g.text(fmt(s.P[m][i], 2), 38 + L + W + 6, y - 2 + j * 15, { size: 11 }); }); });
+  }
+});
+</script>
+</body>
+</html>

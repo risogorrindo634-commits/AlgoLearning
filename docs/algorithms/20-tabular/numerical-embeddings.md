@@ -106,6 +106,32 @@ v=[\sin(2\pi c_1x),\dots,\cos(2\pi c_kx)],\qquad \mathrm{PLR}(x)=\mathrm{ReLU}(W
 | 关键超参 | 箱数、边界 | $\sigma$、频率个数 |
 | 需要看训练数据 | 要拟合边界 | 不需要 |
 
+### 6. 边界是怎样贪心找出来的
+
+目标感知分箱等于在单个特征上长一棵小决策树。当前箱内有样本集合 $S$，在 $c$ 处切开后，平方误差的下降量是
+
+```math
+\Delta(c)=\sum_{i\in S}(y_i-\bar y_S)^2-\sum_{i\in S_L}(y_i-\bar y_L)^2-\sum_{i\in S_R}(y_i-\bar y_R)^2=\frac{|S_L||S_R|}{|S|}\,(\bar y_L-\bar y_R)^2
+```
+
+右边的形式说明了它看重什么：两侧均值差得越大越好，两侧样本越均衡越好。这与 [GBDT](../00-foundations/gbdt.md) 里分裂增益的公式是同一回事，区别只在于这里得到的不是预测，而是一组边界，后面仍由神经网络决定每一段怎么走。
+
+[▶ 动图：分箱边界怎么选](../../demos/tab-bins.html)
+
+1. 默认的规律是右侧一段窄区间，样本却集中在左侧。分位点的 6 条边界几乎都落在左边，误差 0.343，与不分箱（0.342）没有差别。
+2. 决策树的前两刀就切在 7.36 和 6 附近，3 箱时误差降到 0.284。
+3. 之后再切，误差停在 0.27 左右。原因是 PLE 是连续的折线，边界落在 6，函数只能从 6 开始向上爬，不能在 6 处跳起来。要画出近似垂直的台阶，需要两条紧挨着的边界。实际模型在后面还有 ReLU 网络，可以把缓坡再变陡，所以这个缺点通常不致命。
+4. 规律改成一条直线、噪声调到 0.6，目标感知（0.115）反而不如分位点（0.079）。这时决策树切的是噪声。论文因此给叶子最小样本数和最小增益都留了调参空间。
+
+### 7. 参数量会膨胀多少
+
+设有 $n$ 个数值列，每列输出 $d$ 维，第一层宽度为 $h$。标量输入时第一层有 $nh$ 个权重；加入嵌入后，仅第一层就变成 $ndh$，再加上每列自己的 $T\times d$ 或 $2k\times d$ 的嵌入矩阵。取 $d=24$，第一层就大了 24 倍。论文里最极端的例子是 CH 数据集上的一种配置，参数量达到普通 MLP 的约 1931 倍，不过训练时间的增长要小得多，因为多出来的主要是一次大矩阵乘法。
+
+两种节省办法：
+
+- **lite 版本**：所有列共用同一个线性层 $W$，只有频率 $c$ 仍是每列一套。它来自后来的 TabR 论文，被 ModernNCA 沿用。
+- **RealMLP 的 PBLD**：把每列输出压到 4 维，见 [RealMLP](realmlp.md)。
+
 ## 手算例子
 
 边界 $[0,5,10,20]$：
@@ -164,6 +190,79 @@ cond = torch.quantile(z[z > 0], torch.linspace(0, 1, 11))
 print("普通分箱剩余箱数", len(plain) - 1, " 非零条件分箱", len(cond) - 1)
 ```
 
+## 关键参数实验
+
+下面的数据有 6 列长尾特征，真实规律包含两个台阶、一段窄区间和一个平滑项，另有两列噪声。训练 2000 行，按验证集取最好的一步。
+
+```python
+import numpy as np, torch, torch.nn as nn, torch.nn.functional as F
+from sklearn.tree import DecisionTreeRegressor
+from sklearn.ensemble import HistGradientBoostingRegressor
+def data(seed, n=5000):                                   # 6 列长尾特征：两个台阶、一个窄区间、一个平滑项、两列噪声
+    r = np.random.default_rng(seed); X = r.lognormal(0, 1, (n, 6))
+    y = 1.5*(X[:, 0] > 2) + 1.0*(X[:, 1] > .5)*(X[:, 0] < 1) + 1.5*((X[:, 2] > .8) & (X[:, 2] < 1.3)) + .5*np.log(X[:, 3]) + .3*r.normal(size=n)
+    return X.astype("float32"), ((y - y.mean())/y.std()).astype("float32")
+def ple(X, edges):                                        # 每列一组边界，拼成一个长向量
+    out = []
+    for j, b in enumerate(edges):
+        e = (X[:, j:j+1] - b[:-1]) / (b[1:] - b[:-1]); lo, hi = np.zeros(len(b)-1), np.ones(len(b)-1)
+        if len(b) > 2: lo[0], hi[-1] = -np.inf, np.inf
+        out.append(np.clip(e, lo, hi))
+    return np.concatenate(out, 1).astype("float32")
+def quantile(X, y, T): return [np.unique(np.quantile(X[:, j], np.linspace(0, 1, T+1))) for j in range(X.shape[1])]
+def target(X, y, T):
+    out = []
+    for j in range(X.shape[1]):
+        t = DecisionTreeRegressor(max_leaf_nodes=T, min_samples_leaf=20).fit(X[:, j:j+1], y).tree_
+        out.append(np.unique(np.r_[X[:, j].min(), t.threshold[t.feature >= 0], X[:, j].max()]))
+    return out
+class PLR(nn.Module):
+    def __init__(s, n, sigma, k=24, d=16):
+        super().__init__(); s.c = nn.Parameter(torch.randn(n, k)*sigma); s.W = nn.Parameter(torch.randn(n, 2*k, d)/(2*k)**.5); s.b = nn.Parameter(torch.zeros(n, d))
+    def forward(s, x):
+        v = 2*torch.pi*s.c*x[..., None]; return F.relu(torch.einsum("bnk,nkd->bnd", torch.cat([v.sin(), v.cos()], -1), s.W) + s.b).flatten(1)
+def fit(Z, y, emb=None, seed=0, steps=1500):
+    torch.manual_seed(seed); Z, y = torch.tensor(Z), torch.tensor(y); d = Z.shape[1] if emb is None else 6*16
+    net = nn.Sequential(*([emb] if emb else []), nn.Linear(d, 128), nn.ReLU(), nn.Linear(128, 128), nn.ReLU(), nn.Linear(128, 1))
+    opt = torch.optim.AdamW(net.parameters(), 1e-3, weight_decay=1e-4); best = (9, 9)
+    for s in range(steps):
+        i = torch.randint(0, 2000, (256,)); loss = F.mse_loss(net(Z[i])[:, 0], y[i]); opt.zero_grad(); loss.backward(); opt.step()
+        if s % 50 == 49:
+            with torch.no_grad(): p = net(Z[2000:])[:, 0]; best = min(best, (F.mse_loss(p[:500], y[2000:2500]).item(), F.mse_loss(p[500:], y[2500:]).item()))
+    return best[1]**.5
+X, y = data(0); tr = X[:2000]; q = np.sort(tr, 0)
+z = np.stack([np.searchsorted(q[:, j], X[:, j])/2000 for j in range(6)], 1); z = ((z - .5)*3.46).astype("float32")   # 分位数变换
+gb = HistGradientBoostingRegressor(max_iter=200, learning_rate=.05, early_stopping=True, random_state=0).fit(X[:2500], y[:2500])
+print("提升树", round(float(np.mean((gb.predict(X[2500:]) - y[2500:])**2)**.5), 3))
+print("标量，只标准化", round(fit((X - tr.mean(0))/tr.std(0), y), 3), " 分位数变换", round(fit(z, y), 3))
+for T in (2, 8, 32, 128): print(f"PLE T={T}  分位点 {fit(ple(X, quantile(tr, None, T)), y):.3f}  目标感知 {fit(ple(X, target(tr, y[:2000], T)), y):.3f}")
+for g in (.01, .1, 2, 8): torch.manual_seed(0); print(f"PLR σ={g}  {fit(z, y, PLR(6, g)):.3f}")
+```
+
+3 个随机种子平均的测试均方根误差（代码只跑第 1 个种子，约 40 秒）：
+
+| 输入方式 | 误差 |
+| --- | --- |
+| 提升树（对照） | **0.336** |
+| 标量，只做标准化 | 0.538 |
+| 标量，分位数变换 | 0.503 |
+
+| 箱数 $T$ | 2 | 8 | 32 | 128 |
+| --- | --- | --- | --- | --- |
+| PLE，分位点 | 0.542 | 0.470 | 0.400 | 0.388 |
+| PLE，目标感知 | 0.490 | 0.455 | 0.392 | 0.384 |
+
+| 频率尺度 $\sigma$ | 0.01 | 0.1 | 0.5 | 2 | 8 |
+| --- | --- | --- | --- | --- | --- |
+| PLR | 0.374 | 0.394 | 0.393 | 0.409 | 0.580 |
+
+怎么读：
+
+1. 同一个 MLP，只换输入方式，误差从 0.538 降到 0.374，追回了与提升树之间大约八成的差距。
+2. 箱数少时，目标感知的边界更有价值；到 32 箱以上，两种方法几乎一样，因为分位点已经足够密。
+3. PLR 对偏大的 $\sigma$ 很敏感，8 比完全不用嵌入还差，偏小则相对安全。官方包把默认值设为 0.01，与这里的结果方向一致。
+4. 即使用了最好的嵌入，这个数据上仍是提升树略胜。台阶多、样本少、噪声列多，本来就是它最擅长的环境。
+
 ## 实验结论
 
 论文用集成后的平均排名比较（越低越好）：
@@ -179,7 +278,42 @@ print("普通分箱剩余箱数", len(plain) - 1, " 非零条件分箱", len(con
 
 - 加入数值嵌入后，简单的 MLP 不输 Transformer。表格任务里，“怎样输入数字”往往比“用什么主干”更重要。
 - 按时间切分的工业基准 [TabReD](https://arxiv.org/html/2406.19380v4) 上，MLP-PLR 的优势依然存在，它和提升树是综合表现最好的两类。很多其他技巧在那里失效了。
-- 代价是第一层参数大增，因为每列都变成了 32 维甚至更多。
+- 代价是第一层参数大增，见上文第 7 节。
+
+### 换编码与换主干，各值多少
+
+论文在 GE 数据集（准确率，越高越好）和 CA 数据集（均方根误差，越低越好）上的部分单模型结果：
+
+| 模型 | GE | | 模型 | CA |
+| --- | --- | --- | --- | --- |
+| MLP | 0.632 | | MLP | 0.495 |
+| MLP + 周期编码，不接线性层 | 0.631 | | MLP + 目标感知 PLE + 线性层 + ReLU | **0.439** |
+| MLP + 周期编码 + 线性层 | 0.641 | | | |
+| MLP + PLR（再加 ReLU） | **0.674** | | | |
+| Transformer | 0.632 | | | |
+| Transformer + 目标感知 PLE + 线性层 + ReLU | 0.665 | | | |
+
+左边三行值得细看：只加周期编码没有用（0.631），接上线性层略有提高，再加一个 ReLU 才跳到 0.674。编码本身只是展开，**每列单独做一次非线性变换**才是收益来源。右边则说明，把 MLP 换成 Transformer 没有带来提升，换输入方式却有。
+
+另外两个对照实验也有用：把周期特征喂给 XGBoost 没有好处，说明这项技巧补的是神经网络自己的短板；用了 PLE 之后，模型对输入缩放方式的敏感程度明显下降。
+
+作者承认的局限有三点：没有从根本上解释它为什么改善优化；所有列用同一种编码方式，未必最优；所选数据集偏向提升树擅长的类型，分位点与目标感知孰优孰劣不能直接推广。
+
+## 常用实现里的细节
+
+以官方的 `rtdl_num_embeddings` 0.0.12 为准：
+
+- `PeriodicEmbeddings` 默认 48 个频率、输出 24 维、`frequency_init_scale=0.01`，文档特别注明最后一项是重要超参。`lite` 没有默认值，必须自己选。
+- `compute_bins` 不传标签时用分位点，默认会去掉重复边界。源码注释承认，论文最初的代码在这一步与论文描述不一致：它按“不同取值的个数”限制分位点个数，而不是算完再去重。只影响分位点版本。
+- 传入 `tree_kwargs`、`y` 和 `regression` 时改用决策树分箱，最大叶子数就是箱数，边界两端取训练集的最小值和最大值。
+- `PiecewiseLinearEmbeddings(version="B")` 来自 TabM 论文：输出等于“普通线性嵌入 + 分段线性部分”，后者的权重**从 0 开始**。训练一开始它就是一个线性模型，折线是逐渐学出来的，因此更稳。不写 `version` 会得到旧的 A 版并给出警告。
+
+| 参数 | 建议起点 | 偏小的后果 | 偏大的后果 |
+| --- | --- | --- | --- |
+| 箱数 $T$ | 48，论文搜索 2 到 256 | 台阶画不出来 | 每箱样本太少，记噪声 |
+| $\sigma$ | 0.01 到 0.1，按对数刻度搜索 | 退化为接近线性 | 相邻取值毫无关系，迅速过拟合 |
+| 频率个数 | 48 | 拼不出复杂形状 | 参数增多，收益饱和 |
+| 每列输出维度 | 8 到 32 | 一列只能表达少数折线 | 第一层急剧变大 |
 
 ## 注意
 

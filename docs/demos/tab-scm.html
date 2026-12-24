@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>合成先验：一张随机因果图怎样变成一张表</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, ROWS = 160;
+const EDGE = [["线性", v => v], ["tanh", v => Math.tanh(2 * v)], ["正弦", v => Math.sin(2.5 * v)], ["绝对值", v => Math.abs(v) - .8], ["台阶", v => v > .2 ? 1 : -1]];
+const std = a => { const m = a.reduce((s, v) => s + v, 0) / a.length, d = Math.sqrt(a.reduce((s, v) => s + (v - m) ** 2, 0) / a.length) || 1; return a.map(v => (v - m) / d); };
+const corr = (a, b) => { const x = std(a), y = std(b); return x.reduce((s, v, i) => s + v * y[i], 0) / a.length; };
+Demo.mount({
+  title: "先验出一道题：从随机因果图到一张表",
+  lead: "TabPFN 与 TabICL 预训练用的每张表都这样生成。换一个题号，就是另一张图、另一组函数、另一张表。",
+  legend: [["c", "根节点（注入噪声）"], ["a", "被选为特征"], ["b", "被选为目标"], ["soft", "不公开的中间变量"]],
+  controls: [{ id: "seed", label: "题号", min: 1, max: 30, step: 1, value: 3 }, { id: "noise", label: "每条边的噪声", min: 0, max: 1, step: .1, value: .2 }, { id: "nf", label: "特征个数", min: 2, max: 5, step: 1, value: 4 }], height: 420, hold: 1300,
+  frames({ seed, noise, nf }) {
+    const r = rng(seed * 97 + 5), n = 9, lay = [0, 0, 0, 1, 1, 1, 2, 2, 2], nodes = [];
+    for (let i = 0; i < n; i++) { const pa = []; if (lay[i]) { const cand = [...Array(n).keys()].filter(j => lay[j] < lay[i]); while (pa.length < 2) { const j = cand[Math.floor(r.u() * cand.length)]; if (!pa.some(p => p.j === j)) pa.push({ j, f: Math.floor(r.u() * EDGE.length), w: (r.u() < .5 ? -1 : 1) * (.6 + r.u()) }); } } nodes.push({ i, l: lay[i], pa }); }
+    for (const v of nodes) { const raw = Array.from({ length: ROWS }, (_, k) => v.pa.length ? v.pa.reduce((s, p) => s + p.w * EDGE[p.f][1](nodes[p.j].x[k]), 0) + noise * r.n() : r.n()); v.x = std(raw); }
+    const perm = [...Array(n).keys()].map(i => [r.u(), i]).sort((a, b) => a[0] - b[0]).map(p => p[1]), tgt = perm.find(i => lay[i] > 0), feat = perm.filter(i => i !== tgt).slice(0, nf).sort((a, b) => a - b);
+    const med = [...nodes[tgt].x].sort((a, b) => a - b)[ROWS / 2], y = nodes[tgt].x.map(v => v > med ? 1 : 0), cs = feat.map(i => Math.abs(corr(nodes[i].x, nodes[tgt].x))), top = feat[cs.indexOf(Math.max(...cs))], base = { nodes, tgt, feat, y, top };
+    const anc = i => new Set(nodes[i].pa.flatMap(p => [p.j, ...anc(p.j)])), A = anc(tgt), desc = feat.filter(i => anc(i).has(tgt)), rel = feat.filter(i => A.has(i) || anc(i).has(tgt) || [...anc(i)].some(q => A.has(q))), useless = feat.filter(i => !rel.includes(i));
+    const nm = i => "z" + (i + 1);
+    return [{ ...base, st: 0, say: "先抽一张有向无环图。箭头表示“由谁决定”，每条边上随机挑一种函数。" },
+      { ...base, st: 1, say: `三个根节点各自产生 ${ROWS} 行独立噪声，这是整张表随机性的来源。` },
+      { ...base, st: 2, say: `沿箭头往下算。例如 ${nm(3)} 由 ${nodes[3].pa.map(p => `${nm(p.j)}（${EDGE[p.f][0]}）`).join("与")}相加而来，再加上 ${fmt(noise, 1)} 倍的噪声。` },
+      { ...base, st: 3, say: "全部节点都有了数值。真实世界里，这些变量大多观察不到。" },
+      { ...base, st: 4, say: `随机公开 ${nf} 个节点当特征：${feat.map(nm).join("、")}；再选 ${nm(tgt)} 当目标，按中位数切成两类。${desc.length ? `${desc.map(nm).join("、")} 是目标的<b>结果</b>而不是原因，但同样能用来预测。` : ""}` },
+      { ...base, st: 5, hold: 3200, say: `交给网络的只有这张表。它必须自己发现 ${nm(top)} 最有用（相关系数的绝对值 ${fmt(Math.max(...cs), 2)}）${useless.length ? `，而 ${useless.map(nm).join("、")} 与目标没有共同来源，是干扰列` : ""}。这样的题要做上亿道。` }];
+  },
+  draw(g, s) {
+    const W = g.W, pos = i => [44 + (i % 3) * Math.min(230, (W - 100) / 3) + (s.nodes[i].l % 2) * 24, 44 + s.nodes[i].l * 72], nm = i => "z" + (i + 1), shown = i => s.st >= 1 && s.nodes[i].l === 0 || s.st >= 2 && s.nodes[i].l <= 1 || s.st >= 3;
+    g.text("随机因果图", 24, 14, { bold: true });
+    s.nodes.forEach(v => v.pa.forEach(p => { const a = pos(p.j), b = pos(v.i), d = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; g.arrow(a[0] + u[0] * 17, a[1] + u[1] * 17, b[0] - u[0] * 18, b[1] - u[1] * 18, "soft"); }));
+    const col = i => s.st >= 4 ? i === s.tgt ? "b" : s.feat.includes(i) ? "a" : "line" : s.nodes[i].l === 0 && s.st >= 1 ? "c" : "soft";
+    s.nodes.forEach(v => { const [x, y] = pos(v.i); g.dot(x, y, col(v.i), 16); g.text(nm(v.i), x, y, { size: 12, bold: true, align: "center", c: s.st >= 4 && col(v.i) === "line" ? "soft" : "bg" }); if (shown(v.i)) g.text(fmt(v.x[0], 1), x + 21, y + 3, { size: 11, c: "soft" }); });
+    g.text(s.st < 5 ? "圆旁的数字是第 1 行样本在该节点的取值" : "", 24, 222, { size: 11, c: "soft" });
+    const y0 = 246; if (s.st < 4) { g.text("生成的表（尚未选列）", 24, y0, { bold: true, c: "soft" }); return; }
+    const cols = [...s.feat, s.tgt], half = W > 560 ? W * .5 : W - 24, cw = Math.min(66, (half - 30) / cols.length); g.text("交给网络的表（前 5 行）", 24, y0, { bold: true });
+    cols.forEach((c, j) => { const x = 24 + j * cw; g.rect(x, y0 + 14, cw - 3, 20, j === cols.length - 1 ? "b" : "a", 1, 3); g.text(j === cols.length - 1 ? "目标" : nm(c), x + cw / 2 - 1, y0 + 25, { size: 11, align: "center", c: "bg", bold: true }); for (let k = 0; k < 5; k++) { g.rect(x, y0 + 37 + k * 22, cw - 3, 20, "shade", 1, 3); g.text(j === cols.length - 1 ? s.y[k] ? "是" : "否" : fmt(s.nodes[c].x[k], 2), x + cw / 2 - 1, y0 + 48 + k * 22, { size: 11, align: "center" }); } });
+    if (s.st >= 5 && W > 560) { const o = s.feat.filter(i => i !== s.top)[0], A = g.axes({ x: W * .57, y: y0 + 14, w: W * .4, h: 130, xd: [-3, 3], yd: [-3, 3], title: `${nm(s.top)}（横）与 ${nm(o)}（纵）` }); s.y.forEach((v, k) => g.dot(A.X(Math.max(-3, Math.min(3, s.nodes[s.top].x[k]))), A.Y(Math.max(-3, Math.min(3, s.nodes[o].x[k]))), v ? "b" : "a", 2.6)); }
+  }
+});
+</script>
+</body>
+</html>

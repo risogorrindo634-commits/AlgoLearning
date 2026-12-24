@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多个 Q 网络取最小：压住过高估计</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo;
+Demo.mount({
+  title: "挑最大的，总会挑到高估的",
+  lead: "10 个动作，真实价值都接近。每个 Q 网络的估计带有误差。按估计挑最好的动作，挑中的往往是误差恰好偏高的那个。",
+  legend: [["c", "真实价值"], ["a", "各 Q 网络的估计"], ["b", "用来做目标的值"]],
+  controls: [{ id: "K", label: "Q 网络个数", min: 1, max: 10, step: 1, value: 5 }, { id: "how", label: "怎样合并", value: "min2", options: [["one", "只用第一个"], ["mean", "全部平均"], ["min2", "随机两个取较小"], ["min", "全部取最小"]] }, { id: "nz", label: "估计误差", min: .1, max: 2, step: .1, value: 1 }], height: 350, hold: 420,
+  frames({ K, how, nz }) {
+    const r = rng(5), A = 10, out = [], er = []; const comb = q => { if (how === "one" || K === 1) return q[0]; if (how === "mean") return q.reduce((a, b) => a + b) / K; if (how === "min") return Math.min(...q); const i = Math.floor(r.u() * K), j = (i + 1 + Math.floor(r.u() * (K - 1))) % K; return Math.min(q[i], q[j]); }; let v0;
+    for (let k = 0; k < 400; k++) { const V = Array.from({ length: A }, () => 5 + .3 * r.n()), Q = V.map(v => Array.from({ length: K }, () => v + nz * r.n())), y = Q.map(comb), a = y.indexOf(Math.max(...y)); er.push([y[a] - Math.max(...V), V[a] - Math.max(...V)]); if (k < 10) out.push({ V, Q, y, a, er: er.map(e => e[0]), say: `第 ${k + 1} 次：选中动作 ${a + 1}，目标 <b>${fmt(y[a], 2)}</b>，而真正最好的价值是 ${fmt(Math.max(...V), 2)}，偏差 <b>${fmt(y[a] - Math.max(...V), 2)}</b>。` }); }
+    const m = er.reduce((s, e) => s + e[0], 0) / 400, l = -er.reduce((s, e) => s + e[1], 0) / 400; out.push({ ...out[9], er: er.map(e => e[0]), hold: 3400, say: `重复 400 次，目标平均偏差 <b>${fmt(m, 2)}</b>，因选错动作少拿 ${fmt(l, 2)}。${m > .3 ? "系统性高估，而且会通过自举一步步放大。" : m < -.3 ? "取最小取得太狠，变成系统性低估，模型会过于保守。" : "高估与低估大致抵消。"}` }); return out;
+  },
+  draw(g, s) { const w = g.W - 60, all = s.Q.flat(), lo = Math.min(...all, ...s.V) - .3, hi = Math.max(...all, ...s.V) + .3, A = g.axes({ x: 40, y: 26, w, h: 190, xd: [.4, 10.6], yd: [lo, hi], yt: [Math.ceil(lo), 5, Math.floor(hi)], title: "10 个动作的价值" }); s.V.forEach((v, i) => { if (i === s.a) g.rect(A.X(i + 1) - w / 24, 26, w / 12, 190, "shade", 1, 4); s.Q[i].forEach(q => g.dot(A.X(i + 1), A.Y(q), "a", 3)); g.line([[A.X(i + 1) - 10, A.Y(s.y[i])], [A.X(i + 1) + 10, A.Y(s.y[i])]], "b", 3); g.dot(A.X(i + 1), A.Y(v), "c", 5); }); g.text("动作编号（灰底是被选中的）", 40 + w, 236, { size: 11, align: "right", c: "soft" });
+    const B = new Array(24).fill(0), L = -3, R = 3; s.er.forEach(e => B[Math.max(0, Math.min(23, Math.floor((e - L) / (R - L) * 24)))]++); const m = Math.max(...B), c = w / 24; g.text("目标的偏差分布", 40, 252, { size: 12, bold: true }); B.forEach((v, i) => g.rect(40 + i * c, 328 - 60 * v / m, c - 2, 60 * v / m, "b", .8, 2)); g.line([[40 + w / 2, 262], [40 + w / 2, 330]], "ink", 1.4, [3, 3]); g.text("0", 40 + w / 2, 341, { size: 11, align: "center" }); g.text("低估", 40, 341, { size: 11, c: "soft" }); g.text("高估", 40 + w, 341, { size: 11, align: "right", c: "soft" }); }
+});
+</script>
+</body>
+</html>

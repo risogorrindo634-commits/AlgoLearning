@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>惊讶程度：模型觉得哪一步不合理</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo;
+Demo.mount({
+  title: "预测误差就是惊讶程度",
+  lead: "一个小球匀速运动。模型在隐空间预测下一步，预测与实际相差越远越惊讶。中途让它瞬移，或只改变颜色。",
+  legend: [["a", "实际位置"], ["ink", "模型的预测（十字）"], ["b", "惊讶程度"]],
+  controls: [{ id: "ev", label: "第 12 步发生什么", value: "tele", options: [["tele", "瞬间移动"], ["color", "只改变颜色"], ["stop", "突然停住"], ["none", "什么都不发生"]] }, { id: "d", label: "移动的距离", min: .1, max: 1, step: .1, value: .6 }, { id: "nz", label: "平时的预测误差", min: .01, max: .2, step: .01, value: .02 }], height: 320, hold: 320,
+  frames({ ev, d, nz }) {
+    const r = rng(9), T = 24, P = [], F = [], S = []; let x = .3, y = .5, v = [.09, .035], c = 0; const out = [];
+    for (let t = 0; t < T; t++) { const pr = [x + v[0], y + v[1]]; if (t && ev === "stop" && t === 12) v = [0, 0]; let q = [x + v[0], y + v[1]]; if (t === 12 && ev === "tele") q = [q[0], q[1] > .5 ? q[1] - d : q[1] + d]; if (t >= 12 && ev === "color") c = 1; if (q[0] > 2.6 || q[0] < .1) v[0] *= -1; if (q[1] > .95 || q[1] < .05) v[1] *= -1; const z = [pr[0] + nz * r.n(), pr[1] + nz * r.n()], s = Math.hypot(z[0] - q[0], z[1] - q[1]) + (t === 12 && ev === "color" ? .03 : 0); if (t) { P.push(q); F.push(z); S.push(s); } [x, y] = q; if (t) out.push({ P: [...P], F: [...F], S: [...S], c, t, nz, say: `第 ${t} 步：预测与实际相差 <b>${fmt(s, 2)}</b>。` }); }
+    const b = S.filter((_, i) => i !== 11), mu = b.reduce((a, b) => a + b) / b.length, sd = Math.sqrt(b.reduce((a, v) => a + (v - mu) ** 2, 0) / b.length), z = (S[11] - mu) / sd; out.push({ ...out[out.length - 1], hold: 3200, say: `第 12 步的惊讶程度是 ${fmt(S[11], 2)}，平时平均 ${fmt(mu, 2)}，高出 <b>${fmt(z, 1)}</b> 个标准差。${z > 3 ? "明显异常。" : "与平时的波动分不开。"}${ev === "color" ? "颜色不影响运动，隐状态几乎没有记录它，所以不惊讶。" : ""}` }); return out;
+  },
+  draw(g, s) { const w = g.W - 60, X = v => 40 + v / 2.8 * w, Y = v => 160 - v * 130; g.text("画面", 40, 12, { bold: true, size: 12 }); g.rect(40, 26, w, 140, "shade", 1, 6); s.P.forEach((p, i) => { const l = i === s.P.length - 1; g.dot(X(p[0]), Y(p[1]), s.c && i >= 11 ? "c" : "a", l ? 9 : 3.5); }); const f = s.F[s.F.length - 1]; g.line([[X(f[0]) - 7, Y(f[1])], [X(f[0]) + 7, Y(f[1])]], "ink", 2); g.line([[X(f[0]), Y(f[1]) - 7], [X(f[0]), Y(f[1]) + 7]], "ink", 2); const m = Math.max(.3, ...s.S), A = g.axes({ x: 40, y: 204, w, h: 84, xd: [.4, 23.6], yd: [0, m], xt: [1, 6, 12, 18, 23], title: "惊讶程度" }), c = w / 23.2; s.S.forEach((v, i) => g.rect(A.X(i + 1) - c * .36, A.Y(v), c * .72, A.Y(0) - A.Y(v), "b", i === 11 ? 1 : .55, 2)); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>目标在动：自举价值怎样一步步传开</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, N = 20;
+Demo.mount({
+  title: "价值学习的目标自己也在动",
+  lead: "一条 20 格的走廊，最右端得 1 分。每一格的训练目标是“奖励加下一格的估计”。下一格的估计变了，目标就跟着变。",
+  legend: [["a", "当前估计"], ["b", "当前的训练目标"], ["c", "真实价值"]],
+  controls: [{ id: "g", label: "折扣 γ", min: .5, max: .99, step: .01, value: .9 }, { id: "copy", label: "目标网络每几步更新", min: 1, max: 40, step: 1, value: 5 }, { id: "nz", label: "奖励噪声", min: 0, max: 2, step: .25, value: 0 }], height: 340, hold: 260,
+  frames({ g, copy, nz }) {
+    const r = rng(2), R = i => i === N - 1 ? 1 : 0, V = Array.from({ length: N }, (_, i) => g ** (N - 1 - i)), Q = new Array(N).fill(0); let T = [...Q]; const out = [], err = () => Math.sqrt(Q.reduce((s, q, i) => s + (q - V[i]) ** 2, 0) / N); let mv = 0, last = null;
+    for (let k = 0; k <= 400; k++) { const y = Q.map((_, i) => R(i) + (i < N - 1 ? g * T[i + 1] : 0)); if (k % 20 === 0) { mv = last ? Math.max(...y.map((v, i) => Math.abs(v - last[i]))) : 0; last = [...y]; const n = Q.filter((q, i) => Math.abs(q - V[i]) < .2 * V[i]).length; out.push({ Q: [...Q], y, V, k, say: `第 ${k} 步：估计误差 <b>${fmt(err(), 3)}</b>。过去 20 步里目标最多移动了 ${fmt(mv, 2)}，已有 <b>${n}</b> 格基本学对。` }); } Q.forEach((q, i) => Q[i] = q + .2 * (y[i] + nz * r.n() - q)); if (k % copy === copy - 1) T = [...Q]; }
+    const n = Q.filter((q, i) => Math.abs(q - V[i]) < .2 * V[i]).length; out.push({ ...out[out.length - 1], hold: 3200, say: `400 步后误差 <b>${fmt(err(), 3)}</b>，${n} 格基本学对。${copy > 15 ? "目标网络更新太慢，价值每次只能往左传一格，远处还没学到。" : "价值从右端一格格向左传，每一格都要先等右边学对。"}${nz >= 1 ? "奖励有噪声时，误差也会顺着这条链传下去。" : ""}` }); return out;
+  },
+  draw(g, s) { const w = g.W - 60, m = Math.max(1.1, ...s.Q, ...s.y), lo = Math.min(0, ...s.Q, ...s.y), A = g.axes({ x: 40, y: 26, w, h: 260, xd: [-.6, N - .4], yd: [lo, m], yt: [0, .5, 1], title: "每一格的价值" }), c = w / (N + .2); s.Q.forEach((q, i) => { g.rect(A.X(i) - c * .35, Math.min(A.Y(0), A.Y(q)), c * .7, Math.abs(A.Y(q) - A.Y(0)), "a", 1, 3); g.line([[A.X(i) - c * .42, A.Y(s.y[i])], [A.X(i) + c * .42, A.Y(s.y[i])]], "b", 2.6); }); g.line(s.V.map((v, i) => [A.X(i), A.Y(v)]), "c", 2, [5, 4]); s.V.forEach((v, i) => g.dot(A.X(i), A.Y(v), "c", 3)); g.text("起点", A.X(0), 304, { size: 11, align: "center", c: "soft" }); g.text("终点（得 1 分）", A.X(N - 1), 304, { size: 11, align: "right", c: "soft" }); }
+});
+</script>
+</body>
+</html>

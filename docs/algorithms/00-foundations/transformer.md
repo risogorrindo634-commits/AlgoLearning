@@ -106,7 +106,7 @@ flowchart TB
 
 两个 Token， $d_k=1$， $Q=[1,2]^\top$， $K=[1,0]^\top$， $V=[10,20]^\top$，不加掩码。
 
-- 分数 $QK^\top=\begin{bmatrix}1&0\\2&0\end{bmatrix}$。
+- 分数 $`QK^\top=\begin{bmatrix}1&0\\2&0\end{bmatrix}`$。
 - 第一行 Softmax： $[0.731,0.269]$，输出 $0.731\times10+0.269\times20=12.69$。
 - 第二行 Softmax： $[0.881,0.119]$，输出 $11.19$。
 - 加因果掩码后，第一个 Token 只能看自己，输出变为 10，第二个不变。

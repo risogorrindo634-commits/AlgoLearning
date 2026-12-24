@@ -100,13 +100,13 @@ flowchart LR
 
 ## 手算例子
 
-$W=\begin{bmatrix}1&2\\3&4\end{bmatrix}$， $x=[1,1]$， $r=[1,-1]$， $s=[-1,1]$。
+$`W=\begin{bmatrix}1&2\\3&4\end{bmatrix}`$， $x=[1,1]$， $r=[1,-1]$， $s=[-1,1]$。
 
 1. $r\odot x=[1,-1]$
 2. $W[1,-1]^\top=[-1,-1]$
 3. 乘 $s$ 得 $[1,-1]$
 
-直接法： $W\odot(sr^\top)=\begin{bmatrix}-1&2\\3&-4\end{bmatrix}$，乘 $x$ 得 $[1,-1]$，结果相同。
+直接法： $`W\odot(sr^\top)=\begin{bmatrix}-1&2\\3&-4\end{bmatrix}`$，乘 $x$ 得 $[1,-1]$，结果相同。
 
 参数量：输入输出各 512 维时， $W$ 有约 26 万个参数，每多一个成员只多 1024 个，约 0.4%。
 

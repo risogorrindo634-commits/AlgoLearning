@@ -68,6 +68,23 @@ flowchart TB
 2. 看标准差：0.039 对 0.909，坍缩清楚可见。
 3. 普通探针仍有 0.42，加入 0.02 的微小噪声后只剩 0.02。上线后的数值截断、量化或数据波动都相当于这种噪声。
 
+**动量在稳定与陈旧之间取舍**。设学生参数每步以速度 $v$ 朝一个方向移动，并带有标准差 $s$ 的独立抖动。对 EMA 展开求稳态：
+
+```math
+\text{落后}=\frac{m}{1-m}\,v,\qquad \text{教师的抖动}=s\sqrt{\frac{1-m}{1+m}}
+```
+
+$m$ 从 0.9 提高到 0.99，抖动缩小到约 1/3，落后却变成 11 倍。训练初期学生移动快，落后代价大；后期接近收敛，稳定更重要。论文因此把动量从 0.996 逐渐升到 1。
+
+[▶ 动图：教师跟得多紧](../../demos/ssl-ema.html)
+
+1. 默认 $m=0.99$，前期平均落后 0.30，每步变动 0.004。
+2. $m=0$ 时教师就是学生，每步变动 0.414，答案一直在跳。
+3. $m=0.999$ 时变动只有 0.0007，但落后 0.68，前期的答案几乎还停在初始状态。
+4. 打开“逐渐升到 1”，结束时变动降到 0，答案完全固定。
+
+**哪些列会被忽略**。均方误差下，预测器的最优输出是 $\mathbb E[\bar h_j\mid x_{ctx}]$，剩下的损失是 $\operatorname{Var}(\bar h_j\mid x_{ctx})$，也就是目标表示中无法由其他列推断的部分。编码器想降低损失，最省事的办法是**让表示里不含这部分**。一列若与其他列完全独立，它的信息只会增加损失，于是被逐渐丢掉。这解释了论文观察到的“自动忽略无关列”，也说明了风险：如果某一列与其他列都无关，却恰好决定下游标签，它同样会被丢掉。
+
 ## 手算例子：为什么坍缩是“最优解”
 
 假设编码器对任何输入都输出常数 $c$，预测器也输出 $c$，那么损失为
@@ -122,12 +139,79 @@ print("停止梯度 + EMA：", train(True)); print("目标也传梯度：  ", tr
 
 两点提醒：线性探针会重新放大微小差异，所以它的 R² 仍有 0.94；有效秩不受整体缩放影响，也没有报警。因此**标准差、有效秩、探针要一起看**，单看任何一个都可能漏判。
 
+## 关键参数实验
+
+16 列里，前 8 列由 3 个潜在因素生成，后 8 列是彼此独立的随机数。训练 600 步后，用 60 条标签拟合线性探针，分别读出潜在因素和无关列。
+
+```python
+import copy, torch, torch.nn as nn, torch.nn.functional as F
+N, K = 16, 8; torch.manual_seed(7); A = torch.randn(3, K)*1.2
+def data(b): u = torch.randn(b, 3); return torch.cat([torch.tanh(u @ A) + .4*torch.randn(b, K), torch.randn(b, N - K)], 1), u      # 前 8 列由 3 个潜在因素生成，后 8 列与任何东西无关
+class Enc(nn.Module):
+    def __init__(s, reg=1, d=32): super().__init__(); s.w, s.b, s.reg = nn.Parameter(torch.randn(N, d)), nn.Parameter(torch.randn(N, d)), nn.Parameter(torch.randn(1, reg, d)); s.t = nn.TransformerEncoder(nn.TransformerEncoderLayer(d, 4, 2*d, 0., batch_first=True, norm_first=True), 2, enable_nested_tensor=False)
+    def forward(s, x, cols=None): z = x[..., None]*s.w + s.b; z = z if cols is None else z[:, cols]; return s.t(torch.cat([s.reg.expand(len(x), -1, -1), z], 1))
+def run(seed, ctx=8, tgt=4, m=.99, reg=1, stop=True, raw=False, steps=600):
+    torch.manual_seed(seed); f = Enc(reg); g = copy.deepcopy(f); q = nn.Parameter(torch.randn(N, 32)*.1); pred = nn.Sequential(nn.Linear(64, 64), nn.GELU(), nn.Linear(64, 1 if raw else 32)); opt = torch.optim.Adam([*f.parameters(), q, *pred.parameters()], 3e-3)
+    for _ in range(steps):
+        x, _ = data(256); p = torch.randperm(N); c, t = p[:ctx], p[ctx:ctx + tgt]; h = f(x, c).mean(1); o = pred(torch.cat([h[:, None].expand(-1, tgt, -1), q[t].expand(len(x), -1, -1)], -1))
+        if raw: y = x[:, t, None]                            # 对照：直接重建原值
+        elif stop:
+            with torch.no_grad(): y = g(x)[:, reg:][:, t]
+        else: y = f(x)[:, reg:][:, t]
+        l = F.mse_loss(o, y); opt.zero_grad(); l.backward(); opt.step()
+        with torch.no_grad(): [a.lerp_(b, 1 - m) for a, b in zip(g.parameters(), f.parameters())]
+    x, u = data(4000)
+    with torch.no_grad(): h = f(x).mean(1)
+    sd = h.std(0).mean().item(); h = h + .02*torch.randn_like(h); X = torch.cat([(h - h[:60].mean(0))/h[:60].std(0), torch.ones(4000, 1)], 1); fit = lambda y: 1 - (X[60:] @ torch.linalg.solve(X[:60].T @ X[:60] + 3*torch.eye(33), X[:60].T @ y[:60]) - y[60:]).pow(2).mean().item(); return l.item(), sd, fit(u), fit(x[:, K:])     # 只有 60 条标签
+print("设置  损失  标准差  潜在因素 R²  无关列 R²")
+for name, o in {"默认：看 8 列猜 4 列": {}, "不训练": dict(steps=1), "看 2 列": dict(ctx=2), "m=0.9": dict(m=.9), "目标也传梯度": dict(stop=False), "重建原值": dict(raw=True)}.items(): print(name, [round(v, 3) for v in run(0, **o)])
+```
+
+3 个随机种子平均：
+
+| 设置 | 损失 | 标准差 | 潜在因素 R² | 无关列 R² |
+| --- | --- | --- | --- | --- |
+| **看 8 列猜 4 列， $m=0.99$** | 0.846 | 0.667 | 0.677 | 0.675 |
+| 不训练 | 2.294 | 0.244 | 0.680 | 0.949 |
+| 看 2 列 | 0.778 | 0.193 | 0.665 | 0.869 |
+| 看 12 列 | 0.863 | 0.842 | 0.686 | 0.585 |
+| 猜 1 列 | 1.389 | 0.288 | 0.689 | 0.905 |
+| 猜 8 列 | 0.843 | 0.939 | **0.704** | **0.551** |
+| $m=0$，只停梯度 | 1.077 | 0.938 | 0.654 | 0.702 |
+| $m=0.9$ | 1.130 | 1.111 | 0.642 | 0.590 |
+| $m=0.999$ | 0.871 | 0.526 | 0.693 | 0.744 |
+| 目标也传梯度 | 0.004 | 0.012 | −0.852 | −0.566 |
+| 没有 `[REG]` | 0.881 | 0.707 | 0.684 | 0.712 |
+| 4 个 `[REG]` | 0.958 | 0.736 | 0.683 | 0.616 |
+| 重建原值 | 0.873 | 0.675 | 0.682 | 0.731 |
+
+怎么读：
+
+- **学到的主要是“忘掉什么”**。无关列的可读性从 0.949 降到 0.675，潜在因素却没有更好读（0.680 对 0.677）。随机编码器已经把输入都保留了下来，8 列又足够简单，预训练在这里没有增加有用信息。
+- **题目越难，忘得越多**。猜 8 列时无关列降到 0.551，潜在因素也最好，0.704。看 2 列时线索太少，编码器几乎没有变化。
+- **损失最低的一行最糟**。目标也传梯度时损失 0.004，探针 R² 是负数，比直接猜均值还差。
+- **`[REG]` 在这里不是必需的**。论文说没有它就会坍缩，这个 2 层的小模型没有复现，去掉后标准差仍有 0.707。
+- 重建原值也会丢掉一部分无关列。编码器容量有限时，任何预测其他列的目标都有这个倾向。
+
 ## 实验结论
 
 - 论文在 7 个数据集上评测。冻结表示后接 MLP，Adult 准确率 0.827 → 0.866，Helena 0.353 → 0.400。
 - 最好的组合（ResNet + T-JEPA 表示）平均排名 2.6。
 - 不是处处有效：Higgs 上大多没有提升。
 - 作者发现，自监督学到的表示会自动忽略与目标无关的列，尽管训练时没有看过标签。
+
+### 与提升树相比处在什么位置
+
+| 做法 | Adult | Helena | Jannis | California（误差，越低越好） |
+| --- | --- | --- | --- | --- |
+| MLP | 0.827 | 0.353 | 0.672 | 0.511 |
+| MLP + T-JEPA | 0.866 | **0.400** | **0.728** | 0.468 |
+| XGBoost | 0.872 | 0.375 | 0.721 | 0.433 |
+| CatBoost | **0.873** | 0.381 | 0.721 | **0.430** |
+
+预训练把普通 MLP 拉到了与提升树同一水平，两胜两负。对 Higgs，MLP 加上 T-JEPA 后从 0.681 **降到 0.517**，论文的表里有这个数字，正文没有讨论；ResNet 则从 0.674 升到 0.705。换主干时必须重新验证。
+
+论文还监控了坍缩过程：Jannis 上，表示的范数从 5.83 升到 70，均匀性指标从 3.12 升到 11.38，都在第 20 到 120 个周期之间拉开。预测器用 MLP 会坍缩，用 Transformer 才稳定。`[REG]` 是否必要，论文只有文字结论，没有给出数字对照。
 
 ## 用在面板上要改什么
 

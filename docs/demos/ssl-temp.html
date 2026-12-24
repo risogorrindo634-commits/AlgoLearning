@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>软码本的温度</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo;
+Demo.mount({
+  title: "温度决定码本说得多肯定",
+  lead: "一个窗口的表示与每个原型算余弦相似度，除以温度后变成概率。上面是目标分布，下面是预测差一点时的分布。",
+  legend: [["a", "目标分布"], ["c", "预测分布"], ["b", "最大的码"]],
+  controls: [{ id: "tau", label: "温度 τ", min: .02, max: 1, step: .02, value: .1 }, { id: "K", label: "码的个数 K", value: "32", options: [["8", "8"], ["32", "32"], ["128", "128"]] }, { id: "e", label: "预测误差", min: 0, max: 1, step: .1, value: .3 }], height: 340, hold: 700,
+  frames({ tau, K, e }) {
+    K = +K; const r = rng(5), D = 16, nm = v => { const n = Math.hypot(...v); return v.map(x => x / n); }, C = Array.from({ length: K }, () => nm(Array.from({ length: D }, () => r.n()))), h0 = nm(C[2].map(v => v + .25 * r.n())), d = Array.from({ length: D }, () => r.n() * .25), out = [], sm = h => { const s = C.map(c => c.reduce((a, v, i) => a + v * h[i], 0) / tau), m = Math.max(...s), z = s.map(v => Math.exp(v - m)), Z = z.reduce((a, b) => a + b); return z.map(v => v / Z); }, H = p => -p.reduce((a, v) => a + (v > 1e-12 ? v * Math.log(v) : 0), 0), p = sm(h0);
+    for (let k = 0; k <= 5; k++) { const q = sm(nm(h0.map((v, i) => v + e * k / 5 * d[i] * 2))), kl = p.reduce((a, v, i) => a + (v > 1e-12 ? v * Math.log(v / Math.max(1e-12, q[i])) : 0), 0); out.push({ p, q, K, kl, say: `预测偏离 ${fmt(e * k / 5, 2)}：KL 散度 <b>${fmt(kl, 3)}</b>。目标分布的熵相当于 <b>${fmt(Math.exp(H(p)), 1)}</b> 个码。` }); }
+    const n = Math.exp(H(p)); out.push({ ...out[5], hold: 3200, say: `τ=${fmt(tau, 2)}，${K} 个码：目标分布相当于用了 <b>${fmt(n, 1)}</b> 个码，最大概率 ${fmt(Math.max(...p), 2)}，KL <b>${fmt(out[5].kl, 3)}</b>。${n > K * .6 ? "几乎均匀，看不出是哪个状态，损失也接近 0，没有训练信号。" : n < 1.1 ? "几乎是独热。预测稍偏，损失就很大，梯度不稳定。" : "既有明显偏好，又保留了相近状态的信息。"}` }); return out;
+  },
+  draw(g, s) { const w = g.W - 50, c = w / s.K, m = Math.max(...s.p, ...s.q, .05), k = s.p.indexOf(Math.max(...s.p)), bar = (P, y, col, t) => { g.text(t, 30, y - 128, { bold: true, size: 12 }); P.forEach((v, i) => g.rect(30 + i * c, y - 110 * v / m, Math.max(1, c - (s.K > 40 ? 1 : 3)), Math.max(1, 110 * v / m), i === k ? "b" : col, 1, s.K > 40 ? 0 : 3)); g.line([[30, y], [30 + w, y]], "line", 1); }; bar(s.p, 146, "a", "目标：下一窗口在各状态上的分布"); bar(s.q, 310, "c", "预测"); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Epps–Pulley 检验怎样看出不像高斯</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, KN = 17;
+Demo.mount({
+  title: "用特征函数比较两个分布",
+  lead: "上面是一维样本，箭头是检验给每个样本的推力。下面是样本的特征函数与标准高斯的特征函数，两者之间的面积就是损失。",
+  legend: [["a", "样本与它的特征函数（实部）"], ["c", "标准高斯"], ["b", "推力与 17 个积分点"]],
+  controls: [{ id: "d", label: "起始分布", value: "two", options: [["two", "两团"], ["zero", "几乎坍缩"], ["wide", "方差过大"], ["out", "高斯加一个离群点"], ["norm", "标准高斯"]] }, { id: "lim", label: "积分范围 ±", min: 1, max: 5, step: 1, value: 5 }, { id: "n", label: "样本数", min: 8, max: 64, step: 8, value: 32 }], height: 370, hold: 260,
+  frames({ d, lim, n }) {
+    const r = rng(6); let z = Array.from({ length: n }, (_, i) => ({ two: (i % 2 ? 1 : -1) + .08 * r.n(), zero: .05 * r.n(), wide: 2.4 * r.n(), out: i ? r.n() : 6, norm: r.n() })[d]); const T = Array.from({ length: KN }, (_, i) => -lim + 2 * lim * i / (KN - 1)), dt = 2 * lim / (KN - 1), out = [], G = t => Math.exp(-t * t / 2);
+    const cf = t => { let c = 0, s = 0; for (const v of z) { c += Math.cos(t * v); s += Math.sin(t * v); } return [c / n, s / n]; }; let E0;
+    for (let k = 0; k <= 240; k++) { const F = T.map(cf); let E = 0; F.forEach(([c, s], i) => E += (i && i < KN - 1 ? 1 : .5) * dt * n * ((c - G(T[i])) ** 2 + s * s) * G(T[i])); const gr = z.map(v => { let a = 0; F.forEach(([c, s], i) => a += (i && i < KN - 1 ? 1 : .5) * dt * 2 * G(T[i]) * T[i] * (s * Math.cos(T[i] * v) - (c - G(T[i])) * Math.sin(T[i] * v))); return a; }); E0 ??= E; if (k % 12 === 0) out.push({ z: [...z], gr, E, T, lim, re: Array.from({ length: 61 }, (_, i) => cf(-5 + i / 6)[0]), say: `第 ${k} 步：检验统计量 <b>${fmt(E, 2)}</b>，最大的推力 ${fmt(Math.max(...gr.map(Math.abs)), 2)}。` }); z = z.map((v, i) => v - .08 * gr[i]); }
+    const e = out[out.length - 1], mu = e.z.reduce((a, b) => a + b) / n, sd = Math.sqrt(e.z.reduce((a, b) => a + (b - mu) ** 2, 0) / n); out.push({ ...e, hold: 3200, say: `统计量从 <b>${fmt(E0, 2)}</b> 降到 <b>${fmt(e.E, 2)}</b>，此时均值 ${fmt(mu, 2)}、标准差 ${fmt(sd, 2)}。${{ two: "起点的均值和方差已经合格，只有特征函数看得出它是两团。", zero: "起点几乎重合，推力很小，展开较慢，但不会停在原地。", wide: "过宽的分布被收回来。", out: "离群点受到的推力不会随距离增大，所以不会主导整批更新。", norm: "本来就合格，变化很小。" }[d]}${lim < 3 ? "积分范围太小，只看得到低频，能分辨的差别变少。" : ""}` }); return out;
+  },
+  draw(g, s) { const w = g.W - 60, X = v => 40 + (Math.max(-6.5, Math.min(6.5, v)) + 6.5) / 13 * w; g.text("样本与推力", 40, 14, { bold: true }); g.line([[40, 70], [40 + w, 70]], "line", 1); [-6, -3, 0, 3, 6].forEach(v => g.text(v, X(v), 100, { size: 11, align: "center", c: "soft" })); s.z.forEach((v, i) => { const u = -s.gr[i] * 22; if (Math.abs(u) > 2) g.line([[X(v), 58 - (i % 3) * 9], [X(v) + u, 58 - (i % 3) * 9]], "b", 1.6); g.dot(X(v), 70, "a", 4); });
+    const A = g.axes({ x: 40, y: 146, w, h: 190, xd: [-5, 5], yd: [-.6, 1.05], xt: [-5, -2.5, 0, 2.5, 5], yt: [-.5, 0, .5, 1], title: "特征函数" }); g.line(s.re.map((v, i) => [A.X(-5 + i / 6), A.Y(Math.max(-.6, v))]), "a", 2.4); g.line(Array.from({ length: 61 }, (_, i) => [A.X(-5 + i / 6), A.Y(Math.exp(-((-5 + i / 6) ** 2) / 2))]), "c", 2.4, [5, 4]); s.T.forEach(t => g.dot(A.X(t), A.Y(0), "b", 3)); }
+});
+</script>
+</body>
+</html>

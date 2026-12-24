@@ -45,6 +45,14 @@ flowchart LR
 2. 选“全序列相同”，噪声步保持 100，此时当前块没有任何线索。第 1 块的最优答案接近一条平线，因为它是所有可能波形的平均。第 6 块的误差只有 0.012，全靠过去。
 3. 把噪声步调到 0，还原就是照抄，这道题没有价值。
 
+**日程决定这些步数花在哪里**。步数是均匀抽的，所以真正的难度分布由 $\bar\alpha_s$ 的形状决定。对方差为 1 的数据，只看加噪块能恢复的信息占比恰好是 $\bar\alpha_s$。余弦日程取 $\bar\alpha_s=\cos^2\big(\tfrac{\pi}{2}\tfrac{s}{T}\big)$，在两端平缓，中间近似匀速下降。线性日程让每步的噪声量线性增加， $\bar\alpha_s$ 是连乘积， $T=1000$ 时后半程早已接近 0。
+
+[▶ 动图：一百步都花在哪里](../../demos/ssl-schedule.html)
+
+1. 默认是余弦日程、 $T=1000$：信号低于 5% 的步占 14%，把难度分成五档，每档占 13% 到 30%。
+2. 换成线性日程，46% 的步信号低于 5%，五档占比变成 8% 到 60%。将近一半的练习是同一道题：完全靠过去猜。
+3. 线性日程下把 $T$ 改成 100 而不改每步的噪声量，没有任何一步足够难。**日程和总步数必须一起调**，单独改一个会让题目整体变难或变容易。
+
 ### 3. 解码器怎样连接两者
 
 解码器用加噪块作查询，用 $c$ 作键和值，并且掩码只允许第 $j$ 块看 $c_j$。它要回答：“已知过去的趋势，又看到一个模糊的现在，原来的块是什么？”损失是还原误差：
@@ -68,6 +76,29 @@ L=\sum_j\mathbb E_{\epsilon,s}\big\|x_j-g(\hat x_j,c_j)\big\|^2
 1. 噪声步 5 时，有没有过去误差都是 0.004；噪声步 100 时，没有过去是 0.501，有 3 块过去是 0.013。
 2. 把抽样区间设成 0 到 10，利用过去平均只多消除 0.002 的误差，编码器几乎没有学习动力。
 3. 设成 0 到 100，差距变成 0.205。区间必须覆盖足够大的噪声。
+
+**把“过去有多重要”算出来**。设只看过去时，对当前块的猜测是均值 $m$、方差 $v$（数据总方差为 1，所以过去解释了 $1-v$）。再看到 $\hat x=\sqrt{\bar\alpha}\,x+\sqrt{1-\bar\alpha}\,\epsilon$，两条高斯信息合并后的最优还原是
+
+```math
+\mathbb E[x\mid\hat x,\text{过去}]=\frac{v\sqrt{\bar\alpha}\;\hat x+(1-\bar\alpha)\,m}{v\bar\alpha+1-\bar\alpha}
+```
+
+$m$ 前面的系数就是“过去”的权重。它也是损失传给编码器的梯度大小，因为编码器只能通过 $m$ 影响输出。取 $v=0.2$：
+
+| $\bar\alpha$ | 过去的权重 | 编码器得到的信号 |
+| --- | --- | --- |
+| 0.99 | 0.05 | 几乎没有 |
+| 0.9 | 0.36 | 较弱 |
+| 0.5 | 0.83 | 强 |
+| 0 | 1 | 全部，等同于自回归 |
+
+噪声太小的样本不只是“没用”，它们还占掉了批次里的名额。另外，这里预测的是原始块而不是噪声。两种写法只差一个系数：
+
+```math
+\lVert x-\hat x_0\rVert^2=\frac{1-\bar\alpha}{\bar\alpha}\,\lVert\epsilon-\hat\epsilon\rVert^2
+```
+
+预测原始块等于给高噪声的步更大的权重，正好是编码器最能学到东西的地方。做图像生成时常预测噪声，那里要的是细节，目的不同。
 
 ## 手算例子：噪声步数决定任务类型
 
@@ -112,6 +143,72 @@ with torch.no_grad():
 ```
 
 噪声越大误差越高，因为能用的线索只剩过去。最后一行检查了因果性：修改第 5 块之后的内容，不影响前 6 个上下文。
+
+## 关键参数实验
+
+合成序列由正弦与尖锐方波混合，周期与形状每条不同。预训练 600 步后冻结编码器，用 200 条序列拟合一个线性头，预测下一块。
+
+```python
+import math, torch, torch.nn as nn, torch.nn.functional as F
+T = 100; COS = torch.cos(torch.linspace(0, 1, T + 1)*math.pi/2)**2; LIN = torch.cat([torch.ones(1), torch.cumprod(1 - torch.linspace(1e-3, .2, T), 0)])
+def data(b, L=104):                                          # 周期加尖锐波形，周期与形状每条序列不同
+    t = torch.arange(L); p = 10 + 14*torch.rand(b, 1); ph = (t/p + torch.rand(b, 1)) % 1; a = torch.rand(b, 1); return a*(6.283*ph).sin() + (1 - a)*(2*(ph < .3).float() - .6)*1.3 + .15*torch.randn(b, L)
+class Dart(nn.Module):
+    def __init__(s, P=8, d=64):
+        super().__init__(); s.P = P; s.emb, s.sos = nn.Linear(P, d), nn.Parameter(torch.randn(1, 1, d)*.02); s.pos, s.st = nn.Parameter(torch.randn(1, 64, d)*.02), nn.Embedding(T + 1, d)
+        s.enc = nn.TransformerEncoder(nn.TransformerEncoderLayer(d, 4, 2*d, 0., batch_first=True, norm_first=True), 2, enable_nested_tensor=False); s.q, s.k, s.ff = nn.Linear(d, d), nn.Linear(d, d), nn.Sequential(nn.LayerNorm(d), nn.Linear(d, 2*d), nn.GELU(), nn.Linear(2*d, P))
+    def ctx(s, p, causal=True):                              # 第 j 个输出只依赖第 j 块之前；causal=False 时看得到整条序列
+        z = torch.cat([s.sos.expand(len(p), -1, -1), s.emb(p)], 1) + s.pos[:, :p.shape[1] + 1]; L = z.shape[1]; return s.enc(z, mask=torch.triu(torch.ones(L, L, dtype=torch.bool), 1) if causal else None)
+    def loss(s, x, lo=1, hi=T, same=False, sched=COS, causal=True):
+        p = x.unfold(1, s.P, s.P); c = s.ctx(p, causal)[:, :-1] if causal else s.ctx(p, False)[:, 1:]; B, n = p.shape[:2]; k = torch.randint(lo, hi + 1, (B, 1 if same else n)).expand(B, n); a = sched[k][..., None]; noisy = a.sqrt()*p + (1 - a).sqrt()*torch.randn_like(p); return F.mse_loss(s.ff(s.q(s.emb(noisy) + s.st(k)) + s.k(c)), p)
+def evaluate(m, seed, n=200):                                # 冻结编码器，用 200 条序列拟合线性头，预测下一块
+    torch.manual_seed(500 + seed); x, xt = data(n), data(3000); f = lambda v: m.ctx(v[:, :96].unfold(1, m.P, m.P))[:, -1]
+    with torch.no_grad(): h, ht = f(x), f(xt)
+    mu, sd = h.mean(0), h.std(0) + 1e-6; h, ht = torch.cat([(h - mu)/sd, torch.ones(n, 1)], 1), torch.cat([(ht - mu)/sd, torch.ones(3000, 1)], 1); w = torch.linalg.solve(h.T @ h + 5*torch.eye(h.shape[1]), h.T @ x[:, 96:]); return F.mse_loss(ht @ w, xt[:, 96:]).item()
+def run(seed, steps=600, **o):
+    torch.manual_seed(seed); m = Dart(); opt = torch.optim.Adam(m.parameters(), 1e-3)
+    for _ in range(steps): l = m.loss(data(64, 96), **o); opt.zero_grad(); l.backward(); opt.step()
+    return evaluate(m, seed)
+for name, o in {"噪声 1 到 100": {}, "只有最大噪声": dict(lo=T), "噪声 1 到 20": dict(hi=20), "编码器看整条": dict(causal=False), "不预训练": dict(steps=0)}.items(): print(name, round(run(0, **o), 3))
+```
+
+3 个随机种子平均的预测误差，越低越好：
+
+| 设置 | 误差 |
+| --- | --- |
+| **默认：噪声 1 到 100，各块独立** | 0.208 |
+| 不预训练 | 0.439 |
+| 只有最大噪声，等于纯自回归 | 0.203 |
+| 噪声 50 到 100 | **0.200** |
+| 噪声 1 到 20 | 0.320 |
+| 全序列同一噪声 | 0.211 |
+| 线性日程 | **0.200** |
+| 编码器看整条，没有自回归 | 0.453 |
+
+怎么读：
+
+- **因果约束最重要**。编码器能看到整条序列时，误差 0.453，比不预训练还差。答案就在输入里，编码器没有必要去理解过去。
+- **噪声太小最伤**。只抽 1 到 20 步，误差从 0.208 升到 0.320，与上面权重表的推断一致。
+- **扩散本身在这里没有带来好处**。纯自回归的 0.203 与默认设置持平。下游只考均方误差，而纯自回归恰好直接优化它；序列又很规律，没有多少细节要学。
+- 独立加噪与整条同噪声只差 0.003，不足以下结论。
+
+## 论文的消融
+
+预测任务的均方误差，各预测长度平均：
+
+| 设置 | ETTh2 | ETTm2 | Electricity | PEMS04 |
+| --- | --- | --- | --- | --- |
+| 完整 | **0.346** | **0.257** | **0.163** | **0.133** |
+| 去掉自回归 | 0.365 | 0.281 | 0.193 | 0.144 |
+| 去掉扩散 | 0.352 | 0.265 | 0.164 | 0.145 |
+| 两个都去掉 | 0.364 | 0.285 | 0.190 | 0.149 |
+| 随机初始化后直接训练 | 0.358 | 0.269 | 0.177 | 0.145 |
+
+- 四个数据集里有三个，自回归的贡献大于扩散，与小实验的排序相同。Electricity 上扩散只贡献 0.001。
+- 去掉自回归后，前三个数据集的结果**比随机初始化还差**。错误的预训练目标会带来负迁移。
+- 总步数取 750、1000、1250 没有区别。余弦日程优于线性日程：ETTm2 为 0.257 对 0.266，PEMS04 为 0.133 对 0.143。小实验里线性日程没有变差：它多出来的高噪声步等同于自回归，而自回归在那个任务上本来就最好。
+- 解码器一层最好。解码器越强，编码器越可以偷懒。
+- 相对随机初始化，误差平均下降约 6.8%；相对最好的对手约 3%。24 个指标中有 83.3% 取得最好，不是全部：ETTh1 上 SimMTM 的 0.409 略好于它的 0.411。
 
 ## 与相邻方法的对比
 

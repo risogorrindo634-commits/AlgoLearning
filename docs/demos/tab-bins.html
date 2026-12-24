@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分箱边界怎么选：分位点与目标感知</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="series.js"></script>
+<script>
+const { rng, fmt } = Demo, N = 300;
+const TRUE = { band: x => x > 6 && x < 7.5 ? 1 : 0, step: x => x > 2 ? 1 : 0, smooth: x => x / 10 };
+const make = (kind, noise, seed) => { const r = rng(seed), P = Array.from({ length: N }, () => { const x = Math.min(10, -Math.log(1 - r.u() * .985) * 2.4); return [x, TRUE[kind](x) + r.n() * noise]; }); return P.sort((a, b) => a[0] - b[0]); };
+const sse = a => { const m = a.reduce((s, v) => s + v, 0) / a.length; return a.reduce((s, v) => s + (v - m) ** 2, 0); };
+/* 贪心：每一步在所有箱里找让平方误差下降最多的切点 */
+const split = (P, B) => { let best = null; for (let k = 0; k + 1 < B.length; k++) { const Q = P.filter(p => p[0] >= B[k] && (p[0] < B[k + 1] || k + 2 === B.length)); if (Q.length < 20) continue; const all = sse(Q.map(p => p[1])); for (let i = 8; i < Q.length - 8; i++) { if (Q[i][0] === Q[i - 1][0]) continue; const g = all - sse(Q.slice(0, i).map(p => p[1])) - sse(Q.slice(i).map(p => p[1])); if (!best || g > best.g) best = { g, c: (Q[i][0] + Q[i - 1][0]) / 2 }; } } return best; };
+const enc = (x, B) => B.slice(1).map((b, i) => Math.max(0, Math.min(1, (x - B[i]) / (b - B[i]))));
+const fit = (P, B) => { const W = Series.ridge(P.map(p => [...enc(p[0], B), 1]), P.map(p => [p[1]]), .02); return x => Series.apply(W, [...enc(x, B), 1])[0]; };
+const G = Array.from({ length: 201 }, (_, i) => i * .05);
+Demo.mount({
+  title: "同样几个箱，边界放在哪里",
+  lead: "上图按分位点切箱：每箱样本一样多，不看标签。下图用单特征决策树切箱：每一步都选让误差下降最多的切点。样本集中在左侧。",
+  legend: [["soft", "样本"], ["c", "真实规律"], ["a", "分位点 + PLE"], ["b", "目标感知 + PLE"]],
+  controls: [{ id: "kind", label: "真实规律", value: "band", options: [["band", "右侧的一段窄区间"], ["step", "一个台阶"], ["smooth", "一条直线"]] }, { id: "noise", label: "噪声", min: .05, max: .6, step: .05, value: .15 }, { id: "T", label: "最多几箱", min: 2, max: 12, step: 1, value: 6 }], height: 400, hold: 1300,
+  frames({ kind, noise, T }) {
+    const P = make(kind, noise, 4), out = [], f = TRUE[kind], err = h => Math.sqrt(G.reduce((s, x) => s + (h(x) - f(x)) ** 2, 0) / G.length); let B = [P[0][0], P[N - 1][0]];
+    for (let t = 1; t <= T; t++) {
+      let cut = null; if (t > 1) { cut = split(P, B); if (!cut) break; B = [...B, cut.c].sort((a, b) => a - b); }
+      const Q = [...new Set(Array.from({ length: t + 1 }, (_, i) => P[Math.min(N - 1, Math.round(i / t * (N - 1)))][0]))], a = fit(P, Q), b = fit(P, B), ea = err(a), eb = err(b);
+      out.push({ P, Q, B, f, a: G.map(a), b: G.map(b), say: t === 1 ? `只有 1 箱时，两种方法都是一条直线，与真实规律的误差都是 <b>${fmt(ea, 3)}</b>。` : `第 ${t} 箱：决策树把切点放在 x=${fmt(cut.c, 2)}，平方误差减少 ${fmt(cut.g, 2)}。与真实规律的误差：分位点 <b>${fmt(ea, 3)}</b>，目标感知 <b>${fmt(eb, 3)}</b>。${cut.g < 25 * noise * noise ? "这一刀减少的误差已经与噪声同一量级，再切多半是在记噪声。" : ""}` });
+    }
+    out[out.length - 1].hold = 2800; return out;
+  },
+  draw(g, s) {
+    const w = g.W - 50, draw = (y, B, h, c, t) => { const A = g.axes({ x: 38, y, w, h: 150, xd: [0, 10], yd: [-.6, 1.7], xt: [0, 2, 4, 6, 8, 10], yt: [0, 1], title: t }); s.P.forEach(p => g.dot(A.X(p[0]), A.Y(Math.max(-.6, Math.min(1.7, p[1]))), "soft", 1.6)); B.forEach(b => g.line([[A.X(b), y], [A.X(b), y + 150]], c, 1, [4, 3], .7)); g.line(G.map(x => [A.X(x), A.Y(s.f(x))]), "c", 2); g.line(G.map((x, i) => [A.X(x), A.Y(Math.max(-.6, Math.min(1.7, h[i])))]), c, 2.2); };
+    draw(24, s.Q, s.a, "a", `分位点：${s.Q.length - 1} 箱`); draw(222, s.B, s.b, "b", `目标感知：${s.B.length - 1} 箱`);
+  }
+});
+</script>
+</body>
+</html>

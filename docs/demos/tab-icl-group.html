@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TabICLv2：重复分组与混合进制</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo;
+const OFF = { v2: [0, 1, 3], seq: [0, 1, 2], block: null }, NM = { v2: "(j, j+1, j+3)", seq: "(j, j+1, j+2)", block: "互不重叠的三列一组" };
+Demo.mount({
+  title: "三列一组，怎样让不同的列都见过面",
+  lead: "每组三列合成一个 Token。方格记录每一对列有几次被放进同一组：0 次表示要到后面的行内交互才会相遇，2 次表示重复。",
+  legend: [["a", "同组 1 次"], ["b", "同组 2 次或更多"], ["shade", "没有同组"]],
+  controls: [{ id: "how", label: "分组方式", value: "v2", options: [["v2", "TabICLv2：j、j+1、j+3"], ["seq", "相邻三列：j、j+1、j+2"], ["block", "不重叠分组"]] }, { id: "m", label: "列数 m", min: 4, max: 13, step: 1, value: 7 }], height: 400, hold: 700,
+  frames({ how, m }) {
+    const G = how === "block" ? Array.from({ length: Math.ceil(m / 3) }, (_, j) => [0, 1, 2].map(o => j * 3 + o).filter(v => v < m)) : Array.from({ length: m }, (_, j) => OFF[how].map(o => (j + o) % m)), C = Array.from({ length: m }, () => new Array(m).fill(0)), out = [], tot = m * (m - 1) / 2;
+    const stat = () => { let c = 0, d = 0; for (let i = 0; i < m; i++) for (let j = 0; j < i; j++) { if (C[i][j]) c++; if (C[i][j] > 1) d++; } return [c, d]; };
+    G.forEach((q, j) => { q.forEach(a => q.forEach(b => { if (a !== b) C[a][b]++; })); const [c, d] = stat(); out.push({ m, G, j, C: C.map(r => [...r]), say: `第 ${j + 1} 组：第 ${q.map(v => v + 1).join("、")} 列。已有 <b>${c}</b> / ${tot} 对同过组${d ? `，其中 ${d} 对重复` : ""}。` }); });
+    const [c, d] = stat(), each = how === "block" ? 1 : 3;
+    out.push({ ...out[out.length - 1], end: 1, hold: 3000, say: `${NM[how]}，共 <b>${G.length}</b> 个 Token，每列出现 ${each} 次。覆盖 <b>${c}</b> / ${tot} 对（${fmt(c / tot * 100, 0)}%），重复 ${d} 对。${how === "v2" ? m === 7 ? "7 列时每一对恰好同组一次，这在组合数学里叫 Fano 平面。" : m > 7 ? "列数大于 7 时覆盖不全，但仍然没有任何重复。" : "列数小于 7 时环绕一圈会出现重复。" : how === "seq" ? "相邻的列重复同组，名额被浪费了。" : "Token 最少，但每列只见过固定的两个同伴。"}` }); return out;
+  },
+  draw(g, s) {
+    const W = g.W, wide = W > 560, m = s.m, sz = Math.min(40, (wide ? W * .44 : W - 70) / m, 300 / m), cw = Math.min(40, (wide ? W * .42 : W - 60) / m), rh = Math.min(38, (wide ? 330 : 130) / s.G.length);
+    g.text("每组包含哪几列", 24, 14, { bold: true }); s.G.forEach((q, j) => { for (let c = 0; c < m; c++) { const on = q.includes(c); g.rect(44 + c * cw, 34 + j * rh, cw - 2, rh - 2, on ? j <= s.j ? j === s.j && !s.end ? "b" : "a" : "line" : "shade", on || j <= s.j ? 1 : .5, 2); } if (rh > 11) g.text(j + 1, 34, 34 + j * rh + rh / 2, { size: 10, align: "right", c: "soft" }); });
+    const X = wide ? W * .52 + 20 : 44, Y = wide ? 34 : 76 + s.G.length * rh; const sq = wide ? sz : Math.min(sz, (380 - Y) / m); g.text("两列同组的次数", X - 10, Y - 20, { bold: true });
+    for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) { const v = s.C[i][j]; g.rect(X + j * sq, Y + i * sq, sq - 2, sq - 2, i === j ? "line" : v > 1 ? "b" : v ? "a" : "shade", 1, 2); if (sq > 16 && i !== j && v) g.text(v, X + j * sq + sq / 2 - 1, Y + i * sq + sq / 2 - 1, { size: 10, align: "center", c: "bg" }); }
+  }
+});
+</script>
+</body>
+</html>

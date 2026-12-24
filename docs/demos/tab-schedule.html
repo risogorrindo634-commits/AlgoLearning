@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>学习率计划与 β₂ 现场训练</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="nets.js"></script>
+<script>
+const { rng, fmt } = Demo, T = 800, EV = 16;
+const SCH = { coslog4: t => .5 * (1 - Math.cos(2 * Math.PI * Math.log2(1 + 15 * t))), cos: t => .5 * (1 + Math.cos(Math.PI * t)), const: () => 1 }, NAME = { coslog4: "coslog4", cos: "单次余弦", const: "恒定" }, COL = { coslog4: "b", cos: "a", const: "c" };
+const f = x => (x[0] > .3 ? 1.2 : -.6) + (x[1] > 0 ? .8 : 0) * (x[0] > .3 ? 1 : -1) + .6 * Math.sin(3 * x[2]);
+const make = (n, seed, noise) => { const r = rng(seed), X = Array.from({ length: n }, () => [r.n(), r.n(), r.n(), r.n()]); return { X, Y: X.map(x => f(x) + r.n() * noise) }; };
+Demo.mount({
+  title: "同一个网络，三种学习率计划",
+  lead: "网络、初始值、小批量顺序完全相同，只有学习率计划不同。圆点是各自验证误差最低的一轮，也就是最终会被保留的模型。",
+  legend: [["b", "coslog4"], ["a", "单次余弦"], ["c", "恒定"]],
+  controls: [{ id: "lr", label: "最大学习率", value: ".06", options: [[".003", "0.003"], [".02", "0.02"], [".06", "0.06"]] }, { id: "b2", label: "Adam β₂", value: ".95", options: [[".9", "0.9"], [".95", "0.95"], [".999", "0.999"]] }, { id: "noise", label: "标签噪声", min: 0, max: 1, step: .1, value: .3 }], height: 390, hold: 160,
+  frames({ lr, b2, noise }) {
+    const D = make(256, 1, noise), V = make(400, 2, noise), names = Object.keys(SCH), E = {};
+    for (const n of names) { const net = Nets.mlp([4, 24, 24, 1], { seed: 3, lr: +lr, b2: +b2 }), r = rng(7), e = []; for (let s = 0; s < T; s++) { const I = Array.from({ length: 32 }, () => Math.floor(r.u() * 256)); net.step(I.map(i => D.X[i]), I.map(i => D.Y[i]), SCH[n](s / T)); if (s % EV === EV - 1) e.push(Math.min(4, Math.sqrt(V.X.reduce((q, x, i) => q + (net.predict(x) - V.Y[i]) ** 2, 0) / 400)) || 4); } E[n] = e; }
+    const n = T / EV, best = Object.fromEntries(names.map(k => [k, E[k].indexOf(Math.min(...E[k]))])), order = [...names].sort((a, b) => E[a][best[a]] - E[b][best[b]]);
+    const out = Array.from({ length: n / 2 }, (_, i) => ({ E, k: i * 2 + 1, best, say: `第 ${(i * 2 + 2) * EV} 步的验证误差：${names.map(m => `${NAME[m]} ${fmt(E[m][i * 2 + 1], 3)}`).join("，")}。${[1, 3, 7].some(q => Math.abs((i * 2 + 2) / n - q / 15) < .025) ? "coslog4 刚好降到 0 并重新开始，这是一个候选模型。" : ""}` }));
+    out.push({ E, k: n - 1, best, end: 1, hold: 3200, say: `保留各自最好的一轮：${order.map(m => `${NAME[m]} <b>${fmt(E[m][best[m]], 3)}</b>（第 ${(best[m] + 1) * EV} 步）`).join("，")}。标签噪声决定了误差不可能低于约 ${fmt(noise, 1)}。${E[order[2]][best[order[2]]] - E[order[0]][best[order[0]]] < .02 ? "三者相差很小，此时计划的选择并不关键。" : `最好与最差相差 ${fmt(E[order[2]][best[order[2]]] - E[order[0]][best[order[0]]], 3)}。`}` }); return out;
+  },
+  draw(g, s) {
+    const w = g.W - 50, n = T / EV, A = g.axes({ x: 38, y: 24, w, h: 90, xd: [0, T], yd: [0, 1.05], yt: [0, 1], title: "学习率（占最大值的比例）" });
+    for (const m in SCH) g.line(Array.from({ length: (s.k + 1) * EV }, (_, t) => [A.X(t), A.Y(SCH[m](t / T))]), COL[m], 1.8);
+    const all = Object.values(s.E).flat(), lo = Math.min(...all) * .9, hi = Math.min(2, Math.max(...all.filter((v, i) => i % n > 1)) * 1.05), B = g.axes({ x: 38, y: 170, w, h: 180, xd: [0, T], yd: [lo, hi], xt: [0, 200, 400, 600, 800], yt: [lo, (lo + hi) / 2, hi], title: "验证误差（均方根）" });
+    for (const m in SCH) { g.line(s.E[m].slice(0, s.k + 1).map((v, i) => [B.X((i + 1) * EV), B.Y(Math.min(hi, v))]), COL[m], 2); const b = s.best[m]; if (b <= s.k && (s.end || b < s.k - 1)) g.dot(B.X((b + 1) * EV), B.Y(s.E[m][b]), COL[m], s.end ? 6 : 4); }
+  }
+});
+</script>
+</body>
+</html>

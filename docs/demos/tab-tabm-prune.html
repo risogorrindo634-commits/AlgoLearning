@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TabM：训练后裁剪成员</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="nets.js"></script>
+<script>
+const { rng, fmt } = Demo;
+const f = x => 1.6 * Math.sin(2.2 * x[0]) + (x[1] > 0 ? 1.4 : -1) * (x[2] > -.4 ? 1 : -.6);
+const make = (n, seed, noise) => { const r = rng(seed), X = Array.from({ length: n }, () => Array.from({ length: 8 }, () => r.n())); return { X, Y: X.map(x => r.u() < Nets.sig(f(x) * noise) ? 1 : 0) }; };
+const bce = (P, Y) => -P.reduce((s, p, i) => s + Math.log(Math.max(1e-6, Y[i] ? p : 1 - p)), 0) / P.length;
+Demo.mount({
+  title: "32 个成员，真正需要几个？",
+  lead: "先完整训练一个 TabM，再用验证集贪心挑成员：每一步加入让平均预测最好的那一个。蓝线是按编号顺序加入的对照。",
+  legend: [["b", "贪心挑选，测试损失"], ["a", "按编号加入，测试损失"], ["c", "全部成员"]],
+  controls: [{ id: "k", label: "成员数 k", min: 4, max: 24, step: 4, value: 16 }, { id: "steps", label: "训练步数", min: 50, max: 350, step: 50, value: 150 }, { id: "noise", label: "标签可靠程度", min: .6, max: 3, step: .3, value: 1.5 }], height: 390, hold: 800,
+  frames({ k, steps, noise }) {
+    const D = make(220, 1, noise), V = make(300, 2, noise), T = make(900, 3, noise), net = Nets.mlp([8, 20, 20, 1], { k, seed: 5, lr: .01, loss: "log" }), r = rng(8);
+    for (let s = 0; s < steps; s++) { const I = Array.from({ length: 32 }, () => Math.floor(r.u() * 220)); net.step(I.map(i => D.X[i]), I.map(i => D.Y[i])); }
+    const pv = V.X.map(x => net.all(x).map(Nets.sig)), pt = T.X.map(x => net.all(x).map(Nets.sig)), mean = (P, S) => P.map(p => S.reduce((s, e) => s + p[e], 0) / S.length), all = [...Array(k).keys()];
+    const solo = all.map(e => bce(mean(pt, [e]), T.Y)), full = bce(mean(pt, all), T.Y), S = [], G = [], O = [], vs = []; let out = [];
+    while (S.length < k) { let b = null; for (const e of all) if (!S.includes(e)) { const v = bce(mean(pv, [...S, e]), V.Y); if (!b || v < b.v) b = { e, v }; } S.push(b.e); vs.push(b.v); G.push(bce(mean(pt, S), T.Y)); O.push(bce(mean(pt, all.slice(0, S.length)), T.Y)); }
+    const m = vs.indexOf(Math.min(...vs)) + 1, worst = Math.max(...solo), avg = solo.reduce((a, b) => a + b, 0) / k;
+    out = G.map((_, i) => ({ solo, full, S, G, O, n: i + 1, m, say: i ? `${i + 1} 个成员：贪心 <b>${fmt(G[i], 3)}</b>，按编号 ${fmt(O[i], 3)}，全部 ${k} 个 ${fmt(full, 3)}。` : `单个成员的测试损失平均 ${fmt(avg, 3)}，最差 ${fmt(worst, 3)}，都不如全部平均的 <b>${fmt(full, 3)}</b>。验证集选出的第一个是 ${S[0] + 1} 号。`.replace("都不如", Math.min(...solo) > full ? "都不如" : "多数不如") }));
+    out.push({ solo, full, S, G, O, n: k, m, end: 1, hold: 2800, say: `验证损失最低时留下 <b>${m}</b> 个成员，测试损失 ${fmt(G[m - 1], 3)}，全部成员是 ${fmt(full, 3)}。${G[m - 1] <= full + .004 ? "少算一大半输出头，效果基本不变。" : "比全部成员略差，这是换取速度的代价。"}` }); return out;
+  },
+  draw(g, s) {
+    const w = g.W - 50, k = s.solo.length, hi = Math.max(...s.solo) * 1.05, lo = Math.min(s.full, ...s.G) * .9, A = g.axes({ x: 38, y: 24, w, h: 110, xd: [-.5, k - .5], yd: [0, hi], yt: [0, hi / 2, hi], title: "每个成员单独的测试损失（深色为已入选）" }), bw = Math.min(22, w / k * .7);
+    s.solo.forEach((v, i) => { const on = s.S.slice(0, s.end ? s.m : s.n).includes(i); g.rect(A.X(i) - bw / 2, A.Y(v), bw, A.Y(0) - A.Y(v), on ? "b" : "soft", on ? 1 : .35, 3); }); g.line([[38, A.Y(s.full)], [38 + w, A.Y(s.full)]], "c", 2);
+    const B = g.axes({ x: 38, y: 186, w, h: 160, xd: [1, k], yd: [lo, Math.max(...s.G, ...s.O) * 1.03], xt: [1, k / 2, k], yt: [lo, s.full, Math.max(...s.G, ...s.O)], title: "平均之后的测试损失随成员数变化" });
+    g.line([[38, B.Y(s.full)], [38 + w, B.Y(s.full)]], "c", 1.6, [5, 4]); for (const [q, c] of [[s.O, "a"], [s.G, "b"]]) { const p = q.slice(0, s.n).map((v, i) => [B.X(i + 1), B.Y(v)]); g.line(p, c, 2); p.forEach(z => g.dot(...z, c, 3.4)); }
+    if (s.end) g.dot(B.X(s.m), B.Y(s.G[s.m - 1]), "c", 7);
+  }
+});
+</script>
+</body>
+</html>

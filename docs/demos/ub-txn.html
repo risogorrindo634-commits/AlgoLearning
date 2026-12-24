@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一笔交易怎样变成 Token</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, MER = [["咖啡店", 2], ["连锁超市", 2], ["网约车", 2], ["电力公司", 3], ["在线视频会员", 4], ["药房", 1]], DAY = ["一", "二", "三", "四", "五", "六", "日"];
+Demo.mount({
+  title: "同样的上下文，能装下多少笔交易",
+  lead: "上面是最近一笔交易在三种写法下变成的 Token。下面比较固定上下文长度能覆盖多少历史。",
+  legend: [["a", "金额"], ["b", "时间"], ["c", "商户"], ["soft", "分隔或文字开销"]],
+  controls: [{ id: "how", label: "写法", value: "v1", options: [["text", "直接写成文字"], ["v1", "1.0：分字段编码"], ["v2", "2.0：年龄加公共 Token"]] }, { id: "ctx", label: "上下文长度", min: 512, max: 8192, step: 512, value: 2048 }, { id: "rate", label: "每天几笔", min: 1, max: 10, step: 1, value: 4 }], height: 340, hold: 1300,
+  frames({ how, ctx, rate }) {
+    const r = rng(9), ev = Array.from({ length: 6 }, (_, i) => { const m = MER[Math.floor(r.u() * 6)], a = Math.exp(r.n() + 3.4); return { m, a, d: Math.floor(i / 2), sg: r.u() < .12 ? "+" : "−", bin: Math.max(1, Math.min(21, Math.round(Math.log(a) * 3))) }; });
+    const enc = (e, prev, h) => { const M = Array.from({ length: e.m[1] }, (_, i) => [e.m[0].slice(Math.floor(i * e.m[0].length / e.m[1]), Math.floor((i + 1) * e.m[0].length / e.m[1])) || "·", "c"]); if (h === "text") return [..."用户于2024年3月".match(/.{1,2}/g).map(x => [x, "soft"]), ...String(9 - e.d).split("").map(x => [x, "b"]), ["日", "soft"], ["星期", "soft"], [DAY[6 - e.d], "b"], ["在", "soft"], ...M, ["支出", "a"], ...fmt(e.a, 2).split("").map(x => [x, "a"]), ["元", "soft"], ["。", "soft"]]; if (h === "v1") return [[e.sg, "a"], ["金额档" + e.bin, "a"], ["3月", "b"], [9 - e.d + "日", "b"], ["周" + DAY[6 - e.d], "b"], ...M, ["|", "soft"]]; return [...(prev && prev.d === e.d ? [] : [[e.d + "天前", "b"]]), [e.sg, "a"], ["金额档" + e.bin, "a"], ...M]; };
+    const len = h => ev.reduce((s, e, i) => s + enc(e, ev[i - 1], h).length, 0) / ev.length, A = { text: 55, v1: 14, v2: len("v2") }, NM = { text: "直接写成文字", v1: "1.0", v2: "2.0（示意）" }, out = ev.map((e, i) => ({ T: enc(e, ev[i - 1], how), A, NM, how, ctx, rate, say: `第 ${i + 1} 笔（${e.d} 天前，${e.m[0]}，${fmt(e.a, 2)} 元）变成 <b>${enc(e, ev[i - 1], how).length}</b> 个 Token。${how === "v2" && i && ev[i - 1].d === e.d ? "与上一笔同一天，时间 Token 不必重复。" : ""}` }));
+    const n = Math.floor(ctx / A[how]); out.push({ ...out[5], end: 1, hold: 3000, say: `${ctx} 个 Token 能装 <b>${n}</b> 笔，按每天 ${rate} 笔算是 <b>${fmt(n / rate, 0)}</b> 天。换成文字只有 ${Math.floor(ctx / 55)} 笔。编码越紧凑，同样的算力能看到越久以前。` }); return out;
+  },
+  draw(g, s) {
+    let x = 24, y = 40; g.text("这一笔的 Token", 24, 14, { bold: true }); s.T.forEach(([t, c]) => { const w = 16 + [...t].reduce((a, ch) => a + (ch.charCodeAt(0) > 255 ? 12 : 7), 0); if (x + w > g.W - 16) { x = 24; y += 32; } g.rect(x, y, w, 26, c, c === "soft" ? .35 : 1, 5); g.text(t, x + w / 2, y + 13, { size: 12, align: "center", c: c === "soft" ? "ink" : "bg", bold: true }); x += w + 4; });
+    const y0 = 220, w = g.W - 200, D = Object.fromEntries(Object.entries(s.A).map(([k, v]) => [k, s.ctx / v / s.rate])), m = Math.max(...Object.values(D)); g.text(`${s.ctx} 个 Token 能覆盖的天数`, 24, y0 - 24, { bold: true }); Object.keys(D).forEach((k, i) => { const Y = y0 + i * 34; g.text(s.NM[k], 24, Y + 8, { size: 12, bold: k === s.how }); g.rect(124, Y, Math.max(2, w * D[k] / m), 18, k === s.how ? "a" : "soft", k === s.how ? 1 : .5, 3); g.text(fmt(D[k], 0) + " 天", 130 + w * D[k] / m, Y + 9, { size: 12 }); });
+  }
+});
+</script>
+</body>
+</html>

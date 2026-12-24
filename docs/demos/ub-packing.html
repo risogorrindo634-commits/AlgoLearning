@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>打包：把短序列拼成一条</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo;
+Demo.mount({
+  title: "填充与打包",
+  lead: "每行是显卡上的一条定长序列。不打包时一行只放一位用户，剩下的位置都在算填充。打包后，不同用户用注意力掩码隔开。",
+  legend: [["a", "用户行为"], ["c", "另一位用户的行为"], ["shade", "填充，白白计算"]],
+  controls: [{ id: "med", label: "典型历史长度（占上限 %）", min: 5, max: 60, step: 5, value: 15 }, { id: "pack", label: "打包", value: true }, { id: "sort", label: "先按长度从大到小排", value: false }], height: 360, hold: 260,
+  frames({ med, pack, sort }) {
+    const r = rng(8), U = Array.from({ length: 36 }, (_, i) => ({ i, n: Math.max(2, Math.min(100, Math.round(med * Math.exp(r.n() * .7)))) })); if (sort) U.sort((a, b) => b.n - a.n); const R = [], out = [], tot = [];
+    for (const u of U) { let k = pack ? R.findIndex(q => q.s + u.n <= 100) : -1; if (k < 0) { R.push({ s: 0, it: [] }); k = R.length - 1; } R[k].it.push({ a: R[k].s, n: u.n, i: u.i }); R[k].s += u.n; tot.push(u.n); const use = tot.reduce((a, b) => a + b, 0) / R.length; out.push({ R: R.map(q => ({ s: q.s, it: [...q.it] })), use, say: `放入第 ${tot.length} 位用户（长度 ${u.n}），进入第 ${k + 1} 行。已用 <b>${R.length}</b> 行，有效位置占 <b>${fmt(use, 0)}%</b>。` }); }
+    const e = out[out.length - 1]; out.push({ ...e, hold: 3000, say: `36 位用户用了 <b>${R.length}</b> 行，有效位置 <b>${fmt(e.use, 0)}%</b>。${pack ? `不打包需要 36 行，节省 ${fmt((1 - R.length / 36) * 100, 0)}% 的计算。论文报告这一步让预训练从 151 小时缩短到 26 小时。` : "其余都是填充。打开打包看看能省多少。"}` }); return out;
+  },
+  draw(g, s) { const w = g.W - 60, h = Math.min(24, 310 / Math.max(6, s.R.length)); g.text("显存里的批", 30, 14, { bold: true }); s.R.forEach((q, k) => { const y = 32 + k * h; g.rect(30, y, w, h - 2, "shade", 1, 2); q.it.forEach((u, j) => { g.rect(30 + u.a / 100 * w, y, u.n / 100 * w - 1.5, h - 2, j % 2 ? "c" : "a", 1, 2); if (h > 14 && u.n > 6) g.text(u.i + 1, 30 + (u.a + u.n / 2) / 100 * w, y + h / 2 - 1, { size: 10, align: "center", c: "bg" }); }); }); }
+});
+</script>
+</body>
+</html>

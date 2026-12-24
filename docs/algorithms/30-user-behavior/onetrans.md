@@ -39,6 +39,14 @@ NS-Token 的切分有两种：人工分组，或者把所有特征过一个 MLP 
 
 多条行为序列（点击、加购、购买）合并时，有时间戳就按时间交错并标明类型，没有就按意图强弱排列，中间用 `[SEP]` 隔开。
 
+[▶ 动图：多条序列怎样合成一条](../../demos/ub-merge.html)
+
+1. 按时间交错：一位用户的点击、加购、购买共 30 个行为，相邻两个类型不同的地方有 17 处，“点击之后购买”这样的先后关系直接可见。
+2. 换成按意图排列，相邻处类型不同的只剩分隔符两侧。跨类型的先后关系要靠时间编码恢复。
+3. 上下文只有 24 时，两种方式丢掉的东西不同：交错丢掉最早的行为，不分类型；按意图排列先丢点击，购买全部保留。上下文很紧、弱信号又多时，后者也有道理。
+
+**为什么 NS 要有专属参数**。S-Token 都是“某个行为”，含义同类，共用一套投影是合理的先验，样本也多。NS-Token 一个是用户年龄，一个是商品价格，共用投影等于假设它们处在同一语义空间。参数代价很小：每个 NS 多一套 $O(d^2)$ 的矩阵，只有十几个 NS，而序列再长也不增加参数。
+
 ### 2. 因果掩码决定了能不能缓存
 
 顺序是 S 在前、NS 在后：
@@ -122,12 +130,108 @@ with torch.no_grad():
     print("与单独计算一致", torch.allclose(x[7:8], y, atol=1e-5))
 ```
 
+## 关键参数实验
+
+用户有点击（弱信号）和购买（强信号）两类行为，兴趣会在中途变化，只有变化之后的行为有效。要判断候选是否符合**当前**兴趣，必须知道跨类型的先后。
+
+```python
+import torch, torch.nn as nn, torch.nn.functional as F
+def data(n, L=30, C=12):                                    # 两条序列：点击（弱信号）与购买（强信号），各有时间；兴趣中途会变，只有晚于变化点的行为有效
+    a, b = torch.randint(0, C, (n,)), torch.randint(0, C, (n,)); cut = torch.rand(n, 1)*.8 + .1; t = torch.rand(n, L).sort(1)[0]; kind = (torch.rand(n, L) < .25).long(); cur = torch.where(t > cut, b[:, None], a[:, None])
+    it = torch.where(torch.rand(n, L) < torch.where(kind > 0, .8, .35), cur, torch.randint(0, C, (n, L))); c = torch.where(torch.rand(n) < .5, b, torch.where(torch.rand(n) < .5, a, torch.randint(0, C, (n,))))
+    ns = torch.randn(n, 3); y = (torch.rand(n) < torch.sigmoid(2.4*(c == b).float() - 1.4 + .8*ns[:, 0]*(c % 2*2 - 1) - .6*F.relu(ns[:, 1]))).float(); return it, kind, t, c, ns, y
+class Block(nn.Module):
+    def __init__(s, d, k, mixed, h=4):                      # k 个 NS Token；mixed=True 时它们各有一套 QKV 与 FFN，S Token 共用一套
+        super().__init__(); s.k, s.h, s.m = k, h, k + 1 if mixed else 1; f = lambda a, b: nn.Parameter(torch.randn(s.m, a, b)/a**.5); s.q, s.f1, s.f2 = f(d, 3*d), f(d, 2*d), f(2*d, d); s.n1, s.n2 = nn.RMSNorm(d), nn.RMSNorm(d)
+    def lin(s, x, W):
+        if s.m == 1: return x @ W[0]
+        return torch.cat([x[:, :-s.k] @ W[0], torch.einsum("bkd,kde->bke", x[:, -s.k:], W[1:])], 1)
+    def forward(s, x, mask):
+        B, L, d = x.shape; q, k, v = s.lin(s.n1(x), s.q).view(B, L, 3, s.h, -1).permute(2, 0, 3, 1, 4); x = x + F.scaled_dot_product_attention(q, k, v, attn_mask=mask).transpose(1, 2).reshape(B, L, d); return x + s.lin(F.gelu(s.lin(s.n2(x), s.f1)), s.f2)
+class One(nn.Module):
+    def __init__(s, order="time", mixed=True, causal=True, d=32):
+        super().__init__(); s.o_, s.c_ = order, causal; s.e, s.kd, s.pos = nn.Embedding(12, d), nn.Embedding(2, d), nn.Embedding(40, d); s.g = nn.ModuleList([nn.Embedding(12, d)] + [nn.Linear(1, d) for _ in range(3)]); s.b = nn.ModuleList(Block(d, 4, mixed) for _ in range(2)); s.out = nn.Linear(d, 1)
+    def forward(s, it, kind, t, c, ns):
+        key = t if s.o_ == "time" else kind.float()*2 + t; j = key.argsort(1); x = s.e(it.gather(1, j)) + s.kd(kind.gather(1, j)); n = torch.stack([s.g[0](c)] + [s.g[i + 1](ns[:, i:i+1]) for i in range(3)], 1); x = torch.cat([x, n], 1); L = x.shape[1]; x = x + s.pos(torch.arange(L))
+        m = torch.ones(L, L, dtype=torch.bool); m = m.tril() if s.c_ else m
+        for b in s.b: x = b(x, m)
+        return s.out(x[:, -4:].mean(1))[:, 0]
+class Two(One):                                              # 两段式：先把序列压成一个向量（不看候选），再与其他特征一起过 MLP
+    def __init__(s, d=32): super().__init__(d=d); s.mlp = nn.Sequential(nn.Linear(5*d, 96), nn.GELU(), nn.Linear(96, 1))
+    def forward(s, it, kind, t, c, ns):
+        j = t.argsort(1); x = s.e(it.gather(1, j)) + s.kd(kind.gather(1, j)); n = torch.stack([s.g[0](c)] + [s.g[i + 1](ns[:, i:i+1]) for i in range(3)], 1); z = torch.cat([x, torch.zeros_like(n)], 1) + s.pos(torch.arange(34)); m = torch.ones(34, 34, dtype=torch.bool).tril()
+        for b in s.b: z = b(z, m)
+        return s.mlp(torch.cat([z[:, 29:30], n], 1).flatten(1))[:, 0]
+def auc(p, y): r = p.argsort().argsort().float() + 1; n1 = y.sum(); return ((r[y > 0].sum() - n1*(n1 + 1)/2)/(n1*(len(y) - n1))).item()
+def run(seed, steps=600, two=False, **o):
+    torch.manual_seed(seed); m = Two() if two else One(**o); opt = torch.optim.AdamW(m.parameters(), 2e-3)
+    for s in range(steps): *x, y = data(256); l = F.binary_cross_entropy_with_logits(m(*x), y); opt.zero_grad(); l.backward(); opt.step()
+    torch.manual_seed(99); *x, y = data(8000)
+    with torch.no_grad(): return auc(m(*x), y), sum(p.numel() for p in m.parameters())
+for name, o in {"按时间交错": {}, "NS 共用参数": dict(mixed=False), "先压缩再交叉": dict(two=True)}.items(): print(name, *run(0, steps=250, **o), flush=True)   # AUC，参数量
+```
+
+训练 600 步，3 个随机种子平均：
+
+| 设置 | AUC | 参数量 |
+| --- | --- | --- |
+| **按时间交错，NS 专属参数，因果掩码** | **0.783** | 7.4 万 |
+| 按行为类型排列 | 0.767 | 7.4 万 |
+| NS 共用参数 | 0.779 | 1.7 万 |
+| 全注意力 | 0.781 | 7.4 万 |
+| 先把序列压成一个向量，再与其他特征交叉 | 0.774 | 9.0 万 |
+
+怎么读：
+
+- **按时间交错比按类型排列高 0.016**，是几项改动中影响最大的。只有交错之后，“哪些行为发生在兴趣变化之后”才一目了然。
+- **因果与全注意力没有差别**，与论文一致。放弃双向不损失精度，却换来了缓存。
+- NS 共用参数只低 0.004，参数却少了四分之三。这里只有 4 个 NS，真实系统的特征差别更大。
+- 统一建模比两段式高 0.009。但上面的代码为了跑得快只训练 250 步，那时**两段式反而领先**（0.753 对 0.736）。统一模型要学的更多，训练不足时看不到好处。
+
 ## 实验结论
 
 - 离线对 DCNv2+DIN 基线：OneTrans-L 的点击 AUC +1.53%，转化 AUC +1.14%。
 - 计算量相近时（2.64 对 2.51 TFLOPs），小版本胜过“RankMixer + Transformer”的分离方案，说明**统一建模本身有价值**，不只是因为模型更大。
 - 线上信息流：人均订单 +4.351%，GMV +5.685%，p99 延迟反而下降 3.91%。
 - 大版本 3.3 亿参数，p99 延迟 13.2 毫秒，基线为 13.6 毫秒。
+
+### 消融（相对 OneTrans-S 的变化，单位 %）
+
+| 改动 | 点击 AUC | 点击 UAUC | 转化 AUC | 转化 UAUC | 参数量 |
+| --- | --- | --- | --- | --- | --- |
+| NS 用人工分组 | −0.10 | −0.30 | −0.12 | −0.10 | 7800 万 |
+| 按意图排列，不用时间戳 | −0.09 | −0.22 | −0.20 | −0.21 | 9100 万 |
+| 按意图排列，并去掉 `[SEP]` | −0.13 | −0.32 | −0.29 | −0.33 | 9100 万 |
+| NS 共用参数 | −0.15 | −0.29 | −0.14 | −0.29 | 2400 万 |
+| 全注意力 | 0.00 | +0.01 | −0.03 | +0.06 | 9100 万 |
+| 去掉金字塔 | −0.05 | +0.06 | −0.04 | −0.42 | 9200 万 |
+
+- 按意图排列时，再去掉最不起眼的 `[SEP]`，转化 AUC 从 −0.20% 进一步掉到 −0.29%。边界不清楚，模型会把一条序列的末尾和另一条的开头当成连续行为。
+- NS 专属参数把参数量从 2400 万提高到 9100 万，换来 0.15%。
+- 各项差别都在 0.3% 以内，**统一输入这件事本身**比任何一项细节都重要。
+
+### 与分离方案比较
+
+点击 AUC 相对 DCNv2+DIN 的提升：
+
+| 方案 | 提升 |
+| --- | --- |
+| RankMixer + DIN | +0.27% |
+| RankMixer + LONGER | +0.49% |
+| RankMixer + Transformer | +0.57% |
+| **OneTrans-S**（6 层，宽 256，2.64 TFLOPs） | +1.13% |
+| **OneTrans-L**（8 层，宽 384，8.62 TFLOPs） | +1.53% |
+
+### 工程优化各省多少
+
+| 手段 | 效果 |
+| --- | --- |
+| 金字塔 | 训练时间 −28.7%，显存 −42.6% |
+| KV 缓存 | p99 延迟 −29.6%，推理显存 −52.9% |
+| FlashAttention | 训练时间 −50.1% |
+| 半精度推理 | p99 延迟 −69.1% |
+
+单项最大的收益来自半精度，而不是结构设计。商城场景人均订单 +2.577%、GMV +3.670%；冷启动商品的订单 +13.59%，这一项的提升最突出。
 
 ## 对比
 

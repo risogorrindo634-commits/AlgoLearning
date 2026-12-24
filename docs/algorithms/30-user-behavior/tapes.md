@@ -63,6 +63,16 @@ flowchart TB
 
 三份数据互不重叠，防止选择过程过拟合。
 
+**为什么不把所有组合都试一遍**。字段乘算子有 $m$ 种，选 $s$ 个的组合有 $\binom ms$ 种，每种都要预训练，算不起。“每次只换一个”把候选数降到至多 $s(m-s)$ 个，论文再限制为最多 8 个。它只在参考集合附近找，参考集合选得太偏，好的组合可能一步走不到。
+
+还有一个容易忽略的问题：从多个候选里挑最高分，最高分本身是偏高的。设各候选的打分误差标准差为 $\sigma$，8 个候选中最大误差的期望约为 $1.42\sigma$。候选越多、预训练越短，越可能选中“运气好”的那个。论文因此把拟合探针和打分的数据分开。每个候选预训练 512 步，探针再训练 128 步。
+
+[▶ 动图：一次替换一个目标](../../demos/ub-target-select.html)
+
+1. “行为衰减”任务、每个候选预训练 512 步：选中 {与上次的变化，偏离均值}，真实水平 0.765，参考集合是 0.690。
+2. 预训练减到 64 步，“未来消费额”任务选错了，真实水平 0.725，比什么都不选的参考集合（0.735）还差。
+3. 换任务，最好的目标也换。异常交易选中的是 {与上次的变化，以前见过吗}。没有一组目标适合所有任务。
+
 ### 4. 阶段二：混合模型表达相关性
 
 如果假设各目标独立，模型无法表达“金额大涨”与“换了商户类别”往往同时发生。混合模型引入 $K$ 个隐藏情形：
@@ -134,6 +144,60 @@ def experiment(op):
 print("预测原值 ->下游准确率", experiment("原值"), "  预测偏离 ->下游准确率", experiment("偏离"))
 ```
 
+## 关键参数实验
+
+合成用户有四种性质：水平、趋势、波动、换类别的频率。从同一个初始化出发，用 8 组不同的目标各预训练 150 步，用探针选出一组，再继续训练到 500 步。编码器冻结后，用 400 位有标签用户拟合线性探针。
+
+```python
+import torch, torch.nn as nn, torch.nn.functional as F
+OPS = ["原值", "与上次之差", "偏离均值", "是否换类别", "以前见过吗"]
+def events(n, L=32):                                         # 每位用户：金额序列（水平、趋势、波动）与类别序列（换类别的频率）
+    lv, tr, vo, sw = torch.randn(n, 1), torch.randn(n, 1), torch.rand(n, 1), torch.rand(n, 1); a = lv + tr*torch.linspace(-.5, .5, L) + (.1 + vo)*torch.randn(n, L); c = torch.randint(0, 10, (n, L)); keep = torch.rand(n, L) > sw
+    for t in range(1, L): c[:, t] = torch.where(keep[:, t], c[:, t - 1], c[:, t])
+    return a, c, dict(tr=tr[:, 0], sw=sw[:, 0], vo=vo[:, 0], lv=lv[:, 0])
+def target(op, a, c):                                        # 由原始字段现算的事件级目标，只用到当前与以前的事件
+    d = torch.zeros_like(a)
+    if op == 0: return a
+    if op == 1: d[:, 1:] = a[:, 1:] - a[:, :-1]; return d
+    if op == 2: return a - a.cumsum(1)/torch.arange(1, a.shape[1] + 1)
+    if op == 3: d[:, 1:] = (c[:, 1:] != c[:, :-1]).float(); return d
+    s = c[:, :, None] == c[:, None]; return (s & torch.ones(a.shape[1], a.shape[1], dtype=torch.bool).tril(-1)).any(2).float()
+class Enc(nn.Module):
+    def __init__(s, d=32): super().__init__(); s.i, s.c = nn.Linear(1, d), nn.Embedding(10, d); s.r = nn.GRU(d, d, batch_first=True)
+    def forward(s, a, c): return s.r(s.i(a[..., None]) + s.c(c))[0]
+def pretrain(m, ops, steps, lr=3e-3):
+    h = nn.Linear(32, len(ops)); opt = torch.optim.Adam([*m.parameters(), *h.parameters()], lr)
+    for _ in range(steps): a, c, _ = events(128); y = torch.stack([target(o, a, c) for o in ops], -1); l = F.smooth_l1_loss(h(m(a, c))[:, 3:-1], y[:, 4:]); opt.zero_grad(); l.backward(); opt.step()
+    return m
+def label(z, task): s = {"趋势": z["tr"], "换类别频率": 5*(z["sw"] - .5), "水平与波动": z["lv"] + 3*(z["vo"] - .5)}[task]; return (torch.rand(len(s)) < torch.sigmoid(2*s)).float()
+def auc(p, y): r = p.argsort().argsort().float() + 1; n1 = y.sum(); return ((r[y > 0].sum() - n1*(n1 + 1)/2)/(n1*(len(y) - n1))).item()
+def probe(m, D, Y, n=400):                                   # 冻结编码器，岭回归探针；前 400 位训练，其余测试
+    with torch.no_grad(): H = m(*D)[:, -1]
+    H = torch.cat([(H - H[:n].mean(0))/(H[:n].std(0) + 1e-6), torch.ones(len(H), 1)], 1); w = torch.linalg.solve(H[:n].T @ H[:n] + 10*torch.eye(H.shape[1]), H[:n].T @ (Y[:n] - Y[:n].mean())); return auc(H[n:] @ w, Y[n:])
+def run(seed):
+    torch.manual_seed(seed); base = pretrain(Enc(), [0, 1], 150); import copy; torch.manual_seed(100 + seed); a, c, z = events(4400); out = {}
+    sets = [[0, 1], [0, 2], [0, 3], [0, 4], [1, 2], [1, 3], [2, 3], [3, 4]]; ms = [pretrain(copy.deepcopy(base), s, 150) for s in sets]; full = [pretrain(copy.deepcopy(m), s, 350) for m, s in zip(ms, sets)]; al = pretrain(copy.deepcopy(base), [0, 1, 2, 3, 4], 500)
+    for t in ("趋势", "换类别频率", "水平与波动"): Y = label(z, t); sh = [probe(m, (a, c), Y) for m in ms]; lo = [probe(m, (a, c), Y) for m in full]; b = max(range(8), key=lambda i: sh[i]); out[t] = [probe(Enc(), (a, c), Y), lo[0], lo[b], max(lo), min(lo), probe(al, (a, c), Y)]; print(seed, t, "选中", [OPS[o] for o in sets[b]], flush=True)
+    return out
+print("随机编码器  固定参考目标  选出的目标  事后最好  事后最差  五个目标全用")
+for task, v in run(0).items(): print(task, [round(x, 3) for x in v])
+```
+
+3 个随机种子平均的 AUC：
+
+| 下游任务 | 随机编码器 | 固定参考目标 | **选出的目标** | 事后看最好 | 事后看最差 | 五个目标全用 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 趋势 | 0.605 | 0.809 | **0.823** | 0.825 | 0.690 | 0.819 |
+| 换类别频率 | 0.686 | 0.516 | **0.907** | 0.908 | 0.511 | 0.894 |
+| 水平与波动 | 0.762 | 0.861 | **0.877** | 0.877 | 0.774 | 0.840 |
+
+怎么读：
+
+- **目标选错，预训练有害**。换类别频率这个任务，参考目标是金额的原值与变化，预训练之后 0.516，还不如随机编码器的 0.686。模型把类别信息当成无关内容丢掉了。
+- **很短的试训练就能选对**，选出的结果与事后最好的几乎相同。
+- **不想选，就全都用**。五个目标一起预测，三个任务都不差，但也没有一个最好。没有下游标签可用于选择时，这是稳妥的默认做法。
+- 三次实验里，具体选中的组合并不完全一致。得分接近的组合本来就可以互换，不要过度解读选中了哪几个。
+
 ## 实验结论
 
 五个公开数据集：
@@ -159,6 +223,26 @@ AlfaBattle 上的消融：
 解读：从不预训练到最简版本提升 1.73，再加上选择和联合只多 0.40。**先把目标换成有意义的算子，比精细的选择机制更值得优先做。**
 
 另外要注意，流失任务上的赢家是 [CoLES](coles-mlem.md)，“预测变化一定有利于流失判断”并没有在这里得到支持。
+
+### 消融与更多对照
+
+两个数据集上的消融：
+
+| 版本 | AlfaBattle（AUROC） | Retail X5（Macro-F1） |
+| --- | --- | --- |
+| 不预训练 | 75.25 | 53.18 |
+| 固定目标，独立预测 | 76.98 | 53.32 |
+| 只做联合 | 77.09 | 53.40 |
+| 只做选择 | 77.12 | 53.79 |
+| **选择加联合** | **77.38** | **54.08** |
+
+- 在 Retail X5 上，选择的贡献（+0.47）大于预训练本身（+0.14）。哪一步更重要取决于数据集，上面“先换算子更值得”的判断主要适用于 AlfaBattle。
+- **与提升树比**，AlfaBattle 上 XGBoost 76.95，领先 0.43；Taobao 上 CatBoost 70.66，领先 0.37；MBD-mini 上 XGBoost 79.33，领先 0.62。有优势，但都不大。
+- 换 25 种骨干与数据集的组合，22 种有提升，方法不依赖某个结构。
+- 只用 40% 的标签，就超过从零训练用全部标签的结果。
+- 默认每个集合 4 个目标， $K=2$，低秩投影的秩为 16。
+
+论文里有几处前后数字对不上，例如同一项提升在两处分别写作 1.51 和 1.16。引用时以表格为准。
 
 ## 落地时的注意事项
 

@@ -34,6 +34,20 @@ flowchart LR
 - **样本不均衡**：长历史用户产生更多训练样本，梯度由他们主导。
 - **注意力极化**：为长序列学到的尖锐注意力，用在只有几条行为的用户身上，等于把判断押在一两条行为上。论文用基尼系数衡量集中程度，短序列上基线为 0.338–0.347，加入 LAIN 后为 0.318。
 
+**把“被主导”写成公式**。设模型里有一个共用参数 $\theta$（例如注意力的尖锐程度），短、长两组用户各自的最优值是 $\theta_s,\theta_l$，损失近似为二次函数，曲率相同，两组样本数为 $n_s,n_l$。总损失的最优解是
+
+```math
+\theta^*=\frac{n_s\theta_s+n_l\theta_l}{n_s+n_l},\qquad \theta^*-\theta_s=\frac{n_l}{n_s+n_l}\,(\theta_l-\theta_s)
+```
+
+短历史用户多承担的损失与 $\big(\frac{n_l}{n_s+n_l}\big)^2$ 成正比。注意 $n$ 是**样本数**，不是用户数：57% 的用户历史很短，但长历史用户每人产生的样本多得多。只要 $\theta$ 能随长度变化，两边就能各取所需，这正是 LAIN 的出发点。
+
+[▶ 动图：同一个参数，要听谁的](../../demos/ub-lain-share.html)
+
+1. 短历史用户占 57%，长历史用户的样本是 15 倍。停下时短历史用户比自己的最优多损失 0.487，长历史用户只多 0.006。
+2. 把倍数调到 1，变成 0.067 对 0.184，用户数多的一方说了算。
+3. 勾选“把长度告诉模型”，两边都到达各自的最低点。
+
 ### 2. 三个模块
 
 **长度编码（SLE）**：用可学习频率的正余弦把长度变成向量：
@@ -130,6 +144,55 @@ for on in (False, True):
 
 在这个玩具任务上，LAIN **没有**胜过基线（短历史 AUC 约 0.728 对 0.731，差距在随机波动之内）。原因可能是任务太简单，普通注意力已经够用。所以这段代码只用来看清三个模块怎样接入，以及**评测要按历史长度分组**；效果请以下面的论文数字为准。
 
+## 关键参数实验
+
+把训练集里的短历史用户压到 5%，测试集长短各半。真实兴趣强度都一样，只是历史长度不同。同时加入“给短历史样本加权”作为最便宜的对照。除了分组 AUC，还看**合在一起的 AUC** 和短历史用户的对数损失，后者反映概率准不准。
+
+```python
+import torch, torch.nn as nn, torch.nn.functional as F
+def users(n, share, C=16, M=60, g=None):                    # share：短历史用户占训练样本的比例
+    short = torch.rand(n) < share; L = torch.where(short, torch.randint(2, 9, (n,)), torch.randint(30, M + 1, (n,))); pref = (torch.randn(n, C)*1.5).softmax(1)
+    h = torch.multinomial(pref, M, replacement=True); c = torch.randint(0, C, (n,)); y = (torch.rand(n) < torch.sigmoid(2.2*(pref[torch.arange(n), c]*C - 1).clamp(-1, 2))).float(); return h, torch.arange(M)[None] < L[:, None], L, c, y
+class Net(nn.Module):
+    def __init__(s, slen=False, prompt=False, temp=False, d=32):
+        super().__init__(); s.o_ = slen, prompt, temp; s.e = nn.Embedding(16, d); s.q, s.k = nn.Linear(d, d), nn.Linear(d, d); s.w = nn.Parameter(torch.randn(8)*.5); s.len = nn.Sequential(nn.Linear(16, d), nn.GELU(), nn.Linear(d, d)); s.pr = nn.Linear(d, 2*d); s.g = nn.Parameter(torch.tensor([0., .1])); s.out = nn.Sequential(nn.Linear(3*d if slen else 2*d, 64), nn.GELU(), nn.Linear(64, 1))
+    def forward(s, h, m, L, c):
+        sl, pr, tp = s.o_; x, t = s.e(h), s.e(c); z = torch.log(L.float())[:, None]*s.w; f = s.len(torch.cat([z.sin(), z.cos()], 1))
+        if pr: x = torch.cat([s.pr(f).view(len(h), 2, -1), x], 1); m = torch.cat([torch.ones(len(h), 2, dtype=torch.bool), m], 1)
+        a = (s.q(t)[:, None]*s.k(x)).sum(-1)/32**.5
+        if tp: a = a/(1 + s.g[0]*torch.sigmoid(-s.g[1]*(L[:, None] - 20.))).clamp_min(.05)
+        u = (a.masked_fill(~m, -1e9).softmax(1)[..., None]*x).sum(1); return s.out(torch.cat([u, t] + ([f] if sl else []), 1))[:, 0]
+def auc(p, y): r = p.argsort().argsort().float() + 1; n1 = y.sum(); return ((r[y > 0].sum() - n1*(n1 + 1)/2)/(n1*(len(y) - n1))).item()
+def run(seed, share, steps=1200, reweight=False, **o):
+    torch.manual_seed(seed); D = users(20000, share); m = Net(**o); opt = torch.optim.AdamW(m.parameters(), 2e-3, weight_decay=1e-4)
+    for _ in range(steps):
+        i = torch.randint(0, 20000, (256,)); h, mk, L, c, y = (v[i] for v in D); l = F.binary_cross_entropy_with_logits(m(h, mk, L, c), y, reduction="none"); w = torch.where(L < 10, .5/share, .5/(1 - share)) if reweight else 1.; opt.zero_grad(); (l*w).mean().backward(); opt.step()
+    torch.manual_seed(77); h, mk, L, c, y = users(12000, .5)
+    with torch.no_grad(): p = m(h, mk, L, c)
+    ll = F.binary_cross_entropy_with_logits(p, y, reduction="none"); return auc(p[L < 10], y[L < 10]), auc(p[L > 10], y[L > 10]), auc(p, y), ll[L < 10].mean().item(), ll[L > 10].mean().item()
+for name, o in {"基线": {}, "重加权": dict(reweight=True), "三项都加": dict(slen=True, prompt=True, temp=True)}.items(): print(name, [round(v, 3) for v in run(0, .05, steps=800, **o)])
+```
+
+3 个随机种子平均：
+
+| 设置 | 短历史 AUC | 长历史 AUC | 合并 AUC | 短历史对数损失 |
+| --- | --- | --- | --- | --- |
+| 基线 | 0.652 | 0.792 | 0.714 | 0.691 |
+| 基线，短历史样本加权 | 0.635 | 0.745 | 0.685 | 0.704 |
+| 只把长度接到输出层 | 0.649 | 0.792 | 0.728 | 0.645 |
+| 只加长度提示 | 0.650 | **0.795** | **0.729** | 0.640 |
+| 只加长度温度 | 0.652 | 0.792 | 0.714 | 0.683 |
+| 三项都加 | 0.649 | 0.793 | **0.729** | **0.639** |
+| 对照：短历史占比改为 60%，基线 | 0.653 | 0.780 | 0.713 | 0.621 |
+
+怎么读：
+
+- **组内排序没有改善，概率却准了很多**。告诉模型长度之后，短历史用户的对数损失从 0.691 降到 0.639，合并 AUC 从 0.714 升到 0.729。模型学会的是“证据少就不要下重注”：历史只有 3 条时，把预测拉回平均水平。
+- **短历史 AUC 低，是因为信息少**。训练集里短历史用户从 5% 提到 60%，这一组的 AUC 几乎不变。两条行为能给出的证据就这么多，再好的注意力也变不出来。
+- **便宜的做法已经够用**：只把长度接到输出层，就拿到了大部分收益。温度调节在这里几乎没有作用。
+- **加权反而有害**，两组都下降。它放大了少数样本的噪声。
+- 只看分组 AUC 会以为 LAIN 完全没用，只看合并 AUC 又会以为它改善了每组的排序。两种指标要一起看。
+
 ## 实验结论
 
 MicroVideo1.7M 上，历史少于 100 的用户（TWIN 为基线）：
@@ -141,6 +204,30 @@ MicroVideo1.7M 上，历史少于 100 的用户（TWIN 为基线）：
 | Logloss | 0.4120 | 0.4031 | −2.17% |
 
 全体用户的最大提升是 1.15%（TWIN 在 EBNeRD-small 上），两个数字来自不同数据集，不要混用。这里的百分比是相对变化。
+
+### 按长度分组，谁受益更多
+
+| 历史长度 | TWIN | 加 LAIN | 相对提升 |
+| --- | --- | --- | --- |
+| 0–100 | 0.7108 | 0.7184 | +1.08% |
+| 100–200 | 0.7212 | 0.7248 | +0.50% |
+| 200 以上 | 0.7125 | 0.7238 | **+1.58%** |
+| 全部 | 0.7158 | 0.7233 | +1.04% |
+
+提升最大的其实是**长历史用户**，不是论文想照顾的短历史用户。结论更准确的说法是“让模型知道长度，各组都有改善”，“专门拯救短历史用户”并没有得到这张表的支持。
+
+### 消融
+
+| 版本 | AUC | GAUC | Logloss |
+| --- | --- | --- | --- |
+| **完整** | **0.7233** | **0.7093** | **0.4097** |
+| 去掉长度提示 | 0.7228 | 0.7083 | 0.4107 |
+| 去掉短历史分支 | 0.7226 | 0.7077 | 0.4137 |
+| 去掉温度 | 0.7212 | 0.7082 | 0.4111 |
+| 长度不注入 Q、K | 0.7195 | 0.7071 | 0.4148 |
+| 去掉整个长度调制注意力 | 0.7189 | – | – |
+
+长度注入 Q、K 贡献最大，4 个提示 Token 贡献最小。超参数在论文扫描的范围内，AUC 介于 0.7216 与 0.7248，与各模块的贡献是同一量级，所以换数据时调参与加模块同样重要。
 
 ## 用在流失预测上
 

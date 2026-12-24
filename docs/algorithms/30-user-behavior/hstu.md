@@ -78,6 +78,34 @@ $\mathrm{Norm}(AV)$ 是从历史汇总来的特征， $U$ 是当前 Token 自身
 
 传统排序模型为每次曝光重算一遍整个历史，同一用户的历史被编码了 $N$ 次。HSTU 把一个用户的整段序列作为一个样本，内容与动作交替排列，一次前向同时预测所有动作，训练成本降低 $O(N)$ 倍。
 
+**代价怎样降下来的**。设一位用户有 $N$ 次行为。逐曝光训练时，每次曝光都要对前面的历史做一遍注意力，代价约为 $\sum_{n\le N}(n^2d+nd^2)=O(N^3d+N^2d^2)$。整段序列一次前向，代价是 $O(N^2d+Nd^2)$，正好少一个 $N$。
+
+即便如此， $N^2$ 仍由少数超长用户主导。HSTU 再加一步**随机长度**（Stochastic Length）：长度 $n_i\le N^{\alpha/2}$ 的用户照常；更长的用户，以概率 $N^\alpha/n_i^2$ 使用完整历史，否则只抽 $N^{\alpha/2}$ 个行为。单个用户的期望注意力代价满足
+
+```math
+\frac{N^\alpha}{n_i^2}\,n_i^2+\Big(1-\frac{N^\alpha}{n_i^2}\Big)\big(N^{\alpha/2}\big)^2\;\le\;2N^\alpha
+```
+
+于是每位用户的代价从最多 $N^2$ 降到 $O(N^\alpha)$，而长历史偶尔仍完整出现，模型见过长距离的规律。
+
+[▶ 动图：随机长度](../../demos/ub-stochlen.html)
+
+1. $\alpha=1.6$、最长 4096：保留 34% 的 Token，注意力计算量只剩 11%。
+2. $\alpha=1.4$：注意力只剩 2%。 $\alpha=2$ 等于不抽样。
+3. 最大长度加到 8192，同样的 $\alpha$ 只剩 8%。序列越长越划算。
+
+论文实测的 Token 删减比例：
+
+| $\alpha$ | 1024 | 2048 | 4096 | 8192 |
+| --- | --- | --- | --- | --- |
+| 1.6 | 71.5% | 76.1% | 80.5% | 84.4% |
+| 1.7 | 56.1% | 63.6% | 69.8% | 75.6% |
+| 1.8 | 40.2% | 45.3% | 54.1% | 66.4% |
+
+主要任务的 NE 变差不超过 0.002。这里“抽哪些行为”影响很小：贪心、按特征加权、随机三种抽法的 NE 为 0.495、0.494、0.495。
+
+**线上推理**也有对应的办法。上千个候选若逐个拼到历史后面，历史要重算上千次。M-FALCON 把 $b_m$ 个候选并排放在同一段历史之后，用掩码让它们互不可见，代价从 $O(b_mn^2)$ 降为 $O((n+b_m)^2)$，历史部分还能缓存。论文称复杂度高 285 倍的模型，吞吐量仍是原来的 1.5 到 3 倍。
+
 ### 6. ULTRA-HSTU 的三项改动
 
 | 改动 | 做法 | 效果 |
@@ -145,6 +173,43 @@ print("SiLU 无时间偏置", run(False, False), "  SiLU 有偏置", run(False),
 
 在这个小任务上，时间偏置带来的提升很大，SiLU 与 Softmax 则几乎没有差别。小网络可以借助其他 Token 间接还原次数，两者的差距要在大规模长历史数据上才显现，见下面的论文结果。
 
+## 关键参数实验
+
+上一节的小任务看不出 Softmax 与 SiLU 的差别，因为只需要判断“是否至少 2 次”。换成直接要求输出**次数**：历史里同类行为有 0 到 40 次，训练时历史长度为 40 到 100，测试时换成 50、100、200、400。
+
+```python
+import torch, torch.nn as nn, torch.nn.functional as F
+def data(n, L, C=20):                                        # 目标值与“历史中同类行为的次数”成正比；次数最多约 40
+    k = torch.randint(0, min(L, 40) + 1, (n,)); h = torch.randint(1, C, (n, L)); h = torch.where(torch.rand(n, L).argsort(1) < k[:, None], 0, h); return h, k.float()/20
+class Net(nn.Module):
+    def __init__(s, act, norm, C=20, d=32): super().__init__(); s.act, s.norm = act, norm; s.e = nn.Embedding(C, d); s.q, s.k, s.v = (nn.Linear(d, d, bias=False) for _ in range(3)); s.u = nn.Linear(d, d); s.ln = nn.LayerNorm(d); s.o = nn.Sequential(nn.Linear(d, 32), nn.GELU(), nn.Linear(32, 1))
+    def forward(s, h):
+        x, t = s.e(h), s.e(torch.zeros(len(h), 1, dtype=torch.long)); a = s.q(t) @ s.k(x).transpose(1, 2)/32**.5
+        a = a.softmax(-1) if s.act == "softmax" else F.silu(a)/(h.shape[1] if s.act == "mean" else 10); y = (a @ s.v(x))[:, 0]
+        return s.o((s.ln(y) if s.norm else y)*s.u(t[:, 0]))[:, 0]
+def run(act, norm, seed, steps=1200):
+    torch.manual_seed(seed); m = Net(act, norm); opt = torch.optim.Adam(m.parameters(), 3e-3)
+    for _ in range(steps): h, y = data(256, int(torch.randint(40, 101, (1,)))); l = F.mse_loss(m(h), y); opt.zero_grad(); l.backward(); opt.step()
+    torch.manual_seed(9)
+    with torch.no_grad(): return [((m(h) - y)**2).mean().item()**.5*20 for h, y in (data(2000, L) for L in (50, 100, 200, 400))]
+for name, a in {"Softmax": ("softmax", 0), "SiLU 求和": ("silu", 0), "SiLU 求和 + LayerNorm": ("silu", 1)}.items(): print(name, [round(v, 1) for v in run(*a, 0)])   # 长度 50、100、200、400 上的次数误差
+```
+
+数字是次数的均方根误差，3 个随机种子平均：
+
+| 注意力 | 长度 50 | 长度 100 | 长度 200 | 长度 400 |
+| --- | --- | --- | --- | --- |
+| Softmax | 5.9 | 5.4 | 13.2 | 18.6 |
+| **SiLU 求和** | **0.1** | **0.1** | **0.3** | **1.0** |
+| SiLU 求和，再做 LayerNorm | 5.1 | 6.0 | 14.7 | 19.5 |
+| SiLU 除以历史长度 | 5.1 | 6.1 | 13.8 | 19.1 |
+
+怎么读：
+
+- **Softmax 学到的是占比**。训练长度范围内误差已有 5 次以上，历史变长后，同样的次数占比变小，它就低估。
+- **SiLU 求和学到的是次数**，长度放大到训练时的 4 倍，误差仍只有 1 次。
+- **紧跟着做 LayerNorm，优势就全部消失**。归一化除掉了整体大小，而次数正好写在大小里。HSTU 的公式里恰好有 $\mathrm{Norm}(AV)$。完整模型还能借助残差、相对偏置和多个头间接保留一部分，但不要以为去掉 Softmax 就自动得到了强度。若次数对任务重要，最稳妥的做法是把它直接作为特征输入。
+
 ## 实验结论
 
 合成数据 HR@10：Transformer 0.0442，去掉偏置且用 Softmax 的 HSTU 0.0617，去掉偏置的 HSTU 0.0893。
@@ -161,6 +226,33 @@ print("SiLU 无时间偏置", run(False, False), "  SiLU 有偏置", run(False),
 - 去掉 Softmax 的收益明显，时间偏置的收益同样重要。
 - 调好的 Transformer++ 与完整 HSTU 差距其实不大，HSTU 的另一半价值在速度：8192 长度时训练最多快 15.2 倍。
 - 线上 E-task 提升 12.4%。
+
+### 公开数据与规模
+
+| HR@10 | SASRec | HSTU | HSTU-large |
+| --- | --- | --- | --- |
+| ML-1M | 0.2853 | 0.3097 | **0.3294** |
+| ML-20M | 0.2906 | 0.3252 | **0.3567** |
+| Amazon Books | 0.0292 | 0.0404 | **0.0469** |
+
+- 工业检索任务的对数困惑度：Transformer 4.069，HSTU 去掉偏置 4.021，Transformer++ 4.015，**完整 HSTU 3.978**。排序任务上，普通 Transformer 训练中直接出现 NaN。
+- 计算量每增加一个 $e$ 倍，排序主任务的 NE 降低约 0.0053。论文在 3 个数量级的范围内没有看到变平，这是它把推荐模型称为“基础模型”的主要依据。
+- 用 Softmax 的版本要把学习率降到约十分之一才能稳定训练，对比时要注意各自是否调好。
+
+### ULTRA-HSTU 的对照
+
+相对 ULTRA-HSTU 的 NE 变差幅度，越小越好：
+
+| 模型 | C-task | E-task |
+| --- | --- | --- |
+| HSTU | +0.43% | +0.04% |
+| Transformer | +0.57% | +0.59% |
+| STCA（只用目标做交叉注意力） | +0.94% | +0.74% |
+| SASRec | +1.12% | +1.28% |
+| DIN | +1.41% | +1.91% |
+
+- **自注意力值得加深**。叠到 12 层，自注意力的 NE 改善 0.46%，只让目标读历史的交叉注意力改善 0.14%。
+- 把动作并入物品 Token，训练计算量减少 32.5%，推理减少 63.5%。合计训练效率 5.3 倍，推理 21.4 倍。线上消费任务 +4.11%，互动任务 +2.27% 到 +8.2%。
 
 ## 使用提醒
 

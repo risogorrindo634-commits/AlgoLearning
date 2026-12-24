@@ -68,6 +68,31 @@ s^h=\mathrm{Concat}\big(x_1^h,x_2^h,\dots,x_T^h\big)
 2. “组内乘积”：不混合反而更好（0.11 对 0.51），因为混合把同组信息拆散了。真实模型保留残差连接，两条路都在，这里为了看清楚去掉了残差。
 3. “各组规则不同”：专属 FFN 的误差是 0.28，共享是 0.65。
 
+**为什么会有专家学不到东西**。常见做法是用 Softmax 算出权重，再固定取前 $K$ 个专家。门控分数 $g_j$ 只有被选中时才有梯度，而被选中的专家通常会让损失下降，于是分数继续升高。开头微小的随机差异就这样被放大。RankMixer 换了两处：
+
+```math
+G_{ij}=\mathrm{ReLU}(h(s_i)_j),\qquad L=L_{task}+\lambda\sum_{i,j}G_{ij}
+```
+
+- **ReLU 门控**：激活几个由内容决定。信息多的 Token 可以多用几个，惩罚项 $\lambda$ 控制总量。
+- **训练稠密、推理稀疏**（DTSI）：训练用一套稠密路由，所有专家都收到梯度；另一套稀疏路由同时训练，只加惩罚项，推理时使用。
+
+[▶ 动图：稀疏专家的路由](../../demos/ub-moe.html)
+
+1. 固定取前 2 个，60 步后有 1 个专家的累计训练量不到平均的四分之一。 $K=1$ 时有 2 个。
+2. 换成 ReLU 门控，信息少的 Token 不激活专家，信息多的激活 2 个。但训练仍只经过激活的专家，还是有 1 个学不到。
+3. 换成“训练稠密、推理稀疏”，训练不足的专家降到 0 个。两个技巧各管一件事，缺一不可。
+
+论文报告，用这两招把专家稀疏到八分之一，精度几乎没有损失，吞吐量提高约 50%。
+
+**数一数参数和计算**。 $k$ 是 FFN 的放大倍数， $L$ 层， $T$ 个 Token，宽度 $D$：
+
+```math
+\#\text{参数}\approx2kLTD^2,\qquad \text{FLOPs}\approx4kLTD^2
+```
+
+两者都随 $T$、 $L$ 线性增长，随 $D$ 平方增长，而且比值固定为 2。标准 Transformer 的 FFN 跨 Token 共用，参数是 $O(LD^2)$，计算却是 $O(LTD^2)$。换句话说，RankMixer 在**同样的计算量下多装了 $T$ 倍参数**，这是它能把模型做大而延迟不变的结构原因。
+
 ## 手算例子
 
 $T=H=2$， $D=4$：
@@ -118,6 +143,64 @@ print("有混合", run(True), " 无混合", run(False), "（目标方差约 1）
 
 没有混合步骤时，两个因子始终在各自的通道里，最后只是相加，永远学不到乘积。
 
+## 关键参数实验
+
+8 个字段，每个 10 种取值。标签由各字段的单独效应加 5 对字段的交叉组成，指标是 AUC。
+
+```python
+import torch, torch.nn as nn, torch.nn.functional as F
+T, C = 8, 10                                                 # 8 个字段，每个字段 10 种取值；标签 = 单字段效应 + 若干对字段的交叉
+torch.manual_seed(3); W1 = torch.randn(T, C)*.5; PAIR = [(0, 5), (1, 6), (2, 7), (3, 4), (0, 3)]; U = [(torch.randn(C, 3), torch.randn(C, 3)) for _ in PAIR]
+def data(n):
+    x = torch.randint(0, C, (n, T)); s = sum(W1[t][x[:, t]] for t in range(T)) + sum((a[x[:, i]]*b[x[:, j]]).sum(1) for (i, j), (a, b) in zip(PAIR, U))*.9; return x, (torch.rand(n) < torch.sigmoid(s - .5)).float()
+class Block(nn.Module):
+    def __init__(s, d, mix, ffn, skip, k=2):
+        super().__init__(); s.mix, s.skip, s.ffn = mix, skip, ffn; s.n1, s.n2 = nn.LayerNorm(d), nn.LayerNorm(d); n = T if ffn == "own" else 1
+        s.a, s.b = nn.Parameter(torch.randn(n, d, k*d)/d**.5), nn.Parameter(torch.randn(n, k*d, d)/(k*d)**.5*.5)
+        if mix == "attn": s.q = nn.Linear(d, 3*d)
+        if mix == "concat": s.m = nn.Linear(T*d, T*d)
+    def forward(s, x):
+        B, _, d = x.shape
+        if s.mix == "shuffle": y = x.view(B, T, T, d//T).transpose(1, 2).reshape(B, T, d)        # 头数等于 Token 数，形状不变
+        elif s.mix == "attn": q, k, v = s.q(x).view(B, T, 3, 4, d//4).permute(2, 0, 3, 1, 4); y = F.scaled_dot_product_attention(q, k, v).transpose(1, 2).reshape(B, T, d)
+        elif s.mix == "concat": y = s.m(x.flatten(1)).view(B, T, d)
+        else: y = 0*x
+        x = s.n1(y + x if s.skip else (y if s.mix != "none" else x)); a, b = (s.a.expand(T, -1, -1), s.b.expand(T, -1, -1)) if s.ffn == "shared" else (s.a, s.b)
+        y = torch.einsum("bth,thd->btd", F.gelu(torch.einsum("btd,tdh->bth", x, a)), b); return s.n2(y + x if s.skip else y)
+class Net(nn.Module):
+    def __init__(s, mix="shuffle", ffn="own", skip=True, d=32, L=2): super().__init__(); s.e = nn.Parameter(torch.randn(T, C, d)*.3); s.b = nn.ModuleList(Block(d, mix, ffn, skip) for _ in range(L)); s.o = nn.Linear(d, 1)
+    def forward(s, x):
+        h = s.e[torch.arange(T), x]
+        for b in s.b: h = b(h)
+        return s.o(h.mean(1))[:, 0]
+def auc(p, y): r = p.argsort().argsort().float() + 1; n1 = y.sum(); return ((r[y > 0].sum() - n1*(n1 + 1)/2)/(n1*(len(y) - n1))).item()
+def run(seed, steps=1200, **o):
+    torch.manual_seed(seed); m = Net(**o); opt = torch.optim.AdamW(m.parameters(), 2e-3)
+    for _ in range(steps): x, y = data(512); l = F.binary_cross_entropy_with_logits(m(x), y); opt.zero_grad(); l.backward(); opt.step()
+    torch.manual_seed(77); x, y = data(20000)
+    with torch.no_grad(): return auc(m(x), y), sum(p.numel() for p in m.parameters())
+for name, o in {"完整": {}, "去掉混合": dict(mix="none"), "FFN 共用": dict(ffn="shared")}.items(): print(name, *run(0, steps=600, **o))   # AUC，参数量
+```
+
+训练 1200 步，3 个随机种子平均：
+
+| 设置 | AUC | 参数量 |
+| --- | --- | --- |
+| **完整 RankMixer，2 层宽 32** | 0.9246 | 6.8 万 |
+| 去掉 Token 混合 | 0.7392 | 6.8 万 |
+| 去掉残差 | 0.9218 | 6.8 万 |
+| FFN 各 Token 共用 | 0.9223 | 1.1 万 |
+| 混合换成自注意力 | 0.9242 | 7.5 万 |
+| 混合换成整体拼接过线性层 | 0.9235 | 20 万 |
+| 加到 4 层 | 0.9236 | 13.4 万 |
+| 宽度加到 64 | 0.9250 | 26.8 万 |
+
+怎么读：
+
+- **混合必须有，用什么混合并不重要**。去掉它 AUC 掉 0.185，而无参数的转置、自注意力、线性层三者差别不到 0.001。既然一样，就选最便宜的。
+- **共用 FFN 只低 0.002**，参数却只有六分之一。这个任务的 8 个字段性质相同，专属参数没有用武之地。字段差别大时才值得，见论文消融。
+- 加深没有好处，加宽略有好处，与论文优先加宽的选择方向一致，但差别接近随机波动。
+
 ## 实验结论
 
 离线（相对 DLRM-MLP 的“看完”任务 AUC 提升）：
@@ -133,6 +216,28 @@ print("有混合", run(True), " 无混合", run(False), "（目标方差约 1）
 - 显卡算力利用率从 4.5% 提高到 45%。参数增大很多而延迟基本不变，靠的是这一点。
 - 抖音线上活跃天数约 +0.29%，使用时长 +1.08%。
 - 扩展深度、宽度、Token 数的效果几乎相同，总参数量才是关键；其中加宽最利于提高算力利用率。
+
+### 论文的消融
+
+| 改动 | AUC 变化 |
+| --- | --- |
+| 去掉残差 | −0.07% |
+| 去掉 Token 混合 | −0.50% |
+| 去掉 LayerNorm | −0.05% |
+| 专属 FFN 改为共用 | −0.31% |
+
+把混合换成别的办法：
+
+| 混合方式 | AUC 变化 | 参数 | FLOPs |
+| --- | --- | --- | --- |
+| 所有 Token 拼接过 MLP | −0.18% | – | – |
+| 每个 Token 都看到全部输入 | −0.25% | – | – |
+| 自注意力 | −0.03% | +16% | +71.8% |
+
+- 自注意力**几乎一样好**，只是贵得多。论文反对注意力的理由主要是效率，“内积没有意义”这一条在精度上并不明显。
+- 专属 FFN 在真实数据上贡献 0.31%，明显高于上面的小实验，因为真实特征组之间差别很大。
+
+**谁受益最多**。低活跃用户的活跃天数 +1.74%、使用时长 +3.64%，远高于总体的 +0.29% 和 +1.08%。大模型对数据少的用户帮助更大，它能借用其他用户的规律。
 
 ## 迁移到用户面板
 

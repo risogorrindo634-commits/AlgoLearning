@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自适应编码长度：简单的用户早点停</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, U = 10, L = 6;
+Demo.mount({
+  title: "每位用户用几个码，由残差决定",
+  lead: "每行是一位用户，从左到右逐层量化。格子颜色深浅是这一层之后剩余的残差。继续概率 g 低于门槛就停止。",
+  legend: [["a", "已使用的码（越深残差越大）"], ["b", "在这里停止"], ["line", "省下的码"]],
+  controls: [{ id: "wR", label: "残差的权重", min: 0, max: 10, step: 1, value: 6 }, { id: "wC", label: "成本的权重", min: 0, max: 3, step: .25, value: 1 }, { id: "th", label: "停止门槛 θ", min: .2, max: .8, step: .05, value: .5 }], height: 340, hold: 900,
+  frames({ wR, wC, th }) {
+    const r = rng(7), R = Array.from({ length: U }, (_, u) => { const c = .25 + .95 * u / (U - 1), d = .38 + .36 * u / (U - 1); return Array.from({ length: L + 1 }, (_, l) => c * d ** l * (1 + r.n() * .06)); }), sig = z => 1 / (1 + Math.exp(-z)), g = R.map(q => q.map((v, l) => sig(wR * v - wC * .5 * l - .2))), stop = g.map(q => { for (let l = 1; l <= L; l++) if (q[l] <= th || l === L) return l; }), out = [];
+    for (let l = 0; l <= L; l++) { const act = stop.filter(s => s > l).length; out.push({ R, g, stop, l, th, say: l ? `第 ${l} 层之后：还有 <b>${act}</b> 位用户要继续。最难的用户剩余残差 ${fmt(R[U - 1][l], 2)}，最简单的 ${fmt(R[0][Math.min(l, stop[0])], 2)}。` : "从上到下，用户的行为从规律到复杂。开始逐层量化。" }); }
+    const cap = stop.reduce((a, b) => a + b, 0), err = R.reduce((s, q, u) => s + q[stop[u]] ** 2, 0), fixed = l => R.reduce((s, q) => s + q[l] ** 2, 0); let eq = L; for (let l = L; l >= 1; l--) if (fixed(l) <= err * 1.0001) eq = l; const ok = fixed(L) <= err * 1.0001;
+    out.push({ ...out[L], end: 1, hold: 3200, say: `共用 <b>${cap}</b> 个码，平均每人 ${fmt(cap / U, 1)} 个，总误差 ${fmt(err, 3)}。${ok ? `固定长度要达到同样的误差，每人需要 ${eq} 个，共 ${eq * U} 个。自适应节省 <b>${fmt((1 - cap / eq / U) * 100, 0)}%</b>。` : "已经达到最大长度。"}` }); return out;
+  },
+  draw(g, s) {
+    const w = g.W - 170, c = w / L, h = 30, x = 76; for (let l = 1; l <= L; l++) g.text(c > 44 ? `第 ${l} 层` : l, x + (l - .5) * c, 16, { size: 11, align: "center", c: "soft" }); g.text("继续概率", x + w + 12, 16, { size: 11, c: "soft" });
+    s.R.forEach((q, u) => { const y = 32 + u * h; g.text(`用户 ${u + 1}`, x - 8, y + h / 2 - 2, { size: 11, align: "right" }); for (let l = 1; l <= L; l++) { const on = l <= s.l && l <= s.stop[u], X = x + (l - 1) * c; if (on) { g.rect(X, y, c - 3, h - 5, "shade", 1, 4); g.rect(X, y, c - 3, h - 5, "a", Math.min(1, .15 + q[l] * 1.4), 4); g.text(c > 44 ? fmt(q[l], 2) : fmt(q[l], 1), X + c / 2 - 2, y + h / 2 - 2, { size: 11, align: "center" }); if (l === s.stop[u]) g.rect(X + c - 7, y, 4, h - 5, "b", 1, 2); } else g.rect(X, y, c - 3, h - 5, "line", l <= s.l ? .9 : .35, 4); } const l = Math.min(s.l, s.stop[u]); if (s.l) { g.rect(x + w + 12, y + 6, 60, 12, "shade", 1, 3); g.rect(x + w + 12, y + 6, 60 * s.g[u][l], 12, s.g[u][l] <= s.th ? "b" : "a", 1, 3); } }); g.line([[x + w + 12 + 60 * s.th, 28], [x + w + 12 + 60 * s.th, 32 + U * h]], "ink", 1, [3, 3]);
+  }
+});
+</script>
+</body>
+</html>

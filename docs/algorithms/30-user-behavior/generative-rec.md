@@ -49,6 +49,22 @@ flowchart LR
 2. 每层加到 8 个码，残差降到 0.2%。
 3. 普通聚类中最热门的码占约 32% 的内容；勾选“均衡聚类”后每个码都是 25%，残差从 1.5% 升到 6.8%。均衡是用重建精度换训练稳定。
 
+**编号怎样变成推荐**。解码器逐位输出，一条内容的概率是三个条件概率的乘积：
+
+```math
+p(a_1,a_2,a_3\mid u)=p(a_1\mid u)\,p(a_2\mid a_1,u)\,p(a_3\mid a_1,a_2,u)
+```
+
+全部枚举要算 $8192^3$ 个乘积，实际用**束搜索**：每一位只保留得分最高的 $B$ 个前缀。每层计算 $BK$ 个得分，总代价 $O(LBK)$。代价是可能错过最优：第一位概率不高、但后两位非常确定的编号，会在第一步就被丢掉。
+
+[▶ 动图：束搜索](../../demos/ub-beam.html)
+
+1. 束宽为 1 就是贪心，给出 1-3-2（概率 0.159），真正最优是 1-1-3（0.199）。
+2. 束宽改为 2，就找到了最优编号。
+3. 勾选“有些编号没有对应内容”，束宽 3 时留下的 3 个全是无效编号。真实系统里 $K^L$ 远大于内容数，要用前缀树限制，或者把束宽放大后过滤。
+
+OneRec 测过每一位的预测熵：第一位 6.00，第二位 3.71，第三位只有 0.048。不确定性几乎全在第一位，定下大类之后，后面基本是确定的。提高推荐质量，主要靠把第一位预测好。
+
 ### 2. OneRec 的训练流程
 
 - **编码器**：最多 256 个历史行为。
@@ -78,6 +94,14 @@ L_{DPO}=-\log\sigma\Big(\beta\big[\log\tfrac{p_\theta(S^+)}{p_{old}(S^+)}-\log\t
 3. $\beta$ 调到 0.1，每轮走得更小，八轮后为 0.92。
 
 动图里最终概率集中到一个列表上。真实系统需要保留多样性，因此对齐的轮数和强度都要节制。
+
+**这个损失在推什么**。记 $\Delta_\theta(S)=\log p_\theta(S)-\log p_{old}(S)$， $m=\Delta_\theta(S^+)-\Delta_\theta(S^-)$，对 $\theta$ 求导：
+
+```math
+\nabla L_{DPO}=-\beta\,\big(1-\sigma(\beta m)\big)\,\nabla\big[\log p_\theta(S^+)-\log p_\theta(S^-)\big]
+```
+
+$m$ 越大，前面的系数越小，已经分开的对就不再用力。 充分优化时， $\beta$ 大则系数很快饱和，模型停在旧模型附近， $\beta$ 小则允许走得更远；但每轮只走固定的几步时， $\beta$ 小意味着梯度小，反而走得近，这就是下面动图第 3 条看到的情形。它只比较两个样本，从不约束其他列表的概率，奖励模型的偏差因此会被直接写进策略。
 
 ### 4. PinRec 的结果条件
 
@@ -142,6 +166,70 @@ for rnd in range(4):
 print("奖励模型有误时，真实奖励", round((logits.softmax(0)*reward).sum().item(), 3))
 ```
 
+## 关键参数实验
+
+1000 个物品，有两级类目加个体差异。用户历史是 8 个同兴趣的物品，模型生成目标物品的编号。命中率按“编号命中后，再从共用该编号的物品里随机挑一个”折算，避免多个物品共用编号的方案占便宜。
+
+```python
+import torch, torch.nn as nn, torch.nn.functional as F
+torch.manual_seed(0); N, D = 1000, 16
+top = torch.randn(8, D)*2; mid = torch.randn(8, 8, D)*1.; a, b = torch.randint(0, 8, (N,)), torch.randint(0, 8, (N,)); item = top[a] + mid[a, b] + .5*torch.randn(N, D)   # 两级类目加个体差异
+def kmeans(x, K, it=30, balanced=False):
+    c = x[torch.randperm(len(x))[:K]].clone()
+    for _ in range(it):
+        d = torch.cdist(x, c)
+        if balanced:
+            cap = -(-len(x)//K); z = torch.full((len(x),), -1); left = torch.ones(len(x), dtype=torch.bool)
+            for k in torch.randperm(K): j = torch.where(left)[0]; p = j[d[j, k].argsort()[:cap]]; z[p] = k; left[p] = False
+        else: z = d.argmin(1)
+        c = torch.stack([x[z == k].mean(0) if (z == k).any() else x[torch.randint(0, len(x), (1,))[0]] for k in range(K)])
+    return z, c
+def ids(K=16, L=3, balanced=False, rand=False):
+    r, out = item.clone(), []
+    for _ in range(L): z, c = kmeans(r, K, balanced=balanced); out.append(z); r = r - c[z]
+    z = torch.stack(out, 1); return z[torch.randperm(N)] if rand else z
+def data(n):                                                 # 用户兴趣是一个方向；历史 8 个物品，目标是同兴趣的另一个物品
+    u = item[torch.randint(0, N, (n,))]; p = (-.5*torch.cdist(u, item)**2/2).softmax(1); s = torch.multinomial(p, 9); return s[:, :8], s[:, 8]
+class Gen(nn.Module):
+    def __init__(s, K, L, h=128): super().__init__(); s.K, s.L = K, L; s.u = nn.Sequential(nn.Linear(D, h), nn.ReLU(), nn.Linear(h, h)); s.c = nn.ModuleList(nn.Embedding(K, h) for _ in range(L - 1)); s.o = nn.ModuleList(nn.Sequential(nn.Linear(h, h), nn.ReLU(), nn.Linear(h, K)) for _ in range(L))
+    def step(s, h, l): return s.o[l](h).log_softmax(-1)
+    def loss(s, H, z):
+        h = s.u(item[H].mean(1)); t = 0
+        for l in range(s.L): t = t - s.step(h, l).gather(1, z[:, l:l+1]).mean(); h = h + s.c[l](z[:, l]) if l < s.L - 1 else h
+        return t
+    @torch.no_grad()
+    def beam(s, H, B, Z):                                    # 逐层保留最好的 B 个前缀，最后把编号还原成物品
+        h = s.u(item[H].mean(1))[:, None]; sc = torch.zeros(len(H), 1); pre = torch.zeros(len(H), 1, 0, dtype=torch.long)
+        for l in range(s.L):
+            q = (sc[..., None] + s.step(h, l)).flatten(1); sc, i = q.topk(min(B, q.shape[1]), 1); par, code = i//s.K, i % s.K
+            pre = torch.cat([pre.gather(1, par[..., None].expand(-1, -1, l)), code[..., None]], -1); h = h.gather(1, par[..., None].expand(-1, -1, h.shape[-1])) + (s.c[l](code) if l < s.L - 1 else 0)
+        w = s.K**torch.arange(s.L); return (pre*w).sum(-1), (Z*w).sum(-1)
+def run(B=(1, 4, 16, 64), K=16, L=3, steps=1200, **o):
+    torch.manual_seed(1); Z = ids(K, L, **o); m = Gen(K, L); opt = torch.optim.Adam(m.parameters(), 2e-3)
+    for _ in range(steps): H, y = data(256); l = m.loss(H, Z[y]); opt.zero_grad(); l.backward(); opt.step()
+    torch.manual_seed(2); H, y = data(1500); out = []
+    for b in B: c, all_ = m.beam(H, b, Z); size = (all_[y][:, None] == all_[None]).sum(1); hit = ((c[:, :10] == all_[y][:, None]).any(1).float()/size).mean().item(); legal = torch.isin(c[:, :10], all_).float().mean().item(); out.append((round(hit, 3), round(legal, 3)))
+    uniq = len(set(map(tuple, Z.tolist()))); hot = Z[:, 0].bincount(minlength=K).max().item()/N; return out, uniq, round(hot, 3), round(l.item(), 2)
+for name, o in {"语义编号": {}, "随机编号": dict(rand=True)}.items(): print(name, *run(B=(1, 4, 16), steps=800, **o))   # (命中率, 合法比例) × 束宽；不同编号数；最热首码占比；损失
+```
+
+训练 1200 步的结果（单个随机种子）：
+
+| 编号方案 | 不同编号数 | 束宽 1 | 束宽 4 | 束宽 16 | 束宽 64 |
+| --- | --- | --- | --- | --- | --- |
+| 语义编号 $K=16,L=3$ | 322 | 0.053 | 0.161 | 0.283 | 0.283 |
+| 同上，均衡聚类 | **498** | 0.056 | **0.186** | **0.385** | **0.385** |
+| 同一批编号随机分给物品 | 322 | 0.021 | 0.069 | 0.186 | 0.186 |
+| $K=32,L=2$ | 198 | 0.054 | 0.136 | 0.189 | 0.189 |
+| $K=8,L=4$ | 283 | **0.058** | 0.162 | 0.244 | 0.244 |
+
+怎么读：
+
+- **编号有语义很重要**。编号的分布完全一样，只是打乱了对应关系，命中率就掉到三分之二以下。语义编号让相似内容共享前缀，学会一个就对另一个有帮助。
+- **均衡聚类明显更好**。最热首码的占比从 13.4% 降到 6.3%，不同编号从 322 个增加到 498 个，共用编号的内容变少。这与上面 `ub-rq` 动图里“均衡牺牲重建精度”并不矛盾：重建差一点，换来的是更能区分内容。
+- **束宽有上限**。命中率按前 10 个计算，束宽从 16 到 64 不再变化。
+- 层数少、每层码多（ $32\times2$）能区分的内容最少，宽束下最差。
+
 ## 实验结论
 
 **OneRec（快手，1% 流量）**
@@ -153,6 +241,36 @@ print("奖励模型有误时，真实奖励", round((logits.softmax(0)*reward).s
 | 10 亿 + 偏好对齐 | **+1.68%** | **+6.56%** |
 
 **PinRec（Pinterest）**：搜索保存 +3.88%。去掉结果条件，召回下降 7.5%–12.6%。自回归 16 步相对 1 步，相关推荐场景的召回提高 71.4%。
+
+### OneRec：对齐到底带来多少
+
+下表是离线结果，每位用户生成若干会话，由奖励模型打分（swt 是会话观看时长，ltr 是点赞率）：
+
+| 模型 | swt 平均 | swt 最高 | ltr 最高 |
+| --- | --- | --- | --- |
+| TIGER 10 亿 | 0.0873 | 0.1368 | – |
+| OneRec 10 亿 | 0.0991 | 0.1529 | – |
+| 加普通 DPO | 0.1014 | 0.1595 | – |
+| 加 S-DPO | 0.1021 | 0.1575 | – |
+| **加迭代偏好对齐** | **0.1025** | **0.1933** | **0.1203** |
+
+- 迭代对齐主要提高**最好的那个**会话，平均值只从 0.0991 到 0.1025。难负例来自模型自己的低分输出，逼着它区分“好”与“更好”。
+- 对齐样本的比例从 1% 提高到 5%，最高 swt 从 0.1933 到 0.2133，收益远小于五倍的计算量。
+- 规模从 0.5 亿到 1 亿参数，指标提高 14.45%，之后每次放大只有 5% 到 6%。
+- **奖励模型既出题又判卷**，离线分数偏乐观。论文也承认点赞这类互动指标的提升有限。 $\lambda$ 与 $\beta$ 的取值没有给出。
+
+### PinRec：条件和多步各值多少
+
+| 模型（召回@10） | 首页 | 相关推荐 | 搜索 |
+| --- | --- | --- | --- |
+| TIGER | 0.208 | 0.230 | 0.090 |
+| PinRec，不带结果条件 | 0.608 | 0.521 | 0.350 |
+| **PinRec，带结果条件** | **0.625** | **0.537** | **0.352** |
+
+- 逐步生成越多越好，但很快变平。相对一步，4 / 8 / 16 步在首页的提升是 5.9% / 8.1% / 8.8%，在相关推荐是 42.9% / 57.1% / 71.4%。
+- 生成的多个向量可能几乎相同，余弦相似度超过 0.9 的会合并，把名额让给别的兴趣。
+- 训练目标取“未来一段时间内的任意一次”而不是“下一次”，长期召回提高约 60%，短期只降约 2%。
+- 线上首页网格点击 +4.01%，内容覆盖 +17.3%；约 1 亿参数，中位延迟 40 毫秒。10 亿参数的版本再提高 2.2%，因成本太高没有上线。
 
 ## 与用户预测任务的关系
 

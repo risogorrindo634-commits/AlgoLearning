@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""从 README.md 的目录表和各篇文章开头生成 docs/site/catalog.json。
+"""从 README.md 的目录表和各篇文章开头生成 docs/site/catalog.json，
+并把 app.js 和 style.css 的版本号写进 docs/index.html，让读者拿到新版而不是浏览器缓存。
 
-新增、改名或移动文章后运行：
+新增、改名或移动文章，或改动 app.js、style.css 后运行：
     python3 scripts/build_catalog.py
 只检查是否需要更新：
     python3 scripts/build_catalog.py --check
 """
+import hashlib
 import json
 import posixpath
 import re
@@ -15,6 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 OUT = DOCS / "site" / "catalog.json"
+PAGE = DOCS / "index.html"
 LINK = re.compile(r"\[([^\]]+)\]\(([^)\s#]+\.md)(?:#[^)]*)?\)")
 
 
@@ -90,17 +93,29 @@ def build():
     return {"families": families, "routes": routes}
 
 
+def stamp():
+    """返回写好版本号的 index.html。"""
+    digest = hashlib.sha256()
+    for name in ("app.js", "style.css"):
+        digest.update((DOCS / "site" / name).read_bytes())
+    return re.sub(r"(site/(?:app\.js|style\.css)\?v=)\w+", rf"\g<1>{digest.hexdigest()[:10]}",
+                  PAGE.read_text(encoding="utf-8"))
+
+
 def main():
-    text = json.dumps(build(), ensure_ascii=False, indent=1) + "\n"
+    data = build()
+    outputs = {OUT: json.dumps(data, ensure_ascii=False, indent=1) + "\n", PAGE: stamp()}
+    stale = [path for path, text in outputs.items()
+             if not path.exists() or path.read_text(encoding="utf-8") != text]
+    names = "、".join(path.relative_to(ROOT).as_posix() for path in stale)
     if "--check" in sys.argv[1:]:
-        if not OUT.exists() or OUT.read_text(encoding="utf-8") != text:
-            raise SystemExit("catalog.json 已过期，请运行 python3 scripts/build_catalog.py")
-        print("catalog.json 是最新的")
+        if stale:
+            raise SystemExit(f"{names} 已过期，请运行 python3 scripts/build_catalog.py")
+        print("目录和版本号都是最新的")
         return
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(text, encoding="utf-8")
-    data = json.loads(text)
-    print(f"已写入 {OUT.relative_to(ROOT)}：{len(data['families'])} 个家族，"
+    for path in stale:
+        path.write_text(outputs[path], encoding="utf-8")
+    print(f"{'已更新 ' + names if stale else '没有变化'}：{len(data['families'])} 个家族，"
           f"{sum(len(f['items']) for f in data['families'])} 篇，{len(data['routes'])} 条路线")
 
 

@@ -33,11 +33,18 @@ const loadScript = file => scripts[file] ??= new Promise((resolve, reject) => {
   node.onerror = () => { delete scripts[file]; node.remove(); reject(new Error('无法载入 ' + file)) }
   document.head.append(node)
 })
+// 每次都向服务器核对，内容没变时只有很小的开销；断网时退回本次访问读过的版本
 const docs = {}
-const loadDoc = id => docs[id] ??= fetch(id + '.md', { cache: 'no-cache' }).then(response => {
-  if (response.ok) return response.text()
-  throw Object.assign(new Error('HTTP ' + response.status), { status: response.status })
-}).catch(error => { delete docs[id]; throw error })
+const loadDoc = async id => {
+  try {
+    const response = await fetch(id + '.md', { cache: 'no-cache' })
+    if (!response.ok) throw Object.assign(new Error('HTTP ' + response.status), { status: response.status })
+    return docs[id] = await response.text()
+  } catch (error) {
+    if (!error.status && docs[id] !== undefined) return docs[id]
+    throw error
+  }
+}
 
 // —— Markdown ——
 const slugify = text => text.trim().toLowerCase().replace(/[^\p{L}\p{M}\p{N}\p{Pc}\- ]/gu, '').replace(/ /g, '-')
@@ -419,22 +426,25 @@ const plain = node => {
   return copy.textContent
 }
 
+let reading = null // 正在读的文件和它的原文，用来判断线上是否已更新
 const showDoc = async (id, slug) => {
   const mine = ++visit
+  reading = null
   const family = families.find(entry => entry.id === id)
   const item = byId[id]
   const file = family ? id + '/README' : id
   main.innerHTML = `<div class="read">${sidebar(id)}<div class="sheet"><p class="wait">正在载入…</p></div></div>`
   const sheet = $('.sheet')
-  let box
+  let box, source
   try {
-    const [source] = await Promise.all([
+    ;[source] = await Promise.all([
       // 家族综述可以没有，这时只列出文章
       loadDoc(file).catch(error => { if (family && error.status === 404) return `# ${family.name}\n`; throw error }),
       loadParser()
     ])
     if (mine !== visit) return
     box = renderDoc(source, file)
+    reading = { file, source }
   } catch (error) {
     if (mine !== visit) return
     console.error(error)
@@ -491,7 +501,7 @@ const markHeading = () => {
 
 // —— 搜索：第一次打开时读取全部正文 ——
 const search = $('#search'), field = $('#search-input')
-let sections, sectionsLoading
+let sections, sectionsLoading, sectionsAt = 0
 const loadSections = () => sectionsLoading ??= (async () => {
   const targets = [
     ...items.map(item => [item.id, item.id, item.short]),
@@ -541,6 +551,7 @@ const runSearch = () => {
 }
 const openSearch = () => {
   if (search.open) return
+  if (Date.now() - sectionsAt > 300000) { sectionsLoading = undefined; sectionsAt = Date.now() } // 五分钟后重新读取正文
   search.showModal()
   field.select()
   runSearch()
@@ -569,6 +580,7 @@ const settle = slug => {
 }
 const show = async () => {
   const { id, slug } = parseRoute()
+  if (shown !== null) checkSite(true)
   for (const link of $$('[data-nav]')) link.toggleAttribute('aria-current', link.dataset.nav === id)
   if (search.open) search.close()
   if (zoom.open) zoom.close()
@@ -578,7 +590,7 @@ const show = async () => {
   if (!first) main.focus({ preventScroll: true })
   if (id && !/^[\w-]+(\/[\w.-]+)*$/.test(id)) { showDoc('not-found'); return }
   if (id) await showDoc(id, slug)
-  else { visit++; showHome(); settle() }
+  else { visit++; reading = null; showHome(); settle() }
 }
 
 document.addEventListener('click', event => {
@@ -637,15 +649,49 @@ let clicked = false
 document.addEventListener('click', event => { const link = event.target.closest('a[href^="#/"]'); if (link && link.getAttribute('href') !== location.hash) clicked = true }, true)
 addEventListener('hashchange', () => { settled = false; returning = !clicked; clicked = false; show() })
 
-fetch('site/catalog.json', { cache: 'no-cache' }).then(response => {
+// —— 保持最新：标签页可能开着很久，期间网站会更新 ——
+let catalogText = '', checkedAt = Date.now()
+const loadCatalog = async () => {
+  const response = await fetch('site/catalog.json', { cache: 'no-cache' })
   if (!response.ok) throw new Error('HTTP ' + response.status)
-  return response.json()
-}).then(data => {
-  ({ families, routes } = data)
+  const text = await response.text()
+  if (text === catalogText) return false
+  ;({ families, routes } = JSON.parse(text))
+  catalogText = text
   items = families.flatMap(family => family.items)
   byId = Object.fromEntries(items.map(item => [item.id, item]))
-  return show()
-}).catch(error => {
+  return true
+}
+// index.html 里引用 app.js 时带有版本号，由 scripts/build_catalog.py 写入
+const VERSION = document.currentScript.src.split('?v=')[1]
+const checkSite = async mayReload => {
+  if (Date.now() - checkedAt < 60000) return
+  checkedAt = Date.now()
+  try {
+    const page = await (await fetch('index.html', { cache: 'no-cache' })).text()
+    const latest = /app\.js\?v=(\w+)/.exec(page)?.[1]
+    if (mayReload && latest && latest !== VERSION && sessionStorage.getItem('reloaded') !== latest) {
+      sessionStorage.setItem('reloaded', latest) // 同一版本只重载一次，避免循环
+      location.reload()
+      return
+    }
+    if (await loadCatalog() && shown === '') { const y = scrollY; showHome(); scrollTo(0, y) }
+  } catch (error) { console.warn('没能检查更新', error) }
+}
+// 切回标签页时，正在读的文章若已更新就换成新版，并停在原来的高度
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) return
+  checkSite(false)
+  if (!reading || zoom.open) return
+  const { file, source } = reading, mine = visit
+  const latest = await loadDoc(file).catch(() => source)
+  if (mine !== visit || latest === source) return
+  scrolls[location.hash] = scrollY
+  returning = true
+  showDoc(shown)
+})
+
+loadCatalog().then(show).catch(error => {
   console.error(error)
   main.innerHTML = `<p class="wait">目录没有载入，请刷新页面。也可以到 <a href="${REPO}">GitHub</a> 上阅读。</p>`
 })

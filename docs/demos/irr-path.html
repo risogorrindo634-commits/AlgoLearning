@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>同样的数值，走得快慢不同</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, V = [0, 1.2, .4, 1.6, -.4, .6], GA = [0, 1, 2, 3, 4, 5], GB = [0, 1, 2, 9, 14, 20];
+Demo.mount({
+  title: "同样的数值，走得快慢不同", lead: "两位用户的六次记录数值完全一样，甲在 5 天内完成，乙拖了 20 天。隐状态只在数据路径移动时才改变。",
+  legend: [["a", "甲：5 天"], ["b", "乙：20 天"]],
+  controls: [{ id: "c", label: "把时间也当作一个通道", value: false }, { id: "k", label: "时间通道的权重", min: 0, max: 1, step: .1, value: .5 }], height: 400, hold: 120,
+  frames({ c, k }) {
+    const run = G => { let z = .2, l = 0; const o = []; for (let i = 0; i <= 400; i++) { const t = i / 20; let j = 0; while (j < 4 && G[j + 1] <= t) j++; const q = t >= G[5] ? 1 : (t - G[j]) / (G[j + 1] - G[j]), x = V[j] + (V[j + 1] - V[j]) * Math.max(0, Math.min(1, q)); if (o.length) { for (let q = 0; q < 10; q++) { const u = z + Math.tanh(1.2 * z + .5) * (x - l) / 20; z += Math.tanh(1.2 * u + .5) * (x - l) / 10 - (c ? k * .12 * z * .005 : 0); } } l = x; o.push([t, x, z]); } return o; };
+    const A = run(GA), B = run(GB), F = []; for (let i = 0; i <= 40; i++) { const n = i * 10, a = A[n][2], b = B[n][2], end = i === 40; F.push({ A, B, n, hold: end ? 3000 : undefined, say: end ? `终点的隐状态：甲 <b>${fmt(a)}</b>，乙 <b>${fmt(b)}</b>。${!c || k === 0 ? "数值路径相同，走多快都到同一个终点。<b>模型看不出乙拖了多久</b>。" : "时间本身也在推动隐状态，拖延终于看得出来。"}` : `第 ${fmt(n * .05, 0)} 天：甲 ${fmt(a)}，乙 ${fmt(b)}。${n * .05 > 5 && !c ? "甲已经没有新数据，隐状态停住不动。" : ""}` }); } return F;
+  },
+  draw(g, s) { [[1, "数据路径（记录之间连线）", 26, [-1, 2], [-1, 0, 1, 2]], [2, "隐状态", 226, [-1.2, 2], [-1, 0, 1, 2]]].forEach(([d, title, y, yd, yt]) => { const A = g.axes({ x: 38, y, w: g.W - 56, h: 140, xd: [0, 20], yd, xt: [0, 5, 10, 15], yt, title, xl: "天" }); [["A", "a"], ["B", "b"]].forEach(([K, c]) => { g.line(s[K].slice(0, s.n + 1).concat([s[K][s.n]]).map(p => [A.X(p[0]), A.Y(p[d])]), c, 2.5); g.dot(A.X(s[K][s.n][0]), A.Y(s[K][s.n][d]), c, 5); if (d === 1) (K === "A" ? GA : GB).forEach((t, i) => t <= s.n * .05 && g.dot(A.X(t), A.Y(V[i]), c, 3.5)); }); }); }
+});
+</script>
+</body>
+</html>

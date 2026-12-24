@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>发生的地方要高，没发生的地方要低</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, T = 20, EV = [1.5, 2.2, 2.6, 6.8, 11, 11.4, 11.7, 12.1, 16.5], AS = [0, .2, .4, .6, .8, 1, 1.3, 1.6, 2];
+Demo.mount({
+  title: "发生的地方要高，没发生的地方要低", lead: "把“一次事件的影响”从小调到大，看两项怎样此消彼长：事件处的对数强度越高越好，曲线下的面积越小越好。",
+  legend: [["b", "强度"], ["a", "事件处的强度"], ["c", "对数似然"]],
+  controls: [{ id: "m", label: "基础强度", min: .05, max: 1, step: .05, value: .2 }, { id: "d", label: "消退速度", min: .3, max: 4, step: .1, value: 1.5 }], height: 400, hold: 900,
+  frames({ m, d }) {
+    const lam = (t, a) => m + EV.reduce((s, e) => s + (e < t ? a * Math.exp(-d * (t - e)) : 0), 0);
+    const ll = a => { const up = EV.reduce((s, e) => s + Math.log(lam(e, a)), 0), area = m * T + EV.reduce((s, e) => s + a / d * (1 - Math.exp(-d * (T - e))), 0); return { up, area, v: up - area }; };
+    const curve = [...Array(61)].map((_, i) => [i / 30, ll(i / 30).v]), best = curve.reduce((b, p) => p[1] > b[1] ? p : b);
+    return AS.map((a, k) => { const r = ll(a); return { a, r, curve, best, pts: [...Array(401)].map((_, i) => [i / 20, lam(i / 20 + 1e-9, a)]), ev: EV.map(e => [e, lam(e, a)]), hold: k === AS.length - 1 ? 3000 : undefined, say: `影响 <b>${fmt(a, 1)}</b>：事件处的对数强度合计 ${fmt(r.up, 1)}，减去面积 ${fmt(r.area, 1)}（模型认为该来几次，实际 9 次），对数似然 <b>${fmt(r.v, 1)}</b>。${k === AS.length - 1 ? `最好的取值约为 ${fmt(best[0], 1)}。再大，空白时段的面积增加得更快。` : ""}` }; });
+  },
+  draw(g, s, p, t) { const A = g.axes({ x: 42, y: 26, w: g.W - 60, h: 170, xd: [0, T], yd: [0, 4], xt: [0, 5, 10, 15], yt: [0, 2, 4], title: "强度", xl: "天" }), L = i => [A.X(s.pts[i][0]), A.Y(Math.min(4, Demo.lerp(p.pts[i][1], s.pts[i][1], t)))];
+    for (let i = 0; i < 400; i += 2) { const q = L(i); g.rect(q[0], q[1], A.w / 200 + .5, A.Y(0) - q[1], "b", .15); } g.line(s.pts.map((_, i) => L(i)), "b", 2); s.ev.forEach((e, i) => g.dot(A.X(e[0]), A.Y(Math.min(4, Demo.lerp(p.ev[i][1], e[1], t))), "a", 5));
+    const lo = Math.min(...s.curve.map(c => c[1])), hi = Math.max(...s.curve.map(c => c[1])), B = g.axes({ x: 42, y: 254, w: g.W - 60, h: 110, xd: [0, 2], yd: [lo - 1, hi + 1], xt: [0, .5, 1, 1.5], yt: [Math.ceil(lo), Math.floor(hi)], title: "对数似然", xl: "一次事件的影响" }); g.line(s.curve.map(c => [B.X(c[0]), B.Y(c[1])]), "c", 2.5); g.line([[B.X(s.best[0]), B.y], [B.X(s.best[0]), B.y + B.h]], "soft", 1, [4, 4]); g.dot(B.X(Demo.lerp(p.a, s.a, t)), B.Y(Demo.lerp(p.r.v, s.r.v, t)), "ink", 6); }
+});
+</script>
+</body>
+</html>

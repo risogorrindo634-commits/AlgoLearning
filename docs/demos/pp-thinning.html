@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>先多撒点，再按强度筛掉一部分</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, T = 20;
+Demo.mount({
+  title: "先多撒点，再按强度筛掉一部分", lead: "怎样从模型里生成未来？先按一个不会被超过的上界均匀撒点，再给每个点随机一个高度，落在强度曲线以下才留下。",
+  legend: [["b", "强度"], ["c", "留下的事件"], ["soft", "被筛掉的候选"]],
+  controls: [{ id: "a", label: "一次事件的影响", min: 0, max: 1.2, step: .1, value: .8 }, { id: "u", label: "上界是强度的几倍", min: 1, max: 4, step: .5, value: 1.5 }, { id: "s", label: "随机种子", min: 1, max: 20, step: 1, value: 8 }], height: 300, hold: 420,
+  frames({ a, u, s }) {
+    const r = rng(s * 7 + 1), ev = [], cand = [], d = 1.5, m = .4, lam = (t, E) => m + E.reduce((q, e) => q + (e < t ? a * Math.exp(-d * (t - e)) : 0), 0), F = []; let t = 0;
+    const curve = (E, end) => [...Array(301)].map((_, i) => [i / 15, lam(i / 15 + 1e-9, E)]).filter(p => p[0] <= end);
+    F.push({ cand: [], pts: curve([], 0), say: "从第 0 天开始。强度在两次事件之间只会下降，所以当前强度就是一个有效的上界。" });
+    while (cand.length < 160) { const up = lam(t + 1e-9, ev) * u; t += -Math.log(1 - r.u()) / up; if (t > T) break; const l = lam(t, ev), h = r.u() * up, ok = h < l; cand.push({ t, h, ok, up }); const pts = curve(ev, t); if (ok) ev.push(t); F.push({ cand: cand.slice(), pts, say: `第 ${fmt(t, 1)} 天的候选：上界 ${fmt(up)}，当时强度 ${fmt(l)}，留下的概率 ${fmt(l / up)}，结果<b>${ok ? "留下" : "筛掉"}</b>。` }); }
+    const k = ev.length, n = cand.length; F.push({ cand: cand.slice(), pts: curve(ev, T), say: `共撒 ${n} 个候选，留下 <b>${k}</b> 个，利用率 ${fmt(n ? k / n * 100 : 0, 0)}%。上界越宽松，浪费越多，但<b>结果的分布不变</b>。` }); return F;
+  },
+  draw(g, s) { const mx = Math.max(2, ...s.pts.map(p => p[1]), ...s.cand.map(c => c.h)) * 1.05, A = g.axes({ x: 38, y: 26, w: g.W - 56, h: 220, xd: [0, T], yd: [0, mx], xt: [0, 5, 10, 15], yt: [0, 1, 2], title: "强度与候选点的高度", xl: "天" }); if (s.pts.length > 1) g.line(s.pts.map(p => [A.X(p[0]), A.Y(p[1])]), "b", 2); s.cand.forEach((c, i) => { g.dot(A.X(c.t), A.Y(c.h), c.ok ? "c" : "soft", i === s.cand.length - 1 ? 7 : 4.5, c.ok ? 1 : .5); if (c.ok) g.line([[A.X(c.t), A.Y(0)], [A.X(c.t), A.Y(0) - 10]], "c", 2.5); }); }
+});
+</script>
+</body>
+</html>

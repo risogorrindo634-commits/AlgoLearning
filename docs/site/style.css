@@ -203,6 +203,10 @@ kbd { margin-left: 10px; padding: 1px 7px; border-radius: 5px; background: light
 .figure button { position: absolute; right: 12px; top: 12px; padding: 4px 12px; border: 0; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: 13px; }
 .figure .wait { padding: 30px; margin: auto; }
 
+.demo { margin: 0 0 26px; }
+.demo iframe { display: block; width: 100%; height: 560px; border: 0; border-radius: 18px; background: var(--figure); }
+.demo figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 20px; margin-top: 10px; font-size: 14px; color: var(--soft); }
+
 .hljs-comment, .hljs-quote { color: #9c9a90; }
 .hljs-keyword, .hljs-literal, .hljs-built_in { color: #e8967a; }
 .hljs-string, .hljs-regexp { color: #b5c98c; }

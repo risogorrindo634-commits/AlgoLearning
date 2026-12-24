@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>成员数与初始化</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, H = 24, xs = [], ys = [], r0 = rng(6), f = x => Math.sin(3 * x) + .3 * x; for (let i = 0; i < 26; i++) { const x = i < 13 ? -1.6 + r0.u() * 1.1 : .4 + r0.u() * 1.1; xs.push(x); ys.push(f(x) + r0.n() * .15); } const grid = Array.from({ length: 81 }, (_, i) => -2 + i / 20), marks = [0, 10, 30, 80, 200, 500, 1200], cache = {};
+/** 一个隐藏层的小网络。共享 w、b、v，每个成员另有 r、s 两组缩放。 */
+function train(k, init) {
+  return cache[k + init] ??= (() => {
+    const r = rng(3), ind = init === "ind", M = ind ? k : 1, mk = (n, s) => Array.from({ length: n }, () => r.n() * s), P = { w: mk(M * H, 2), b: mk(M * H, 1.5), v: mk(M * H, .25), s: Array.from({ length: k * H }, () => init === "sign" ? r.u() < .5 ? -1 : 1 : 1), q: Array.from({ length: k * H }, () => init === "sign" ? r.u() < .5 ? -1 : 1 : 1) }, keys = Object.keys(P), m = {}, u = {}; keys.forEach(n => { m[n] = P[n].map(() => 0); u[n] = P[n].map(() => 0); });
+    const pred = (e, x) => { let y = 0; for (let j = 0; j < H; j++) { const a = (ind ? e * H : 0) + j, c = e * H + j; y += P.v[a] * P.q[c] * Math.tanh(P.w[a] * P.s[c] * x + P.b[a]); } return y; }, snap = {}; 
+    for (let t = 0; t <= 1200; t++) { if (marks.includes(t)) snap[t] = Array.from({ length: k }, (_, e) => grid.map(x => pred(e, x))); const G = {}; keys.forEach(n => G[n] = P[n].map(() => 0)); for (let e = 0; e < k; e++) xs.forEach((x, i) => { const d = 2 * (pred(e, x) - ys[i]) / xs.length; for (let j = 0; j < H; j++) { const a = (ind ? e * H : 0) + j, c = e * H + j, h = Math.tanh(P.w[a] * P.s[c] * x + P.b[a]), z = d * P.v[a] * P.q[c] * (1 - h * h); G.v[a] += d * P.q[c] * h; G.q[c] += d * P.v[a] * h; G.w[a] += z * P.s[c] * x; G.s[c] += z * P.w[a] * x; G.b[a] += z; } }); if (ind) { G.s.fill(0); G.q.fill(0); } keys.forEach(n => P[n].forEach((_, i) => { m[n][i] = .9 * m[n][i] + .1 * G[n][i]; u[n][i] = .999 * u[n][i] + .001 * G[n][i] ** 2; P[n][i] -= .01 * m[n][i] / (1 - .9 ** (t + 1)) / (Math.sqrt(u[n][i] / (1 - .999 ** (t + 1))) + 1e-8); })); }
+    return snap;
+  })();
+}
+Demo.mount({
+  title: "BatchEnsemble 的关键选择：成员数与初始化",
+  lead: "一个 24 个隐藏单元的小网络，在浏览器里现场训练。训练点分布在两段，中间没有数据。细线是各成员，粗线是平均。",
+  legend: [["ink", "真实函数"], ["a", "训练点"], ["b", "成员与平均"]],
+  controls: [{ id: "k", label: "成员数 k", min: 1, max: 8, step: 1, value: 6 }, { id: "init", label: "方式", value: "sign", options: [["sign", "BatchEnsemble：r、s 取随机 ±1"], ["one", "BatchEnsemble：r、s 全取 1"], ["ind", "k 个独立网络"]] }], height: 330, hold: 900,
+  frames({ k, init }) { const S = train(k, init), par = init === "ind" ? 3 * H * k : 3 * H + 2 * H * k; return marks.map(t => { const P = S[t], avg = grid.map((_, i) => P.reduce((s, p) => s + p[i], 0) / k), sp = grid.map((_, i) => Math.sqrt(P.reduce((s, p) => s + (p[i] - avg[i]) ** 2, 0) / k)), err = p => p.reduce((s, v, i) => s + (Math.abs(grid[i]) <= 1.6 ? (v - f(grid[i])) ** 2 : 0), 0) / grid.filter(x => Math.abs(x) <= 1.6).length, one = P.reduce((s, p) => s + err(p) / k, 0), S0 = sp.reduce((a, b) => a + b) / sp.length; const last = t === 1200; return { P, avg, t, k, hold: last ? 3500 : undefined, say: `第 ${t} 步，参数 ${par} 个。成员平均误差 <b>${fmt(one, 3)}</b>，取平均后 <b>${fmt(err(avg), 3)}</b>。成员间的分歧 ${fmt(S0, 3)}。${last ? k === 1 ? "只有一个成员，没有平均可做。" : init === "one" ? "所有成员的起点和梯度完全相同，训练多久都不会分开。<b>k 个成员等于 1 个。</b>" : init === "sign" ? "随机正负号让成员从一开始就不同。分歧集中在没有数据的中间段，那里本来就该不确定。不过真实曲线仍落在细线之外：成员的分歧往往低估真正的不确定性。" : "独立网络参数最多，成员完全不受彼此约束。" : ""}` }; }); },
+  draw(g, s, p, t) { const A = g.axes({ x: 38, y: 26, w: g.W - 48, h: 270, xd: [-2, 2], yd: [-2.6, 2.6], yt: [-2, 0, 2], xt: [-2, -1, 0, 1, 2], title: `预测（k = ${s.k}，第 ${s.t} 步）` }), L = (v, q) => v.map((y, i) => [A.X(grid[i]), A.Y(Math.max(-2.6, Math.min(2.6, q ? Demo.lerp(q[i], y, t) : y)))]); s.P.forEach((v, i) => g.line(L(v, p.P[i]), "b", 1.4, [], .5)); g.line(L(grid.map(f)), "ink", 1.6, [5, 4]); g.line(L(s.avg, p.avg), "b", 3.4); xs.forEach((x, i) => g.dot(A.X(x), A.Y(ys[i]), "a", 4.5)); }
+});
+</script>
+</body>
+</html>

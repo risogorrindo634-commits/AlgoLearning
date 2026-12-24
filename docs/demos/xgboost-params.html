@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XGBoost 关键参数</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="trees.js"></script>
+<script>
+Trees.lab({
+  title: "XGBoost 关键参数：正则项怎样改变决策面",
+  lead: "二分类，300 个训练点，另有 3 列纯噪声特征。上排颜色是预测的对数几率，蓝为正类。",
+  data: { dim: 2, n: 300, extra: 3, f: ([a, b]) => 5 * Math.sin(a * 6.5) * Math.cos(b * 5) },
+  base: { loss: "log", rounds: 200, eta: .2, depth: 4, lambda: 1, mcw: 0 },
+  params: {
+    lambda: { label: "reg_lambda（λ）", values: [0, 1, 20], names: ["λ=0", "λ=1", "λ=20"], why: "λ 把叶子值往 0 拉，叶子里证据越少拉得越多。λ=0 时一两个样本就能给出极端的输出；λ 很大时颜色变淡，学得慢，但更平稳。" },
+    gamma: { label: "gamma（γ）", values: [0, .5, 2], names: ["γ=0", "γ=0.5", "γ=2"], why: "增益不足 γ 的分裂直接放弃。γ 大时，后期的树找不到值得切的地方，变成只有一片叶子，训练相当于自动停止。" },
+    mcw: { label: "min_child_weight", values: [0, 1, 6], names: ["0", "1", "6"], why: "它限制叶子里的 H 总和，不是样本数。预测越确定的区域 H 越小，越难继续切，所以它会自动保护已经学好的地方。" },
+    depth: { label: "max_depth", values: [2, 4, 8], names: ["深 2", "深 4", "深 8"], why: "深树每一轮降得快，过拟合也来得早。它与棵数、学习率要一起调。" },
+    colsample: { label: "colsample_bytree", values: [1, .6, .2], names: ["全部列", "60%", "20%"], why: "随机藏起一部分列，树之间会更不相同。藏得太多时，很多树只能看到噪声列。" }
+  }
+});
+</script>
+</body>
+</html>

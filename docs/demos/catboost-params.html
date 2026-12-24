@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CatBoost 关键参数</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="trees.js"></script>
+<script>
+Trees.lab({
+  title: "CatBoost 关键参数：对称树本身就是正则化",
+  lead: "二分类，300 个训练点，另有 3 列纯噪声特征。上排颜色是预测的对数几率。这里只模拟树的形状和参数，不含有序提升。",
+  data: { dim: 2, n: 300, extra: 3, f: ([a, b]) => 5 * Math.sin(a * 6.5) * Math.cos(b * 5) },
+  base: { loss: "log", rounds: 200, eta: .1, grow: "sym", depth: 6, lambda: 3 },
+  params: {
+    grow: { label: "树的形状（均最多 64 片叶子）", values: ["sym", "level", "leaf"], names: ["对称树", "按层", "按叶"], fix: { leaves: 64, leafDepth: 30 }, why: "三种形状的叶子上限相同，但对称树同一层必须共用一个条件，自由度小得多，训练误差降得最慢，过拟合也来得最晚。" },
+    depth: { label: "depth", values: [2, 6, 9], names: ["深 2", "深 6", "深 9"], why: "对称树每加一层只多一个条件，但叶子数翻倍。很多叶子会是空的或只有一两个样本，靠 λ 压住。" },
+    lambda: { label: "l2_leaf_reg", values: [0, 3, 30], names: ["0", "3", "30"], why: "默认值为 3。对称树有大量样本很少的叶子，不加约束时这些叶子会输出极端值。" },
+    eta: { label: "learning_rate", values: [.5, .1, .03], names: ["0.5", "0.1", "0.03"], why: "规律与其他提升树相同：步子越小，需要的棵数越多。" }
+  }
+});
+</script>
+</body>
+</html>

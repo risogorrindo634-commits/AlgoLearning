@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>加权分位数</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, N = 60, r = rng(4), xs = Array.from({ length: N }, () => r.u() * 10).sort((a, b) => a - b);
+Demo.mount({
+  title: "加权分位数草图：候选切点该放在哪里",
+  lead: "60 个样本按特征值排序，柱高是二阶导 h=p(1−p)，表示模型对它有多不确定。候选切点数量有限，要放在最有用的地方。",
+  legend: [["a", "样本的 h"], ["c", "按样本数等分"], ["b", "按 h 之和等分"]],
+  controls: [{ id: "B", label: "桶数", min: 3, max: 10, step: 1, value: 5 }, { id: "k", label: "模型的自信程度", min: 0, max: 4, step: .5, value: 2 }], height: 330, hold: 2000,
+  frames({ B, k }) {
+    const h = xs.map(x => { const p = 1 / (1 + Math.exp(-k * (x - 6))); return p * (1 - p); }), T = h.reduce((a, b) => a + b), eq = Array.from({ length: B - 1 }, (_, i) => Math.round((i + 1) * N / B)), wt = []; let c = 0; h.forEach((v, i) => { c += v; if (wt.length < B - 1 && c >= (wt.length + 1) * T / B - 1e-9) wt.push(i + 1); }); const sum = cut => [0, ...cut].map((a, i) => h.slice(a, [...cut, N][i]).reduce((s, v) => s + v, 0)), b = { h, eq, wt, T, se: sum(eq), sw: sum(wt) };
+    return [{ ...b, n: 0, say: `${k ? "x 远离 6 的样本已经判得很确定，h 接近 0；6 附近的样本还拿不准，h 最大为 0.25。" : "模型什么都没学到，所有人的概率都是 0.5，h 全部等于 0.25。"} h 的总和为 ${fmt(T)}。` }, { ...b, n: 1, say: `普通分位数：每桶 ${Math.round(N / B)} 个样本左右。各桶的 h 之和为 ${b.se.map(v => fmt(v)).join("、")}。${k >= 1 ? "<b>有的桶几乎没有信息，有的桶挤满了拿不准的样本</b>，里面的切点无法再细分。" : ""}` }, { ...b, n: 2, hold: 3000, say: `加权分位数：每桶的 h 之和尽量接近 ${fmt(T / B)}，实际为 ${b.sw.map(v => fmt(v)).join("、")}。${k >= 1 ? "候选切点自动集中到决策边界附近。" : "h 全部相等时，它与普通分位数相同，平方损失就是这种情况。"}单个样本不能拆开，所以不会完全相等。` }];
+  },
+  draw(g, s, p, t) { const w = g.W - 46, A = g.axes({ x: 38, y: 26, w, h: 120, xd: [0, 10], yd: [0, .27], yt: [0, .25], xt: [0, 2, 4, 6, 8, 10], title: "特征值与 h" }), pos = i => (xs[i - 1] + xs[i]) / 2; xs.forEach((x, i) => { g.line([[A.X(x), A.Y(0)], [A.X(x), A.Y(s.h[i])]], "a", 2.5); g.dot(A.X(x), A.Y(s.h[i]), "a", 3); }); const cut = s.n === 2 ? s.wt : s.eq, c = s.n === 2 ? "b" : "c"; if (s.n) cut.forEach((k, i) => { const o = p.n === 1 && s.n === 2 ? pos(s.eq[i]) : pos(k), x = A.X(Demo.lerp(o, pos(k), t)); g.line([[x, 26], [x, 146]], c, 2, [5, 3], s.n === 1 ? t : 1); }); const S = s.n === 2 ? s.sw : s.se, m = S.length, B = g.axes({ x: 38, y: 210, w, h: 90, xd: [0, m], yd: [0, Math.max(...s.se, ...s.sw) * 1.15], title: "每个桶的 h 之和（虚线为平均）" }); if (s.n) S.forEach((v, i) => { g.rect(B.X(i) + w / m * .15, B.Y(v), w / m * .7, B.Y(0) - B.Y(v), c, 1, 3); g.text(fmt(v), B.X(i + .5), B.Y(v) - 8, { size: 11, align: "center" }); g.text(`桶 ${i + 1}`, B.X(i + .5), 313, { size: 11, align: "center", c: "soft" }); }); g.line([[38, B.Y(s.T / m)], [38 + w, B.Y(s.T / m)]], "soft", 1.2, [4, 4]); }
+});
+</script>
+</body>
+</html>

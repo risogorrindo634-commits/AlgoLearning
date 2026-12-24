@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>交换计算顺序</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo;
+Demo.mount({
+  title: "去掉 Softmax 之后，可以先算哪一对",
+  lead: "三个矩阵相乘 Q·Kᵀ·V，结果与先后顺序无关，代价却相差很多。色块面积就是中间结果的大小。",
+  legend: [["a", "Q：n×d"], ["b", "K、V"], ["c", "中间结果"]],
+  controls: [{ id: "n", label: "序列长度 n", min: 4, max: 64, step: 4, value: 32 }, { id: "d", label: "维度 d", min: 4, max: 32, step: 4, value: 8 }], height: 430, hold: 2200,
+  frames({ n, d }) { const A = 2 * n * n * d, B = 2 * n * d * d, b = { n, d, A, B }; return [{ ...b, k: 0, say: `Q、K、V 都是 ${n}×${d} 的矩阵。` }, { ...b, k: 1, say: `普通注意力必须先算 QKᵀ，因为 Softmax 要逐行归一化。中间结果是 <b>${n}×${n}</b>，乘法约 ${n}²×${d} 次；再乘 V 又是同样多。合计 <b>${A.toLocaleString()}</b> 次。` }, { ...b, k: 2, say: `没有 Softmax 就可以先算 KᵀV，中间结果只有 <b>${d}×${d}</b>，与序列长度无关。合计 <b>${B.toLocaleString()}</b> 次。` }, { ...b, k: 3, hold: 3500, say: `两者之比正好是 n/d = <b>${fmt(n / d, 1)}</b>。${n > d ? `线性注意力更省。这个 ${d}×${d} 的矩阵就是固定大小的“记忆”，来一个新 Token 只需加上一个 kvᵀ。` : "序列没有比维度更长时，换顺序不仅不省，还丢掉了 Softmax 的聚焦能力。用户行为只有几十步时正是这种情形。"}` }]; },
+  draw(g, s) { const u = Math.min(3, (g.W - 60) / (64 * 1 + 32 * 2 + 40)), M = (x, y, r, c, col, l) => { g.rect(x, y, c * u, r * u, col, .55, 2); g.text(l, x + c * u / 2, y + r * u + 11, { size: 11, align: "center", c: "soft" }); return x + c * u + 14; }, { n, d } = s; if (s.k < 1) { g.text("三个输入", 0, 12, { bold: true }); let x = M(0, 28, n, d, "a", "Q"); x = M(x, 28, n, d, "b", "K"); M(x, 28, n, d, "b", "V"); } const row = (y, a, k) => { if (s.k < k) return; g.text(a ? "先算 QKᵀ，再乘 V" : "先算 KᵀV，再乘 Q", 0, y, { bold: true }); let x = a ? M(0, y + 14, n, n, "c", `${n}×${n}`) : M(0, y + 14, n, d, "a", "Q"); a ? M(x, y + 14, n, d, "b", "V") : M(x, y + 14, d, d, "c", `${d}×${d}`); }; row(12, 1, 1); if (s.k >= 2) { const x0 = g.W / 2; g.x.save(); g.x.translate(x0, 0); row(12, 0, 2); g.x.restore(); }
+    const A = g.axes({ x: 46, y: 268, w: g.W - 58, h: 130, xd: [0, 64], yd: [0, 1], xt: [0, 16, 32, 48, 64], title: `乘法次数随 n 的变化（d = ${d}）` }), top = 2 * 64 * 64 * d, R = Array.from({ length: 65 }, (_, i) => i); if (s.k >= 1) { g.line(R.map(i => [A.X(i), A.Y(2 * i * i * d / top)]), "b", 2.5); g.dot(A.X(n), A.Y(s.A / top), "b", 6); g.text("平方", A.X(58), A.Y(.9) - 4, { size: 12, align: "right" }); } if (s.k >= 2) { g.line(R.map(i => [A.X(i), A.Y(Math.min(1, 2 * i * d * d / top))]), "c", 2.5); g.dot(A.X(n), A.Y(s.B / top), "c", 6); g.text("线性", A.X(60), A.Y(Math.min(.95, 2 * 60 * d * d / top)) - 12, { size: 12, align: "right" }); } }
+});
+</script>
+</body>
+</html>

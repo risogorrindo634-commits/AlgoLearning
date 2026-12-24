@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>二阶近似与叶子值</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, sig = z => 1 / (1 + Math.exp(-z)), n = 20;
+Demo.mount({
+  title: "二阶近似：叶子值怎样一步算出来",
+  lead: "一片叶子里有 20 个用户，当前的对数几率都是 F。横轴是更新后的对数几率，黑线是真实损失，橙线是 XGBoost 在当前位置画出的抛物线。",
+  legend: [["ink", "真实的对数损失"], ["b", "二阶近似（含 λ）"], ["a", "当前位置"], ["c", "只用一阶时的切线"]],
+  controls: [{ id: "pos", label: "正例个数", min: 1, max: 19, step: 1, value: 15 }, { id: "F0", label: "当前 F", min: -3, max: 3, step: .5, value: -1 }, { id: "lam", label: "λ", min: 0, max: 20, step: 1, value: 1 }, { id: "eta", label: "η", min: .1, max: 1, step: .1, value: 1 }], height: 300, hold: 1700,
+  frames({ pos, F0, lam, eta }) {
+    const loss = F => pos * Math.log1p(Math.exp(-F)) + (n - pos) * Math.log1p(Math.exp(F)), best = Math.log(pos / (n - pos)); let F = F0; const b = { loss, best }, out = [{ ...b, F, say: `20 人中 ${pos} 个正例，最优的对数几率是 ln(${pos}/${n - pos}) = <b>${fmt(best)}</b>。所有人的 F 相同时才能这样直接写出来；真实的叶子里每个人的 F 都不同，没有公式可用，所以需要近似。` }];
+    for (let k = 1; k <= 4; k++) { const p = sig(F), G = n * p - pos, H = n * p * (1 - p), w = -G / (H + lam), q = { F, G, H, lam, L: loss(F) }; if (k === 1) out.push({ ...b, F, q, tan: 1, say: `当前概率 ${fmt(p)}。一阶导 G = 20×${fmt(p)}−${pos} = <b>${fmt(G)}</b>。切线只告诉我们方向，一直往下走没有尽头，不知道该走多远。` }); out.push({ ...b, F, q, to: F + w, say: `第 ${k} 棵树：H = 20×p(1−p) = <b>${fmt(H)}</b>。抛物线的最低点有公式：w = −G/(H+λ) = ${fmt(-G)}/(${fmt(H)}+${lam}) = <b>${fmt(w)}</b>。` }); F += eta * w; out.push({ ...b, F, say: `走 η=${eta} 倍，F = <b>${fmt(F)}</b>，概率 ${fmt(sig(F))}，损失 ${fmt(q.L)} → <b>${fmt(loss(F))}</b>。${loss(F) > q.L ? "这次损失反而上升：离得太远时抛物线并不可信，这正是需要 λ 和学习率的原因。" : Math.abs(F - best) < .05 ? "已经基本到达最优。" : ""}` }); }
+    out.at(-1).hold = 3000; return out;
+  },
+  draw(g, s, p, t) { const top = s.loss(-5) > s.loss(5) ? s.loss(-5) : s.loss(5), A = g.axes({ x: 40, y: 26, w: g.W - 50, h: 240, xd: [-5, 5], yd: [0, top], xt: [-4, -2, 0, 2, 4], yt: [0, +(top / 2).toPrecision(2)], title: "这片叶子的总损失" }), R = Array.from({ length: 101 }, (_, i) => -5 + i / 10), draw = (f, c, w, d) => { let run = []; const fl = () => { if (run.length > 1) g.line(run, c, w, d); run = []; }; R.forEach(x => { const v = f(x); v >= 0 && v <= top ? run.push([A.X(x), A.Y(v)]) : fl(); }); fl(); }; g.line([[A.X(s.best), 26], [A.X(s.best), 266]], "soft", 1, [3, 4]); draw(s.loss, "ink", 2.5); if (s.q) { const { G, H, lam, L, F } = s.q; if (s.tan) draw(x => L + G * (x - F), "c", 2, [6, 4]); draw(x => L + G * (x - F) + .5 * (H + lam) * (x - F) ** 2, "b", 2.5); if (s.to !== undefined) { const m = L - G * G / (H + lam) / 2; if (Math.abs(s.to) <= 5) { g.line([[A.X(s.to), A.Y(Math.max(0, m))], [A.X(s.to), 266]], "b", 1.5, [4, 3], t); g.dot(A.X(s.to), A.Y(Math.max(0, m)), "b", 6, t); } } } const F = Math.max(-5, Math.min(5, Demo.lerp(p.F, s.F, t))); g.dot(A.X(F), A.Y(Math.min(top, s.loss(F))), "a", 8); }
+});
+</script>
+</body>
+</html>

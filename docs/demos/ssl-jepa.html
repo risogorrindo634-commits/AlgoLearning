@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JEPA 与坍塌</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, n = 36, r = rng(4), base = Array.from({ length: n }, (_, i) => [[1.2, .5], [-1, .9], [-.1, -1.3]][i % 3].map(v => v + r.n() * .22)), A = base.map(p => p.map(v => v + r.n() * .15)), B = base.map(p => p.map(v => v + r.n() * .15)), ap = (W, x) => [W[0] * x[0] + W[1] * x[1], W[2] * x[0] + W[3] * x[1]];
+const text = { none: "两边都可以调整", ema: "停止梯度 + 滑动平均", reg: "停止梯度 + 方差约束" };
+Demo.mount({
+  title: "潜空间预测：为什么会坍塌，怎样防止",
+  lead: "36 个用户分三类，每人有两段行为。编码器把一段压成二维表示，再用它预测另一段的表示。左图是表示的分布。",
+  legend: [["a", "甲类用户"], ["b", "乙类用户"], ["c", "丙类用户"]],
+  controls: [{ id: "mode", label: "训练方式", value: "none", options: Object.entries(text) }, { id: "lr", label: "学习率", min: .05, max: .3, step: .05, value: .15 }], height: W => W < 560 ? 560 : 320, tween: 200, hold: 130,
+  frames({ mode, lr }) {
+    let W = [.9, .3, -.2, .8], P = [.3, .1, -.1, .4], T = [...W]; const out = [], sd = Z => [0, 1].map(j => { const m = Z.reduce((s, z) => s + z[j], 0) / n; return Math.sqrt(Z.reduce((s, z) => s + (z[j] - m) ** 2, 0) / n); }), pl = (W, P, T) => A.reduce((s, a, i) => { const p = ap(P, ap(W, a)), t = ap(T, B[i]); return s + (p[0] - t[0]) ** 2 + (p[1] - t[1]) ** 2; }, 0) / n, loss = (W, P) => pl(W, P, mode === "none" ? W : T) + (mode === "reg" ? sd(A.map(a => ap(W, a))).reduce((s, v) => s + Math.max(0, 1 - v) ** 2, 0) * 2 : 0), H = [], V = [];
+    for (let k = 0; k <= 120; k++) { const Z = A.map(a => ap(W, a)), l = pl(W, P, mode === "none" ? W : T), v = (sd(Z)[0] + sd(Z)[1]) / 2; H.push(l); V.push(v); if (k % 5 === 0) out.push({ Z, H: [...H], V: [...V], k, say: `第 ${k} 步：预测误差 <b>${fmt(l, 3)}</b>，表示的标准差 <b>${fmt(v, 3)}</b>。${v < .15 ? "误差很小，但所有用户几乎缩到一点，三类人已经分不开。" : ""}` }); const g = (M, i, fn) => { const a = [...M], b = [...M]; a[i] += 1e-4; b[i] -= 1e-4; return (fn(a) - fn(b)) / 2e-4; }, gW = W.map((_, i) => g(W, i, q => loss(q, P))), gP = P.map((_, i) => g(P, i, q => loss(W, q))); W = W.map((w, i) => w - lr * gW[i]); P = P.map((w, i) => w - lr * (mode === "none" ? 1 : 2) * gP[i]); T = mode === "ema" ? T.map((t, i) => .9 * t + .1 * W[i]) : [...W]; }
+    out.at(-1).hold = 4000; out.at(-1).say += { none: "让两边互相靠近，最省事的答案是<b>全部输出 0</b>。损失越来越好看，表示却越来越没用。", ema: "目标编码器不接受梯度，只缓慢跟随，这里没有坍塌。注意输出 0 仍是零误差的解，只是训练没有走到那里，并无严格保证。", reg: "标准差低于 1 就受罚，坍塌被直接堵死。预测误差没有第一种低，表示却有用得多。" }[mode]; return out;
+  },
+  draw(g, s, p, t) { const nar = g.W < 560, z = nar ? Math.min(g.W - 40, 280) : 280, S = g.axes({ x: 30, y: 24, w: z, h: z - 10, xd: [-2.4, 2.4], yd: [-2.4, 2.4], xt: [-2, 0, 2], yt: [-2, 0, 2], title: "用户表示" }), c = v => Math.max(-2.4, Math.min(2.4, v)); s.Z.forEach((q, i) => g.dot(S.X(c(Demo.lerp(p.Z[i][0], q[0], t))), S.Y(c(Demo.lerp(p.Z[i][1], q[1], t))), "abc"[i % 3], 5.5)); const x = nar ? 38 : z + 80, w = g.W - x - 10, y = nar ? z + 60 : 24; [["预测误差（越低越“好”）", s.H, Math.max(...s.H, .1), "ink"], ["表示的标准差（接近 0 就是坍塌）", s.V, Math.max(1.3, ...s.V), "b"]].forEach(([n, v, M, c], i) => { const Q = g.axes({ x, y: y + i * 128 + 4, w, h: 84, xd: [0, 120], yd: [0, M], yt: [0, +(M / 2).toPrecision(1)], xt: i ? [0, 60, 120] : [], title: n }); g.line(v.map((q, k) => [Q.X(k), Q.Y(q)]), c, 2.5); }); }
+});
+</script>
+</body>
+</html>

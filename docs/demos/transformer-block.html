@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一层 Transformer 的数据流</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, T = 5, D = 4, names = ["浏览", "加购", "付费", "投诉", "登录"], r = rng(8), R = (a, b, s) => Array.from({ length: a }, () => Array.from({ length: b }, () => r.n() * s));
+const WQ = R(D, D, .8), WK = R(D, D, .8), WV = R(D, D, .7), F1 = R(D, 8, .7), F2 = R(8, D, .5), X0 = R(T, D, 1), mul = (A, B) => A.map(a => B[0].map((_, j) => a.reduce((s, v, k) => s + v * B[k][j], 0))), add = (A, B) => A.map((a, i) => a.map((v, j) => v + B[i][j])), norm = A => A.map(a => { const m = Math.sqrt(a.reduce((s, v) => s + v * v, 0) / D) + 1e-6; return a.map(v => v / m); });
+function run(X, causal, att, ffn) { const N1 = norm(X), S = mul(mul(N1, WQ), mul(N1, WK)[0].map((_, j) => mul(N1, WK).map(q => q[j]))), P = S.map((q, i) => { const e = q.map((v, j) => causal && j > i ? 0 : Math.exp(v / 2)), t = e.reduce((a, b) => a + b); return e.map(v => v / t); }), A = att ? mul(P, mul(N1, WV)) : X.map(q => q.map(() => 0)), H = add(X, A), N2 = norm(H), F = ffn ? mul(mul(N2, F1).map(q => q.map(v => Math.max(0, v))), F2) : X.map(q => q.map(() => 0)); return [X, N1, A, H, F, add(H, F)]; }
+Demo.mount({
+  title: "一层 Transformer：谁和谁交换了信息",
+  lead: "5 个行为，每个是 4 维向量。改动其中一个行为的输入，黑框标出每一步中因此发生变化的行。",
+  legend: [["a", "正数"], ["b", "负数"], ["ink", "受改动影响的行"]],
+  controls: [{ id: "k", label: "改动哪个行为", value: "1", options: names.map((n, i) => [String(i), n]) }, { id: "causal", label: "因果掩码", value: true }, { id: "att", label: "开启注意力", value: true }, { id: "ffn", label: "开启 FFN", value: true }], height: W => W < 560 ? 500 : 260, hold: 1700,
+  frames({ k, causal, att, ffn }) {
+    const X1 = X0.map((q, i) => i === +k ? q.map((v, j) => v + (j % 2 ? 1.5 : -1.5)) : q), A = run(X0, causal, att, ffn), B = run(X1, causal, att, ffn), ch = B.map((M, s) => M.map((q, i) => q.some((v, j) => Math.abs(v - A[s][i][j]) > 1e-6))), n = c => c.filter(Boolean).length, e = names[k];
+    const txt = [`输入：只有“${e}”这一行被改动。`, "归一化：每一行除以自己的均方根，只在行内进行，不同行为之间没有交流。", att ? `注意力：每一行按相关度从其他行取信息。受影响的行变成 <b>${n(ch[2])}</b> 行。${causal ? `因果掩码下，“${e}”之前的行看不到它，所以不变。` : "没有掩码，所有行都看得到它。"}` : "注意力已关闭，输出全为 0，行与行之间没有任何交流。", "残差：把注意力取回的内容加到原向量上，原信息一点没丢。即使注意力什么都没学到，信号也能直接通过。", ffn ? "FFN：每一行单独经过同一个小网络，负责加工刚取回的信息。黑框没有扩散到新的行。" : "FFN 已关闭，输出全为 0。", `再加一次残差，得到这一层的输出，形状与输入相同，所以可以一层接一层堆叠。<b>跨位置的信息只在注意力里流动，其余步骤都是逐行进行。</b>`];
+    return txt.map((say, s) => ({ B, ch, s, say, hold: s === 5 ? 3500 : undefined }));
+  },
+  draw(g, s) { const nar = g.W < 560, C = nar ? 2 : 6, gap = 14, L = 34, w = (g.W - L - gap * (C - 1)) / C, c = w / D, h = 25, tt = ["① 输入 X", "② 归一化", "③ 注意力", "④ 加回 X", "⑤ FFN", "⑥ 输出"]; s.B.forEach((M, q) => { const x = L + q % C * (w + gap), y = nar ? Math.floor(q / 2) * 165 : 30; g.text(tt[q], x, y + 12, { bold: q === s.s, size: 12, c: q <= s.s ? "ink" : "soft" }); if (q % C === 0) names.forEach((n, i) => g.text(n, L - 5, y + 36 + i * h, { size: 12, align: "right" })); M.forEach((row, i) => { row.forEach((v, j) => q <= s.s ? g.cell(x + j * c, y + 24 + i * h, c, h, v, 2.5, c > 30 ? fmt(v, 1) : "", 10) : g.rect(x + j * c, y + 24 + i * h, c - 2, h - 2, "shade", 1, 3)); if (q <= s.s && s.ch[q][i]) g.box(x - 1, y + 23 + i * h, w, h, "ink", 1.8, 4); }); }); if (!nar) { const y = 178; g.line([[L + w / 2, y], [L + w / 2, y + 26], [L + 3 * (w + gap) + w / 2, y + 26]], "soft", 1.5, [4, 3]); g.arrow(L + 3 * (w + gap) + w / 2, y + 26, L + 3 * (w + gap) + w / 2, y, "soft"); g.text("残差：原样送到第 ④ 步相加", L + w + gap, y + 42, { size: 12, c: "soft" }); } }
+});
+</script>
+</body>
+</html>

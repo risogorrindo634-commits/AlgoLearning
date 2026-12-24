@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一棵树怎样长出来</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, N = 24, xs = Array.from({ length: N }, (_, i) => (i + .5) / N * 10);
+const sets = { step: ["一处跳变", x => x > 6 ? 3 : .5], wave: ["起伏", x => 1.6 + 1.4 * Math.sin(x * .9)], two: ["中间高、两边低", x => x > 3.5 && x < 6.8 ? 3 : .6] };
+Demo.mount({
+  title: "一棵树怎样长出来：扫描、切开、再扫描",
+  lead: "24 个数据点按 x 排好序。每次在一个节点里从左到右试所有切点，选误差减少最多的一刀。",
+  legend: [["a", "切点左侧"], ["b", "切点右侧"], ["c", "误差减少量 Δ"], ["ink", "当前树的输出"]],
+  controls: [{ id: "set", label: "数据", value: "two", options: Object.entries(sets).map(([k, v]) => [k, v[0]]) }, { id: "depth", label: "最大深度", min: 1, max: 3, step: 1, value: 2 }, { id: "ml", label: "叶子最少样本", min: 1, max: 8, step: 1, value: 2 }],
+  height: 470, tween: 160, hold: 130,
+  frames({ set, depth, ml }) {
+    const r = rng(3), y = xs.map(x => sets[set][1](x) + r.n() * .35), S = (a, b) => { let s = 0; for (let i = a; i < b; i++) s += y[i]; return s; }, mean = (a, b) => S(a, b) / (b - a), out = [], nodes = [{ a: 0, b: N, d: 0, x: .5 }], leaf = [nodes[0]];
+    const sse = () => leaf.reduce((q, l) => { const m = mean(l.a, l.b); for (let i = l.a; i < l.b; i++) q += (y[i] - m) ** 2; return q; }, 0), snap = o => ({ y, nodes: nodes.map(n => ({ ...n })), leaf: leaf.map(l => ({ a: l.a, b: l.b, m: mean(l.a, l.b) })), ...o });
+    out.push(snap({ hold: 1500, say: `根节点包含全部 ${N} 个点，输出均值 <b>${fmt(mean(0, N))}</b>，误差平方和 <b>${fmt(sse())}</b>。` }));
+    for (let q = 0; q < nodes.length; q++) {
+      const n = nodes[q]; if (n.d >= depth || n.b - n.a < 2 * ml) continue; const T = S(n.a, n.b), L = n.b - n.a, D = []; let best = 1e-9, k = -1;
+      for (let i = n.a + ml; i <= n.b - ml; i++) { const s = S(n.a, i), v = s * s / (i - n.a) + (T - s) ** 2 / (n.b - i) - T * T / L; D.push([i, v]); if (v > best) [best, k] = [v, i]; out.push(snap({ q, cur: n, i, D: [...D], k, best, say: `节点 ${q + 1}：左边 ${i - n.a} 个点，和 S_L = ${fmt(s)}；右边 ${n.b - i} 个点，和 ${fmt(T - s)}。减少量 Δ = <b>${fmt(v)}</b>。右移一格只需更新一次加法。` })); }
+      if (k < 0) continue; const before = sse(), cut = (xs[k - 1] + xs[k]) / 2; n.cut = cut; n.gain = best; const w = .25 / 2 ** n.d, A = { a: n.a, b: k, d: n.d + 1, x: n.x - w, p: q }, B = { a: k, b: n.b, d: n.d + 1, x: n.x + w, p: q }; nodes.push(A, B); leaf.splice(leaf.indexOf(n), 1, A, B);
+      out.push(snap({ q, cur: n, i: k, D, k, best, hold: 1800, say: `最大值在 x = <b>${fmt(cut, 1)}</b>，切开。误差平方和 <b>${fmt(before)} → ${fmt(sse())}</b>，正好减少 Δ。两个子节点各自重复同样的过程。` }));
+    }
+    out.push(snap({ hold: 2500, say: `生长结束，共 <b>${leaf.length}</b> 片叶子，误差平方和 ${fmt(sse())}。深度到达上限，或叶子不足 ${2 * ml} 个点，就不再切。这一刀只看眼前收益，不会考虑下一层。` })); return out;
+  },
+  draw(g, s) {
+    const w = g.W - 46, A = g.axes({ x: 38, y: 26, w, h: 150, xd: [0, 10], yd: [-.6, 4], yt: [0, 2, 4], title: "数据与当前树的输出" }), c = s.cur; if (c) g.rect(A.X(c.a / N * 10), 26, A.X((c.b - c.a) / N * 10) - A.X(0), 150, "shade", 1, 4);
+    s.y.forEach((v, i) => { const on = c && i >= c.a && i < c.b; g.dot(A.X(xs[i]), A.Y(v), on ? i < s.i ? "a" : "b" : "soft", 4.5, on || !c ? 1 : .4); }); s.leaf.forEach(l => g.line([[A.X(l.a / N * 10), A.Y(l.m)], [A.X(l.b / N * 10), A.Y(l.m)]], "ink", 2.5));
+    if (c) g.line([[A.X(s.i / N * 10), 26], [A.X(s.i / N * 10), 300]], "soft", 1.5, [4, 4]); const M = c ? Math.max(...s.D.map(d => d[1]), 1) : 1, B = g.axes({ x: 38, y: 216, w, h: 84, xd: [0, 10], yd: [0, M * 1.1], yt: c ? [0, +M.toPrecision(2)] : [], xt: [0, 2, 4, 6, 8, 10], title: "每个切点的误差减少量 Δ" });
+    if (c) { g.line(s.D.map(d => [B.X(d[0] / N * 10), B.Y(d[1])]), "c", 2.5); if (s.k >= 0) g.dot(B.X(s.k / N * 10), B.Y(s.best), "c", 6); }
+    g.text("树的结构", 38, 338, { bold: true }); const P = n => [20 + n.x * (g.W - 40), 362 + n.d * 34]; s.nodes.forEach(n => n.p !== undefined && g.line([P(s.nodes[n.p]), P(n)], "line", 1.5)); s.nodes.forEach((n, i) => { const [x, y] = P(n), t = n.cut ? `x<${fmt(n.cut, 1)}` : `${n.b - n.a}个`, W = g.W < 500 ? 38 : 58; g.rect(x - W / 2, y - 11, W, 22, "bg", 1, 6); g.box(x - W / 2, y - 11, W, 22, i === s.q ? "b" : n.cut ? "ink" : "c", i === s.q ? 2.5 : 1.2, 6); g.text(t, x, y, { size: g.W < 500 ? 10 : 12, align: "center" }); });
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>类别特征的最优切分</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, L = "ABCDEFGH";
+Demo.mount({
+  title: "类别特征：先排序，再切一刀",
+  lead: "每个城市的柱高是 Σg/Σh，柱下是样本数。目标是把城市分成两组，使分裂增益最大。",
+  legend: [["a", "分到左边"], ["b", "分到右边"], ["c", "增益"]],
+  controls: [{ id: "k", label: "城市数", min: 3, max: 8, step: 1, value: 6 }, { id: "sm", label: "cat_smooth（排序时的平滑）", min: 0, max: 40, step: 5, value: 0 }], height: 340, hold: 900,
+  frames({ k, sm }) {
+    const r = rng(17), C = Array.from({ length: k }, (_, i) => { const h = i === 2 ? 2 : 10 + Math.floor(r.u() * 60); return { n: L[i], h, g: (i === 2 ? 1.6 : r.n() * .7) * h }; }), G = C.reduce((s, c) => s + c.g, 0), H = C.reduce((s, c) => s + c.h, 0), gain = S => { let a = 0, b = 0; S.forEach(c => { a += c.g; b += c.h; }); return (a * a / b + (G - a) ** 2 / (H - b) - G * G / H) / 2; }; let bf = 0; for (let m = 1; m < 2 ** k - 1; m++) bf = Math.max(bf, gain(C.filter((_, i) => m >> i & 1)));
+    const S = [...C].sort((a, b) => a.g / (a.h + sm) - b.g / (b.h + sm)), D = [], out = [{ C, ord: C, D: [], i: 0, hold: 1600, say: `${k} 个城市没有天然顺序，分成两组共有 2^${k - 1}−1 = <b>${2 ** (k - 1) - 1}</b> 种分法。城市 C 只有 2 个样本，比值却很极端。` }, { C, ord: S, D: [], i: 0, hold: 1600, say: `按 Σg/(Σh+${sm}) 从小到大排序：${S.map(c => c.n).join("、")}。${sm ? "平滑后，样本很少的 C 被拉向 0，不再那么极端。" : ""}` }]; let best = 0, bi = 1; for (let i = 1; i < k; i++) { const v = gain(S.slice(0, i)); D.push(v); if (v > best) [best, bi] = [v, i]; out.push({ C, ord: S, D: [...D], i, say: `左边 {${S.slice(0, i).map(c => c.n).join("、")}}，增益 <b>${fmt(v)}</b>。` }); }
+    out.push({ C, ord: S, D, i: bi, hold: 3000, say: `只试了 <b>${k - 1}</b> 刀，最高增益 <b>${fmt(best)}</b>。穷举所有 ${2 ** (k - 1) - 1} 种分法的最高增益是 <b>${fmt(bf)}</b>，${Math.abs(bf - best) < 1e-6 ? "完全相同。这就是 Fisher 定理的用处。" : "略高一些：平滑改变了排序，牺牲一点训练增益，换取不被小类别牵着走。"}` }); return out;
+  },
+  draw(g, s, p, t) { const k = s.ord.length, w = g.W - 46, M = Math.max(...s.C.map(c => Math.abs(c.g / c.h))) * 1.15, A = g.axes({ x: 38, y: 26, w, h: 150, xd: [0, k], yd: [-M, M], yt: [0], title: "每个城市的 Σg / Σh" }), b = w / k; s.C.forEach(c => { const o = Demo.lerp(p.ord.indexOf(c) < 0 ? s.ord.indexOf(c) : p.ord.indexOf(c), s.ord.indexOf(c), t), x = A.X(o); g.rect(x + b * .2, A.Y(0), b * .6, A.Y(c.g / c.h) - A.Y(0), s.i ? s.ord.indexOf(c) < s.i ? "a" : "b" : "soft", 1, 3); g.text(`${c.n}（${c.h}）`, x + b / 2, 190, { size: 12, align: "center" }); }); if (s.i) g.line([[A.X(s.i), 26], [A.X(s.i), 300]], "ink", 2, [5, 4]); const m = Math.max(...s.D, 1), B = g.axes({ x: 38, y: 232, w, h: 76, xd: [0, k], yd: [0, m * 1.2], title: "各切点的增益" }); s.D.forEach((v, i) => { g.dot(B.X(i + 1), B.Y(v), "c", i + 1 === s.i ? 8 : 5); g.text(fmt(v), B.X(i + 1) + 11, B.Y(v), { size: 11 }); }); }
+});
+</script>
+</body>
+</html>

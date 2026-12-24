@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>缩放与维度</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { rng, fmt } = Demo, Ds = [4, 16, 64, 256, 1024], n = 8;
+Demo.mount({
+  title: "为什么除以 √d：维度越大，Softmax 越容易饱和",
+  lead: "一个查询和 8 个键都是随机向量，本来谁也不该特别突出。看维度增大时，注意力权重变成什么样。",
+  legend: [["a", "除以 √d"], ["b", "不缩放"]],
+  controls: [{ id: "seed", label: "换一组随机向量", min: 1, max: 9, step: 1, value: 1 }, { id: "temp", label: "额外温度 T", min: .2, max: 3, step: .2, value: 1 }], height: 400, hold: 1700,
+  frames({ seed, temp }) {
+    const soft = s => { const m = Math.max(...s), e = s.map(v => Math.exp((v - m) / temp)), t = e.reduce((a, b) => a + b); return e.map(v => v / t); }, tr = p => 1 - p.reduce((s, v) => s + v * v, 0), dots = (r, d) => { const q = Array.from({ length: d }, () => r.n()); return Array.from({ length: n }, () => q.reduce((s, v) => s + v * r.n(), 0)); };
+    const C = Ds.map(d => { const r = rng(100 + d); let a = 0, b = 0; for (let i = 0; i < 150; i++) { const s = dots(r, d); a += tr(soft(s.map(v => v / Math.sqrt(d)))) / 150; b += tr(soft(s)) / 150; } return [a, b]; });
+    return Ds.map((d, k) => { const s = dots(rng(seed * 1000 + d), d), sd = Math.sqrt(s.reduce((q, v) => q + v * v, 0) / n), A = soft(s.map(v => v / Math.sqrt(d))), B = soft(s); return { d, k, A, B, C, hold: k === 4 ? 3500 : undefined, say: `d = ${d}：点积的典型大小约 <b>${fmt(sd, 1)}</b>（理论值 √${d} = ${Math.sqrt(d)}）。不缩放时最大权重 <b>${fmt(Math.max(...B))}</b>，缩放后 <b>${fmt(Math.max(...A))}</b>。${k === 4 ? "权重挤到一个键上时，Softmax 对分数几乎没有梯度，下图橙线趋近 0，模型就学不动了。除以 √d 之后，梯度大小与维度无关。" : ""}` }; });
+  },
+  draw(g, s, p, t) { const w = g.W - 46, A = g.axes({ x: 38, y: 26, w, h: 150, xd: [0, n], yd: [0, 1], yt: [0, .5, 1], title: `8 个键分到的权重（d = ${s.d}）` }), b = w / n, L = (a, c) => a.map((v, i) => Demo.lerp(v, c[i], t)); L(p.A, s.A).forEach((v, i) => g.rect(A.X(i) + b * .14, A.Y(v), b * .32, A.Y(0) - A.Y(v), "a", 1, 3)); L(p.B, s.B).forEach((v, i) => g.rect(A.X(i) + b * .52, A.Y(v), b * .32, A.Y(0) - A.Y(v), "b", 1, 3)); Demo && s.A.forEach((_, i) => g.text("键" + (i + 1), A.X(i + .5), 190, { size: 11, align: "center", c: "soft" })); const B = g.axes({ x: 38, y: 236, w: w - 12, h: 120, xd: [0, 4], yd: [0, 1], yt: [0, .5, 1], title: "Softmax 传回的梯度总量（雅可比迹，150 次平均）" }); Ds.forEach((d, i) => g.text(d, B.X(i), 370, { size: 11, align: "center", c: "soft" })); g.text("维度 d", 38 + w, 386, { size: 11, align: "right", c: "soft" }); [["a", 0], ["b", 1]].forEach(([c, j]) => { g.line(s.C.slice(0, s.k + 1).map((v, i) => [B.X(i), B.Y(v[j])]), c, 2.5); s.C.slice(0, s.k + 1).forEach((v, i) => g.dot(B.X(i), B.Y(v[j]), c, 5)); }); }
+});
+</script>
+</body>
+</html>

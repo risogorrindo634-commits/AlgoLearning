@@ -1,6 +1,6 @@
 # AlgoLearning
 
-记录算法学习过程的仓库。主线是“如何从历史数据预测用户未来行为”，覆盖时间序列、表格学习、用户行为序列、自监督、世界模型、迁移优化、从预测到决策，以及通用的图神经网络和强化学习，共 108 篇图解。
+记录算法学习过程的仓库。主线是“如何从历史数据预测用户未来行为”，覆盖时间序列、表格学习、用户行为序列、自监督、世界模型、迁移优化、从预测到决策，以及通用的图神经网络和强化学习，共 113 篇图解。
 
 **[打开学习网站](https://risogorrindo634-commits.github.io/AlgoLearning/)**：从算法地图进入每一篇讲解，可以搜索正文、放大图、记录学完的篇目。
 
@@ -13,8 +13,8 @@ flowchart LR
     F0 --> F2["表格学习<br/>10 篇"]
     F0 --> F3["用户行为<br/>24 篇"]
     F0 --> F4["自监督<br/>7 篇"]
-    F4 --> F5["世界模型与<br/>分布目标 4 篇"]
-    F1 & F2 & F3 & F4 & F5 --> F6["优化、漂移<br/>与迁移 11 篇"]
+    F4 --> F5["世界模型与<br/>分布目标 6 篇"]
+    F1 & F2 & F3 & F4 & F5 --> F6["优化、漂移<br/>与迁移 14 篇"]
     F6 --> F7["从预测到决策<br/>7 篇"]
     F0 --> F8["图神经网络<br/>9 篇"]
     F9["强化学习<br/>8 篇"] --> F7
@@ -25,7 +25,7 @@ flowchart LR
 
 ## 怎么学
 
-每篇都有一句话、要解决的问题、图解、讲解、注意事项、谱系位置和自测题。“基础构件”的 9 篇、“时间序列”的 19 篇、“表格学习”的 10 篇、“用户行为”的 24 篇、“自监督”的 7 篇、“世界模型”的 4 篇、“迁移优化”的 11 篇、“从预测到决策”的 7 篇、“图神经网络”的 9 篇和“强化学习”的 8 篇都是长文，包含完整推导、手算例子、可运行的实现、可交互动图和参考资料。每个动图都能拖动参数，观察数据怎样流动、算法怎样运行、关键参数带来什么变化。建议先看图和动图，自己讲一遍，再读推导，最后做自测。
+每篇都有一句话、要解决的问题、图解、讲解、注意事项、谱系位置和自测题。“基础构件”的 9 篇、“时间序列”的 19 篇、“表格学习”的 10 篇、“用户行为”的 24 篇、“自监督”的 7 篇、“世界模型”的 6 篇、“迁移优化”的 14 篇、“从预测到决策”的 7 篇、“图神经网络”的 9 篇和“强化学习”的 8 篇都是长文，包含完整推导、手算例子、可运行的实现、可交互动图和参考资料。每个动图都能拖动参数，观察数据怎样流动、算法怎样运行、关键参数带来什么变化。建议先看图和动图，自己讲一遍，再读推导，最后做自测。
 
 时间有限时，先走这条最短路线：
 
@@ -145,7 +145,9 @@ flowchart LR
 | ☐ | [HL-Gauss：把回归改成分类](docs/algorithms/50-world-models/hl-gauss.md) | 不直接预测一个数，而是预测它落在各个区间的概率，标签用小高斯抹开。 |
 | ☐ | [DreamerV3：在想象中学习](docs/algorithms/50-world-models/dreamerv3.md) | 先学一个能预测世界如何变化的模型，再在模型的“梦境”里训练策略。 |
 | ☐ | [TD-MPC2：不重建观测的世界模型](docs/algorithms/50-world-models/td-mpc2.md) | 只学对决策有用的潜状态，规划时在潜空间里试走几步再行动。 |
+| ☐ | [MuZero：不知道规则，也能在脑子里推演](docs/algorithms/50-world-models/muzero.md) | 不要求模型还原环境的样子，只要求它把奖励、价值和策略猜对。在这样学到的隐状态里做树搜索，再用搜索的结果来教策略。 |
 | ☐ | [LeWorldModel：JEPA 式世界模型](docs/algorithms/50-world-models/leworldmodel.md) | 两个损失就能从像素端到端学会世界模型：预测下一潜状态，加上 SIGReg 防坍塌。 |
+| ☐ | [V-JEPA 2：先看一百万小时视频，再学会动手](docs/algorithms/50-world-models/v-jepa-2.md) | 先只看视频，靠“猜出被遮住部分的特征”学会理解画面。再用很少的带动作的数据，学会“做了这个动作，特征会变成什么”，就能直接规划动作去达到目标。 |
 
 ### 优化、漂移与迁移
 
@@ -153,6 +155,8 @@ flowchart LR
 | :---: | --- | --- |
 | ☐ | [RevIN 与 SAN：先归一化，再还原](docs/algorithms/60-optimization-transfer/revin-san.md) | 把每条序列自己的均值和波动先拿走，让模型只学形状，最后再加回来。 |
 | ☐ | [LP-FT：先训头，再微调全身](docs/algorithms/60-optimization-transfer/lp-ft.md) | 新加的分类头是随机的，先单独把它训好，再解冻主干，避免一开始就把好特征冲坏。 |
+| ☐ | [LoRA：只训练两个瘦矩阵](docs/algorithms/60-optimization-transfer/lora.md) | 把预训练好的大矩阵冻住，旁边加一个“瘦矩阵 × 扁矩阵”的旁路，只训练这条旁路。参数不到原来的 1%，换业务时只换旁路。 |
+| ☐ | [知识蒸馏：让小模型学大模型的犹豫](docs/algorithms/60-optimization-transfer/distillation.md) | 真实标签只说“是哪一类”，大模型的概率还说了“其他几类各有多像”。让小模型去拟合这些概率，比直接学标签学得更多。 |
 | ☐ | [可塑性丧失与 Shrink-and-Perturb](docs/algorithms/60-optimization-transfer/plasticity.md) | 网络训练久了会“学不动”新东西，把权重缩小一点、掺一点新随机数，可以恢复活力。 |
 | ☐ | [Local Redundancy：不用标签测可塑性](docs/algorithms/60-optimization-transfer/local-redundancy.md) | 给模型一批合成数据，看它“一步之内能改变多少”，以此估计还剩多少学习能力。 |
 | ☐ | [DeepHit：预测“什么时候发生”](docs/algorithms/60-optimization-transfer/deephit.md) | 直接输出事件在每个时间格发生的概率，并正确利用“到观察结束还没发生”的样本。 |
@@ -161,6 +165,7 @@ flowchart LR
 | ☐ | [Sample Age：把样本新旧当作输入](docs/algorithms/60-optimization-transfer/sample-age.md) | 训练时告诉模型这条样本有多旧，预测时统一填 0，表示“就按现在来”。 |
 | ☐ | [MMoE 与 PLE：多个任务怎样共用一个模型](docs/algorithms/60-optimization-transfer/multi-task-experts.md) | 让每个任务用自己的门去挑选专家，再给每个任务留一些别人碰不到的专家，既能互相帮助，又不互相拖累。 |
 | ☐ | [ESMM 与 PCGrad：样本空间对不上、梯度打架怎么办](docs/algorithms/60-optimization-transfer/esmm-pcgrad.md) | ESMM 用“点击且转化 = 点击 × 转化”绕开看不到的标签；PCGrad 在两个任务的梯度方向相反时，削掉互相抵消的部分。 |
+| ☐ | [Group DRO 与 Tent：平均分很高，某些人却很差](docs/algorithms/60-optimization-transfer/group-dro-tent.md) | Group DRO 在训练时盯住表现最差的那一组用户。Tent 在上线后没有标签的情况下，用新数据自己的统计量重新对齐，再让预测更确定。 |
 | ☐ | [Muon：让权重矩阵的每个方向都动起来](docs/algorithms/60-optimization-transfer/muon.md) | Adam 逐个参数调整步长，Muon 把整个权重矩阵的更新“拉圆”，让强方向和弱方向走同样远。它在表格网络上的平均名次很好，但并非处处更优。 |
 
 ### 从预测到决策

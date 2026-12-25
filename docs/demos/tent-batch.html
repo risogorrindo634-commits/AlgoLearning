@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>只看一小批人，对齐得准吗</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo;
+Demo.mount({
+  title: "只看一小批人，对齐得准吗", lead: "数据没有任何变化，只是改用每一批自己的均值和方差来归一。每一行是一批，竖线是这一批算出的分界。",
+  legend: [["a", "留存"], ["b", "流失"], ["ink", "这一批算出的分界"]],
+  controls: [{ id: "B", label: "每批人数", min: 2, max: 128, step: 2, value: 16 }, { id: "s", label: "同类用户扎堆到来的程度", min: 0, max: 1, step: .05, value: 0 }], height: 340, hold: 480,
+  frames({ B, s }) { const R = rng(23), K = 12, L = []; let bad = 0, b0 = 0, tot = 0; const F = []; for (let k = 0; k < K; k++) { const main = R.u() < .5 ? 1 : 0, D = [...Array(B)].map(() => { const y = R.u() < s ? main : (R.u() < .5 ? 1 : 0); return [(y ? 1.25 : -1.25) + .7 * R.n(), y]; }), m = D.reduce((a, d) => a + d[0], 0) / B; bad += D.filter(d => (d[0] > m) !== !!d[1]).length; b0 += D.filter(d => (d[0] > 0) !== !!d[1]).length; tot += B; L.push({ D, m }); F.push({ L: L.slice(), hold: k === K - 1 ? 3800 : undefined, say: `第 ${k + 1} 批：均值 ${fmt(m)}，本应是 0。${k === K - 1 ? `总错误率：用本批统计量 <b>${fmt(bad / tot * 100, 0)}%</b>，用训练时的统计量 ${fmt(b0 / tot * 100, 0)}%。${s > .5 ? "同类扎堆时，对齐把整批人从中间切开。" : B < 10 ? "人太少，均值忽左忽右。" : ""}` : ""}` }); } return F; },
+  draw(g, s) { const A = g.axes({ x: 50, y: 16, w: g.W - 70, h: 290, xd: [-3.6, 3.6], yd: [0, 12], xt: [-2, 0, 2], xl: "数值" }); g.line([[A.X(0), 16], [A.X(0), 306]], "soft", 1, [4, 4]); s.L.forEach(({ D, m }, k) => { const y = 28 + k * 24; g.text(`批 ${k + 1}`, 8, y, { size: 11, c: "soft" }); D.forEach(d => Math.abs(d[0]) < 3.6 && g.dot(A.X(d[0]), y, d[1] ? "b" : "a", 3.5, .65)); g.line([[A.X(m), y - 10], [A.X(m), y + 10]], "ink", 3.5); }); }
+});
+</script>
+</body>
+</html>

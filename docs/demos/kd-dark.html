@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>没见过的类别，也能从老师那里学到</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, C = [[-1.1, .8], [1.1, .8], [0, -.75]], cl = ["a", "c", "b"], NM = ["续费", "降级", "离开"];
+const sm = z => { const m = Math.max(...z), e = z.map(v => Math.exp(v - m)), s = e.reduce((a, b) => a + b); return e.map(v => v / s); };
+Demo.mount({
+  title: "没见过的类别，也能从老师那里学到", lead: "学生的训练数据里一个“离开”的用户都没有。底色是学生对每个位置的判断，看它能不能认出“离开”的区域。",
+  legend: NM.map((n, i) => [cl[i], n]),
+  controls: [{ id: "s", label: "用老师的概率", value: true }, { id: "T", label: "温度 T", min: 1, max: 10, step: .5, value: 4 }, { id: "b", label: "给“离开”的偏置加", min: 0, max: 8, step: .5, value: 0 }], height: 370, hold: 260,
+  frames({ s, T, b }) { const R = rng(17), G = (n, ks) => [...Array(n)].map(() => { const k = ks[Math.floor(R.u() * ks.length)]; return [C[k][0] + .5 * R.n(), C[k][1] + .5 * R.n(), k]; }), P = G(150, [0, 1]), E = G(600, [0, 1, 2]), tz = ([x, y]) => C.map(([a, c]) => -((x - a) ** 2 + (y - c) ** 2) / .5), W = [0, 0, 0].map(() => [0, 0, 0]), z = p => W.map((w, k) => w[0] * p[0] + w[1] * p[1] + w[2] + (k === 2 ? b : 0)), F = [], snap = (t, end) => { const pr = p => { const v = z(p); return v.indexOf(Math.max(...v)); }, ac = E.filter(p => p[2] === 2), a = ac.filter(p => pr(p) === 2).length / ac.length, al = E.filter(p => pr(p) === p[2]).length / 600, M = []; for (let i = 0; i < 24; i++) for (let j = 0; j < 18; j++) M.push(pr([-2.4 + i * .2 + .1, -1.8 + j * .2 + .1])); F.push({ M, P, hold: end ? 3800 : undefined, say: `第 ${t} 步：“离开”的用户认出 <b>${fmt(a * 100, 0)}%</b>，全部用户的准确率 ${fmt(al * 100, 0)}%。${end ? (s ? (a < .9 && b < 1 ? "判断的方向已经学到，只是这一类太少见，偏置偏低。把偏置调高再看。" : al < .85 ? "偏置加得太多，别的用户也被当成要离开。" : a >= .9 ? "从来没有见过，却认得出来。" : "") : "真实标签里从未出现，学生不可能知道它。") : ""}` }); }; const q = P.map(p => s ? sm(tz(p).map(v => v / T)) : [0, 1, 2].map(k => +(k === p[2]))), TT = s ? T : 1; for (let t = 0; t <= 400; t++) { if (t % 40 === 0) snap(t, t === 400); const D = W.map(() => [0, 0, 0]); P.forEach((p, i) => { const v = sm(W.map(w => (w[0] * p[0] + w[1] * p[1] + w[2]) / TT)); v.forEach((u, k) => { const e = (u - q[i][k]) * TT / 150; D[k][0] += e * p[0]; D[k][1] += e * p[1]; D[k][2] += e; }); }); W.forEach((w, k) => w.forEach((_, j) => w[j] -= .4 * D[k][j])); } return F; },
+  draw(g, s) { const W = Math.min(g.W - 28, 440), c = W / 24, x0 = (g.W - W) / 2, y0 = 14; s.M.forEach((k, m) => { const i = Math.floor(m / 18), j = m % 18; g.rect(x0 + i * c, y0 + (17 - j) * c, c + .5, c + .5, cl[k], .28); }); const X = x => x0 + (x + 2.4) / 4.8 * W, Y = y => y0 + (1.8 - y) / 3.6 * c * 18; s.P.forEach(p => Math.abs(p[0]) < 2.35 && Math.abs(p[1]) < 1.75 && g.dot(X(p[0]), Y(p[1]), cl[p[2]], 3.5)); g.text("“离开”的用户实际在这一带", X(C[2][0]), Y(C[2][1]), { align: "center", size: 13, bold: true }); }
+});
+</script>
+</body>
+</html>

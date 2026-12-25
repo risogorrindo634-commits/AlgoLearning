@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>哪一组学得最差，就多看哪一组</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, NM = ["活动来，流失", "自然来，留存", "活动来，留存", "自然来，流失"], cl = ["b", "a", "a", "b"];
+Demo.mount({
+  title: "哪一组学得最差，就多看哪一组", lead: "流失的真正原因是横轴（活跃下降），但训练集里流失用户大多来自活动渠道（纵轴）。看分界线怎样移动，四组的权重怎样变化。",
+  legend: [["b", "流失"], ["a", "留存"], ["ink", "模型的分界线"]],
+  controls: [{ id: "h", label: "训练方式", value: "2", options: [["0", "普通训练"], ["1", "各组等权"], ["2", "Group DRO"]] }, { id: "m", label: "少数组占比", min: .02, max: .5, step: .02, value: .06 }, { id: "e", label: "权重更新的速度 η", min: 0, max: 1, step: .05, value: .3 }], height: 390, hold: 170,
+  frames({ h, m, e }) { h = +h; const R = rng(3), N = 300, sz = [(1 - m) / 2, (1 - m) / 2, m / 2, m / 2].map(v => Math.max(3, Math.round(v * N))), mu = [[.75, 1.2], [-.75, -1.2], [-.75, 1.2], [.75, -1.2]], Y = [1, 0, 0, 1], P = sz.map((n, k) => [...Array(n)].map(() => [mu[k][0] + .8 * R.n(), mu[k][1] + .45 * R.n()])), E = mu.map(c => [...Array(400)].map(() => [c[0] + .8 * R.n(), c[1] + .45 * R.n()])); let w = [0, 0, 0], q = [.25, .25, .25, .25]; const F = [], tot = sz.reduce((a, b) => a + b); for (let t = 0; t <= 300; t++) { const L = [], G = P.map((ps, k) => { const g = [0, 0, 0]; let l = 0; ps.forEach(p => { const s = 1 / (1 + Math.exp(-(w[0] * p[0] + w[1] * p[1] + w[2]))), d = s - Y[k]; l -= Math.log(Math.max(1e-9, Y[k] ? s : 1 - s)); g[0] += d * p[0]; g[1] += d * p[1]; g[2] += d; }); L.push(l / ps.length); return g.map(v => v / ps.length); }); if (h === 2) { q = q.map((v, k) => v * Math.exp(e * L[k])); const z = q.reduce((a, b) => a + b); q = q.map(v => v / z); } const W = h === 0 ? sz.map(v => v / tot) : h === 1 ? [.25, .25, .25, .25] : q; if (t % 10 === 0) { const A = E.map((ps, k) => ps.filter(p => (w[0] * p[0] + w[1] * p[1] + w[2] > 0) === !!Y[k]).length / 400), lo = Math.min(...A), av = A.reduce((s, v, k) => s + v * sz[k] / tot, 0); F.push({ P, w: w.slice(), W, A, hold: t === 300 ? 3800 : undefined, say: `第 ${t} 步：按训练集的比例算，平均准确率 ${fmt(av * 100, 0)}%，最差的一组 <b>${fmt(lo * 100, 0)}%</b>。${t === 300 ? (h === 0 ? (lo < .6 ? "平均分很好看，少数组却被牺牲。" : "各组一样多时，普通训练就够了。") : h === 1 ? "各组等权，已经好很多。" : e === 0 ? "η 为 0，权重不动，等同各组等权。" : "权重自动移向最难的组。") : ""}` }); } w = w.map((v, j) => v - .3 * (G.reduce((s, g, k) => s + W[k] * g[j], 0) + (j < 2 ? .02 * v : 0))); } return F; },
+  draw(g, s) { const w = Math.min(g.W * .56, 330), A = g.axes({ x: 34, y: 20, w, h: 300, xd: [-3, 3], yd: [-2.7, 2.7], xt: [], xl: "活跃下降的程度" }); g.text("活动渠道", 40, 34, { size: 11, c: "soft" }); g.text("自然渠道", 40, 308, { size: 11, c: "soft" }); s.P.forEach((ps, k) => ps.forEach(p => Math.abs(p[0]) < 3 && g.dot(A.X(p[0]), A.Y(p[1]), cl[k], k > 1 ? 4.5 : 2.5, k > 1 ? 1 : .5))); const [a, b, c] = s.w; if (Math.hypot(a, b) > .01) { const pts = []; if (Math.abs(b) > Math.abs(a)) for (const x of [-3, 3]) pts.push([x, -(a * x + c) / b]); else for (const y of [-2.7, 2.7]) pts.push([-(b * y + c) / a, y]); const [p, q] = pts, cp = []; for (let i = 0; i <= 60; i++) { const x = p[0] + (q[0] - p[0]) * i / 60, y = p[1] + (q[1] - p[1]) * i / 60; if (Math.abs(x) <= 3 && Math.abs(y) <= 2.7) cp.push([A.X(x), A.Y(y)]); } if (cp.length > 1) g.line(cp, "ink", 3); } const x0 = 34 + w + 24, bw = g.W - x0 - 16; NM.forEach((n, k) => { const y = 40 + k * 76; g.text(n, x0, y - 10, { size: 12, bold: k > 1 }); g.rect(x0, y, bw * s.W[k], 14, "ink", .75, 2); g.text(`权重 ${fmt(s.W[k])}`, x0, y + 24, { size: 11, c: "soft" }); g.rect(x0, y + 34, bw, 10, "shade", 1, 2); g.rect(x0, y + 34, bw * s.A[k], 10, cl[k], .8, 2); g.text(`${fmt(s.A[k] * 100, 0)}%`, x0 + bw, y + 24, { size: 11, align: "right" }); }); }
+});
+</script>
+</body>
+</html>

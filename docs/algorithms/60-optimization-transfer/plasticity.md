@@ -287,4 +287,4 @@ Lyle 等人还指出一种容易忽略的来源：**回归目标的均值很大*
 
 ---
 
-上一篇：[LP-FT](lp-ft.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[Local Redundancy](local-redundancy.md)
+上一篇：[知识蒸馏](distillation.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[Local Redundancy](local-redundancy.md)

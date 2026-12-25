@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一步准，不等于连走十步也准</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, T = 12;
+Demo.mount({
+  title: "一步准，不等于连走十步也准", lead: "同一个物体的真实轨迹与模型推演。蓝点每一步都从真实位置出发，橙线从头到尾只看自己的预测。",
+  legend: [["ink", "真实"], ["a", "每步看真实位置"], ["b", "只看自己的预测"]],
+  controls: [{ id: "e", label: "单步的偏差", min: 0, max: .1, step: .005, value: .03 }, { id: "c", label: "训练时练过连续推演", value: false }], height: 340, hold: 500,
+  frames({ e, c }) { const R = rng(8), f = ([x, y]) => { const a = .42, r = 1.0; return [r * (x * Math.cos(a) - y * Math.sin(a)), r * (x * Math.sin(a) + y * Math.cos(a))]; }, P = [[1, 0]], bx = [e, .6 * e], m = p => { const q = f(p), k = c ? Math.hypot(...p) || 1 : 1, u = [q[0] + bx[0] + e * .5 * q[0], q[1] + bx[1] + e * .5 * q[1]]; return c ? [u[0] - .75 * (k - 1) * q[0] - .5 * e * q[0] - .6 * bx[0], u[1] - .75 * (k - 1) * q[1] - .5 * e * q[1] - .6 * bx[1]] : u; }; for (let t = 0; t < T; t++) P.push(f(P[t])); const A = [P[0]], B = [P[0]]; for (let t = 0; t < T; t++) { A.push(m(P[t])); B.push(m(B[t])); } const d = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]); return P.slice(1).map((_, i) => ({ P, A, B, t: i + 1, eA: P.map((p, k) => d(p, A[k])), eB: P.map((p, k) => d(p, B[k])), hold: i === T - 1 ? 3800 : undefined, say: `第 ${i + 1} 步：每步都看真实位置，误差 ${fmt(d(P[i + 1], A[i + 1]), 3)}；连续推演，误差 ${fmt(d(P[i + 1], B[i + 1]), 3)}，到目前最大 <b>${fmt(Math.max(...P.slice(0, i + 2).map((p, k) => d(p, B[k]))), 3)}</b>。${i === T - 1 ? (c ? "练过连续推演的模型学会把偏差拉回来，累积慢得多。" : "单步看起来很准，连续推演的误差却大得多。") : ""}` })); },
+  draw(g, s) { const h = 280, w = Math.min(h, g.W * .5), X = v => 24 + (v + 1.6) / 3.2 * w, Y = v => 20 + (1.6 - v) / 3.2 * h, L = (Q, c, k, d) => { g.line(Q.slice(0, s.t + 1).map(p => [X(p[0]), Y(p[1])]), c, k, d); g.dot(X(Q[s.t][0]), Y(Q[s.t][1]), c, 6); }; L(s.P, "ink", 2.5); s.A.slice(1, s.t + 1).forEach(p => g.dot(X(p[0]), Y(p[1]), "a", 4, .7)); L(s.B, "b", 2.5, [5, 4]); const x0 = w + 70, mx = Math.max(.1, ...s.eB) * 1.1, A = g.axes({ x: x0, y: 34, w: g.W - x0 - 16, h: 240, xd: [0, T], yd: [0, mx], xt: [0, 4, 8], yt: [+(mx / 2).toPrecision(1)], title: "误差", xl: "步" }); g.line(s.eA.slice(0, s.t + 1).map((v, t) => [A.X(t), A.Y(v)]), "a", 2.5); g.line(s.eB.slice(0, s.t + 1).map((v, t) => [A.X(t), A.Y(v)]), "b", 2.5); }
+});
+</script>
+</body>
+</html>

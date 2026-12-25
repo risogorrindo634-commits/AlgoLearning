@@ -240,4 +240,4 @@ for name, o in {"只训头": dict(how="lp"), "全量微调": dict(how="ft"), "�
 
 ---
 
-上一篇：[RevIN 与 SAN](revin-san.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[可塑性丧失与 Shrink-and-Perturb](plasticity.md)
+上一篇：[RevIN 与 SAN](revin-san.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[LoRA](lora.md)

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>价值从终点往回蔓延</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, H = 6, W = 9, D = [[-1, 0], [0, 1], [1, 0], [0, -1]], wall = new Set(["1,2", "2,2", "3,2", "4,5", "3,5", "2,5", "0,5"]), goal = "0,8", pit = "3,8";
+Demo.mount({
+  title: "价值从终点往回蔓延", lead: "右上角绿格得 +10，右侧橙格得 −10，每走一步扣一点分。数字是当前估计的价值，箭头是按这个价值选的动作。",
+  legend: [["a", "价值为正"], ["b", "价值为负"], ["c", "终点"]], hold: 450,
+  controls: [{ id: "g", label: "折扣 γ", min: .5, max: 1, step: .05, value: .95 }, { id: "sl", label: "走偏的概率", min: 0, max: .6, step: .1, value: .2 }, { id: "c", label: "每步扣分", min: 0, max: 3, step: .25, value: .25 }], height: w => Math.min(56, (w - 10) / W) * H + 44,
+  frames({ g, sl, c }) {
+    const S = []; for (let i = 0; i < H; i++) for (let j = 0; j < W; j++) if (!wall.has(i + "," + j)) S.push([i, j]); const id = new Map(S.map((s, k) => [s.join(), k])), mv = (s, d) => id.get([s[0] + D[d][0], s[1] + D[d][1]].join()) ?? id.get(s.join()), T = s => s.join() === goal ? 10 : s.join() === pit ? -10 : null, q = (V, s, a) => -c + g * ((1 - sl) * V[mv(s, a)] + sl / 2 * (V[mv(s, (a + 1) % 4)] + V[mv(s, (a + 3) % 4)])), pol = V => S.map(s => T(s) !== null ? -1 : [0, 1, 2, 3].reduce((b, a) => q(V, s, a) > q(V, s, b) + 1e-9 ? a : b, 0)); let V = S.map(s => T(s) ?? 0); const out = [{ S, V, A: pol(V), say: "第 0 轮：除终点外都是 0，还不知道该往哪走。" }];
+    for (let k = 1; k <= 60; k++) { const N = S.map((s, i) => T(s) ?? Math.max(...[0, 1, 2, 3].map(a => q(V, s, a)))), d = Math.max(...N.map((v, i) => Math.abs(v - V[i]))); V = N; const A = pol(V), ch = A.filter((a, i) => a !== out.at(-1).A[i]).length, end = d < .01 || k === 60; out.push({ S, V, A, say: `第 ${k} 轮：最大变化 <b>${fmt(d)}</b>，有 ${ch} 格换了动作。${end ? `左下角的价值是 ${fmt(V[id.get("5,0")])}。${out.length > 8 ? "策略往往比数值先稳定下来。" : ""}${[["2,8", 2], ["3,7", 1], ["4,8", 0]].some(([k, a]) => id.has(k) && A[id.get(k)] === a) ? "每步扣得太多，橙格旁边的格子宁可跳进去，早点结束。" : ""}` : k === 1 ? "只有终点旁边的格子知道好坏。" : ""}`, hold: end ? 3500 : 450 }); if (end) break; } return out;
+  },
+  draw(g, s) { const c = Math.min(56, (g.W - 10) / W), x0 = (g.W - c * W) / 2; for (const w of wall) { const [i, j] = w.split(",").map(Number); g.rect(x0 + j * c, 8 + i * c, c - 2, c - 2, "soft", .55, 4); } s.S.forEach(([i, j], k) => { const v = s.V[k], x = x0 + j * c, y = 8 + i * c, t = s.A[k] < 0; g.rect(x, y, c - 2, c - 2, "shade", 1, 4); g.rect(x, y, c - 2, c - 2, t ? v > 0 ? "c" : "b" : v >= 0 ? "a" : "b", t ? .8 : Math.min(.65, Math.abs(v) / 14), 4); g.text(fmt(v, 1), x + c / 2 - 1, y + c * (t ? .5 : .3), { align: "center", size: c < 40 ? 9 : 11 }); if (!t) { const [a, b] = D[s.A[k]], r = c * .15, X = x + c / 2 - 1, Y = y + c * .68; g.arrow(X - b * r, Y - a * r, X + b * r, Y + a * r, "ink", 1.5); } }); }
+});
+</script>
+</body>
+</html>

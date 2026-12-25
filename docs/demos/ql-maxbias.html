@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>挑最大的，往往挑到运气最好的</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo;
+Demo.mount({
+  title: "挑最大的，往往挑到运气最好的", lead: "所有动作的真实价值都是 0。每个动作试几次求平均，再取最大值当作“这个状态的价值”，重复 1000 次。",
+  legend: [["b", "一组估计：选与评都用它"], ["a", "两组估计：一组选，另一组评"], ["c", "真实值 0"]], hold: 900, controls: [{ id: "n", label: "每个动作试几次", min: 1, max: 50, step: 1, value: 10 }], height: 320,
+  frames({ n }) { const r = rng(2), sd = 1 / Math.sqrt(n), A = [], B = []; return [1, 2, 4, 8, 16, 32, 64].map((K, j) => { const X = [], Y = []; for (let t = 0; t < 1000; t++) { let b = -9, i = 0, y = []; for (let k = 0; k < K; k++) { const v = sd * r.n(); if (v > b) { b = v; i = k; } y.push(sd * r.n()); } X.push(b); Y.push(y[i]); } const m = q => q.reduce((a, c) => a + c) / 1000; A.push([K, m(X)]); B.push([K, m(Y)]); return { X, Y, A: A.slice(), B: B.slice(), sd, K, say: `${K} 个动作：一组估计平均得到 <b>${fmt(m(X))}</b>，两组估计得到 <b>${fmt(m(Y))}</b>，真实值是 0。${K === 64 ? "动作越多、数据越少，高估越严重。选和评用不同的数据，偏差就消失。" : ""}`, hold: K === 64 ? 3500 : 900 }; }); },
+  draw(g, s) { const L = 4 * s.sd, b = 41, hist = q => { const c = Array(b).fill(0); q.forEach(v => c[Math.max(0, Math.min(b - 1, Math.floor((v + L) / 2 / L * b)))]++); return c; }, h1 = hist(s.X), h2 = hist(s.Y), mx = Math.max(...h1, ...h2), A = g.axes({ x: 16, y: 26, w: g.W - 32, h: 130, xd: [-L, L], yd: [0, 1], xt: [0], title: `${s.K} 个动作时，1000 次估计的分布` }), w = (g.W - 32) / b; h2.forEach((c, i) => c && g.rect(16 + i * w, A.Y(c / mx), w - 1, c / mx * 130, "a", .5, 2)); h1.forEach((c, i) => c && g.rect(16 + i * w, A.Y(c / mx), w - 1, c / mx * 130, "b", .6, 2)); g.line([[A.X(0), 26], [A.X(0), 156]], "c", 2.5); const top = 2.6 * s.sd, B = g.axes({ x: 44, y: 206, w: g.W - 62, h: 80, xd: [0, 6], yd: [-.2 * top, top], yt: [0, +(top / 1.3).toPrecision(1)], title: "平均估计值（横轴：动作数）" }); [1, 2, 4, 8, 16, 32, 64].forEach((k, i) => g.text(String(k), B.X(i), 298, { size: 11, align: "center", c: "soft" })); for (const [q, c] of [[s.B, "a"], [s.A, "b"]]) { g.line(q.map(([, v], i) => [B.X(i), B.Y(v)]).concat(q.length < 2 ? [[B.X(0), B.Y(q[0][1])]] : []), c, 2.5); q.forEach(([, v], i) => g.dot(B.X(i), B.Y(v), c, 4)); } }
+});
+</script>
+</body>
+</html>

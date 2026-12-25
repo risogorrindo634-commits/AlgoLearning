@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>走几步再更新</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, N = 19, tr = [...Array(N)].map((_, i) => (2 * (i + 1) - N - 1) / (N + 1));
+Demo.mount({
+  title: "走几步再更新", lead: "19 个格子随机左右走，走出右端得 1，走出左端得 −1。灰线是真实价值。上图是单次训练的估计，下图是多次重复的平均误差。",
+  legend: [["soft", "真实价值"], ["a", "估计的价值"], ["b", "平均误差"]], hold: 600, controls: [{ id: "n", label: "步数 n", value: "4", options: [["1", "1（时序差分）"], ["2", "2"], ["4", "4"], ["8", "8"], ["16", "16"], ["9999", "走到底（蒙特卡洛）"]] }, { id: "a", label: "学习率 α", min: .05, max: 1, step: .05, value: .4 }], height: 340,
+  frames({ n, a }) { n = +n; const RUN = 60, V = [...Array(RUN)].map(() => new Float64Array(N + 2)), r = rng(3), err = [], out = [], snap = k => { const e = V.reduce((s, v) => s + Math.sqrt(tr.reduce((t, x, i) => t + (v[i + 1] - x) ** 2, 0) / N), 0) / RUN; err.push(e); out.push({ v: [...V[0]].slice(1, -1), err: err.slice(), k, say: k ? `第 ${k} 局后，平均误差 <b>${fmt(e)}</b>。${k === 1 && n === 1 ? "一步更新时，第一局只有最靠边的一格学到了东西。" : k === 1 && n > 99 ? "走到底再更新，这一局经过的所有格子都朝同一个结果移动，方差很大。" : k === 10 ? n === 2 || n === 4 ? "中等的 n 兼顾了传播速度和方差。" : "换几个 n 比较第 10 局的误差。" : ""}` : `所有估计从 0 开始，误差 ${fmt(e)}。`, hold: k === 10 ? 3000 : 600 }); }; snap(0); for (let k = 1; k <= 10; k++) { V.forEach(v => { const S = [N + 1 >> 1]; while (S.at(-1) > 0 && S.at(-1) <= N) S.push(S.at(-1) + (r.u() < .5 ? 1 : -1)); const T = S.length - 1, R = S[T] > N ? 1 : -1; for (let t = 0; t < T; t++) v[S[t]] += a * ((t + n >= T ? R : v[S[t + n]]) - v[S[t]]); }); snap(k); } return out; },
+  draw(g, s, p, t) { const A = g.axes({ x: 36, y: 26, w: g.W - 52, h: 160, xd: [0, N - 1], yd: [-1.1, 1.1], yt: [-1, 0, 1], title: "每个格子的价值" }); g.line(tr.map((v, i) => [A.X(i), A.Y(v)]), "soft", 2); const v = s.v.map((x, i) => Demo.lerp(p.v[i], x, t)); g.line(v.map((x, i) => [A.X(i), A.Y(Math.max(-1.1, Math.min(1.1, x)))]), "a", 2); v.forEach((x, i) => g.dot(A.X(i), A.Y(Math.max(-1.1, Math.min(1.1, x))), "a", 4)); const B = g.axes({ x: 36, y: 232, w: g.W - 52, h: 76, xd: [0, 10], yd: [0, .8], xt: [0, 2, 4, 6, 8, 10], yt: [0, .5], title: "平均误差（横轴：局数，60 次重复）" }); g.line(s.err.map((e, i) => [B.X(i), B.Y(Math.min(.8, e))]), "b", 2.5); g.dot(B.X(s.k), B.Y(Math.min(.8, s.err.at(-1))), "b", 5); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>混进无关的边</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="graphs.js"></script>
+<script>
+const { fmt, rng } = Demo;
+Demo.mount({
+  title: "混进无关的边时，注意力有没有用", lead: "每个点有 6 个同类邻居，另外混入若干条随机边。平均聚合对所有邻居一视同仁；注意力按“和我像不像”加权。",
+  legend: [["b", "平均聚合"], ["c", "注意力聚合"], ["soft", "不看图"]], hold: 700,
+  controls: [{ id: "s", label: "打分的陡峭程度", min: 0, max: 4, step: .25, value: 1.5 }, { id: "z", label: "特征噪声", min: .5, max: 3, step: .25, value: 1.25 }], height: 330,
+  frames({ s, z }) {
+    const r = rng(5), n = 500, D = 6, A = [], B = [], X = [...Array(n)].map((_, i) => [...Array(D)].map((_, k) => (i % 2 ? 1 : -1) * .5 + z * r.n())), ok = v => v / n, sc = H => ok(H.reduce((t, h, i) => t + ((h > 0) === !!(i % 2)), 0)), own = sc(X.map(x => x.reduce((a, b) => a + b))), out = [];
+    const T = X.map((_, i) => [...Array(6)].map(() => { let j; do j = r.u() * n | 0; while (j % 2 !== i % 2); return j; })), Z = X.map(() => [...Array(30)].map(() => r.u() * n | 0)); for (const m of [0, 3, 6, 10, 15, 20, 30]) { const ha = [], hb = []; X.forEach((x, i) => { const N = [i, ...T[i], ...Z[i].slice(0, m)], S = N.map(j => X[j].reduce((a, b) => a + b)), me = x.reduce((a, b) => a + b), e = N.map((j) => Math.exp(s * x.reduce((a, v, k) => a + v * X[j][k], 0) / D / z / z * 2)), t = e.reduce((a, b) => a + b); ha.push(S.reduce((a, b) => a + b)); hb.push(S.reduce((a, v, k) => a + v * e[k] / t, 0)); }); A.push([m, sc(ha)]); B.push([m, sc(hb)]); out.push({ A: A.slice(), B: B.slice(), own, say: `混入 <b>${m}</b> 条随机边：平均聚合 <b>${fmt(sc(ha) * 100, 0)}%</b>，注意力 <b>${fmt(sc(hb) * 100, 0)}%</b>，不看图 ${fmt(own * 100, 0)}%。${m === 30 ? s < .01 ? "陡峭程度为 0，两者完全相同。" : sc(hb) > sc(ha) + .02 ? "注意力掉得更慢。" : "注意力没有帮上忙：特征太吵时，“像不像”本身就判断不准，权重会偏向噪声恰好相似的邻居。" : ""}` }); } return out;
+  },
+  draw(g, s) { const A = g.axes({ x: 44, y: 28, w: g.W - 64, h: 250, xd: [0, 30], yd: [.45, 1.02], xt: [0, 3, 6, 10, 15, 20, 30], yt: [.5, .6, .7, .8, .9, 1], title: "分类准确率" }); g.text("混入的随机边数", g.W - 20, 308, { size: 12, align: "right", c: "soft" }); g.line([[A.X(0), A.Y(s.own)], [A.X(30), A.Y(s.own)]], "soft", 1.5, [5, 5]); for (const [k, c] of [["A", "b"], ["B", "c"]]) { g.line(s[k].map(([x, y]) => [A.X(x), A.Y(y)]).concat(s[k].length < 2 ? [[A.X(0), A.Y(s[k][0][1])]] : []), c, 2.5); s[k].forEach(([x, y]) => g.dot(A.X(x), A.Y(y), c, 4)); } }
+});
+</script>
+</body>
+</html>

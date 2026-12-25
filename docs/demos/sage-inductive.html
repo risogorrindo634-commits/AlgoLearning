@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>新用户来了怎么办</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="graphs.js"></script>
+<script>
+const { fmt } = Demo, P = [[.1, .2], [.08, .75], [.35, .45], [.62, .2], [.65, .8], [.93, .5]], E = [[0, 1], [0, 2], [1, 2], [2, 3], [3, 4], [2, 4]], X = [[1, .2], [.9, .1], [.6, .4], [.1, 1], [.2, .8], [.15, .9]], W = [[.7, -.2], [.1, .8]], U = [[.5, .1], [0, .5]];
+const app = (M, x) => M.map(r => r[0] * x[0] + r[1] * x[1]);
+Demo.mount({
+  title: "查表与函数：新用户来了怎么办", lead: "5 个老用户训练完毕，第 6 个用户刚注册，连着 4 号和 5 号。左边的两根小柱是输入特征，圆圈下的数字是算出的表示。",
+  legend: [["a", "输入特征 1"], ["b", "输入特征 2"], ["c", "新用户与它的边"]], hold: 1500,
+  controls: [{ id: "m", label: "方法", value: "sage", options: [["sage", "GraphSAGE：学一个函数"], ["table", "DeepWalk：每人一行向量"]] }, { id: "e", label: "新用户的边数", min: 0, max: 2, step: 1, value: 2 }], height: 320,
+  frames({ m, e }) {
+    const L = Graphs.adj(6, [...E, ...[[3, 5], [4, 5]].slice(0, e)]), Z = X.map((x, v) => { const N = L[v], a = N.length ? [0, 1].map(k => N.reduce((s, u) => s + X[u][k], 0) / N.length) : [0, 0], p = app(W, x), q = app(U, a); return p.map((v, i) => Math.max(0, v + q[i])); }), base = { e, Z, m }; if (m === "table") return [{ ...base, st: 0, say: "训练好的是一张 5 行的表，每个老用户一行。" }, { ...base, st: 1, say: "第 6 个用户到来。表里没有他，<b>没有向量可用</b>。" }, { ...base, st: 2, say: "只能把他加进图里，重新随机游走、重新训练这一行。每天都有新用户时，这一步要天天做。", hold: 3000 }];
+    const a = e ? [0, 1].map(k => (e > 1 ? (X[3][k] + X[4][k]) / 2 : X[3][k])) : [0, 0]; return [{ ...base, st: 0, say: "训练好的是两个矩阵 W 和 U，与用户数量无关。" }, { ...base, st: 1, say: `第 6 个用户到来，有自己的特征 (${X[5].join(", ")})${e ? `，连着 ${e} 个老用户` : "，但还没有任何边"}。` }, { ...base, st: 2, say: e ? `取邻居特征的平均 (${a.map(v => fmt(v)).join(", ")})。` : "没有邻居，这一项填 0。" }, { ...base, st: 3, say: `直接套公式 ReLU(W·自己 + U·邻居平均) = <b>(${Z[5].map(v => fmt(v)).join(", ")})</b>。${e ? "和 4、5 号的表示接近，不用重新训练。" : "没有边时只能依靠自身特征，冷启动靠的是这一项。"}`, hold: 3000 }];
+  },
+  draw(g, s) {
+    const Q = Graphs.place(P, 46, 40, g.W - 100, 200), New = [[3, 5], [4, 5]].slice(0, s.e); Graphs.edges(g, Q, E, "line", 2); if (s.st) New.forEach(([i, j]) => s.st === 2 && s.m === "sage" ? Graphs.link(g, Q[i], Q[j], "c", 3, 20) : g.line([Q[i], Q[j]], "c", 2.5, [5, 4]));
+    Q.forEach((q, i) => { if (i === 5 && !s.st) return; Graphs.node(g, q, { r: 17, label: i + 1, ring: i === 5 ? "c" : "" }); g.rect(q[0] - 38, q[1] + 14, 6, -X[i][0] * 28, "a", 1, 1); g.rect(q[0] - 30, q[1] + 14, 6, -X[i][1] * 28, "b", 1, 1); const known = i < 5 || s.m === "sage" && s.st === 3; g.text(known ? s.Z[i].map(v => fmt(v)).join(", ") : i === 5 ? "？" : "", q[0], q[1] + 32, { align: "center", size: 11, c: known ? "ink" : "b", bold: i === 5 }); }); g.text(s.m === "sage" ? "学到的参数：W 和 U，共 8 个数" : "学到的参数：5 行 × 2 列", 12, 300, { c: "soft", size: 12 });
+  }
+});
+</script>
+</body>
+</html>

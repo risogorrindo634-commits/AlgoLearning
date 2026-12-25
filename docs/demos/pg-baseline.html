@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>基线怎样降低方差</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, R0 = [10, 11, 12], NM = ["动作一", "动作二", "动作三"], soft = z => { const m = Math.max(...z), e = z.map(v => Math.exp(v - m)), t = e.reduce((a, b) => a + b); return e.map(v => v / t); };
+Demo.mount({
+  title: "减去基线，方向不变，抖动变小", lead: "三个动作的平均奖励是 10、11、12，奖励带噪声。每步抽一个动作，按“奖励 − 基线”推高或压低它的概率。同时画 12 次独立训练。",
+  legend: [["a", "选中最好动作的概率（12 次训练）"], ["ink", "平均"], ["c", "本步抽中的动作"]], hold: 400,
+  controls: [{ id: "b", label: "基线", value: "none", options: [["none", "不减"], ["mean", "减平均奖励"], ["bad", "减 20（选错）"]] }, { id: "lr", label: "学习率", min: .02, max: .5, step: .02, value: .1 }], height: 350,
+  frames({ b, lr }) { const r = rng(3), Z = [...Array(12)].map(() => [0, 0, 0]), av = Array(12).fill(0), C = Z.map(() => [1 / 3]), out = []; let last = null; for (let t = 0; t <= 300; t++) { if (t) Z.forEach((z, k) => { const p = soft(z), u = r.u(), a = u < p[0] ? 0 : u < p[0] + p[1] ? 1 : 2, R = R0[a] + r.n(), B = b === "none" ? 0 : b === "bad" ? 20 : t === 1 ? R : av[k]; av[k] += (R - av[k]) * Math.max(.05, 1 / t); z.forEach((_, i) => z[i] += lr * (R - B) * (+(i === a) - p[i])); if (!k) last = [a, R, B]; C[k].push(soft(z)[2]); }); if (t < 6 || t % 15 === 0) { const e = C.map(c => c.at(-1)), m = e.reduce((x, y) => x + y) / 12, bad = e.filter(v => v < .1).length; out.push({ p: soft(Z[0]), last, C: C.map(c => c.slice()), t, say: t ? `第 ${t} 步，第一次训练抽中${NM[last[0]]}，奖励 ${fmt(last[1], 1)}，减基线后是 <b>${fmt(last[1] - last[2], 1)}</b>，概率被${last[1] > last[2] ? "推高" : "压低"}。12 次训练平均有 <b>${fmt(m * 100, 0)}%</b> 选对。${t === 300 ? bad ? `其中 ${bad} 次几乎不再选最好的动作：早早锁定了别的动作。` : "全部朝正确的动作移动。" : t < 4 && b === "none" ? "奖励全是正数，抽到什么就推高什么。" : ""}` : "三个动作概率相同。", hold: t === 300 ? 3500 : t < 6 ? 1300 : 300 }); } } return out; },
+  draw(g, s) { const w = Math.min(90, (g.W - 40) / 3.6); NM.forEach((n, i) => { const x = g.W / 2 + (i - 1) * w * 1.25 - w / 2; g.rect(x, 20, w, 90, "shade", 1, 6); g.rect(x, 110 - s.p[i] * 90, w, s.p[i] * 90, s.last && s.last[0] === i ? "c" : "a", .8, 6); g.text(fmt(s.p[i] * 100, 0) + "%", x + w / 2, 64, { align: "center", bold: true }); g.text(`${n}（${R0[i]}）`, x + w / 2, 126, { align: "center", size: 11, c: "soft" }); }); const A = g.axes({ x: 40, y: 172, w: g.W - 56, h: 140, xd: [0, 300], yd: [0, 1.02], xt: [0, 100, 200, 300], yt: [0, .5, 1], title: "选中最好动作的概率（横轴：步数）" }); if (s.t) { s.C.forEach(c => g.line(c.map((v, i) => [A.X(i), A.Y(v)]), "a", 1.2, [], .45)); g.line(s.C[0].map((_, i) => [A.X(i), A.Y(s.C.reduce((q, c) => q + c[i], 0) / 12)]), "ink", 2.5); } }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>没见过的方向，不确定性最大</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo;
+Demo.mount({
+  title: "没见过的方向，不确定性最大", lead: "每个用户用两维特征表示（方向）。蓝色轮廓到圆心的距离是对该方向用户的不确定性。见过哪类用户，哪个方向就缩进去。",
+  legend: [["a", "不确定性的大小"], ["b", "已经见过的用户"], ["c", "新用户"]], hold: 900, controls: [{ id: "f", label: "已有用户的分散程度", min: 0, max: 1.6, step: .1, value: .2 }, { id: "d", label: "新用户的方向（度）", min: 0, max: 180, step: 10, value: 110 }, { id: "a", label: "α", min: 0, max: 2, step: .1, value: 1 }], height: w => Math.min(300, w - 40) + 24,
+  frames({ f, d, a }) { const r = rng(5), th = d * Math.PI / 180, x = [Math.cos(th), Math.sin(th)], A = [[1, 0], [0, 1]], b = [0, 0], S = [], tr = [.8, .3], out = []; const inv = () => { const D = A[0][0] * A[1][1] - A[0][1] ** 2; return [[A[1][1] / D, -A[0][1] / D], [-A[0][1] / D, A[0][0] / D]]; }, w = v => { const I = inv(); return Math.sqrt(v[0] * (I[0][0] * v[0] + I[0][1] * v[1]) + v[1] * (I[1][0] * v[0] + I[1][1] * v[1])); }; for (let k = 0; k <= 40; k++) { if (k) { const t = .4 + f * r.n(), z = [Math.cos(t), Math.sin(t)], y = tr[0] * z[0] + tr[1] * z[1] + .2 * r.n(); S.push(z); for (let i = 0; i < 2; i++) { b[i] += y * z[i]; for (let j = 0; j < 2; j++) A[i][j] += z[i] * z[j]; } } if ([0, 1, 2, 4, 8, 16, 40].includes(k)) { const I = inv(), h = I.map(q => q[0] * b[0] + q[1] * b[1]), mu = h[0] * x[0] + h[1] * x[1], u = w(x); out.push({ S: S.slice(), R: [...Array(73)].map((_, i) => { const t = i * Math.PI / 36; return [t, w([Math.cos(t), Math.sin(t)])]; }), th, u, say: `见过 ${k} 个用户：对新用户的预测是 ${fmt(mu)}（真值 ${fmt(tr[0] * x[0] + tr[1] * x[1])}），不确定性 <b>${fmt(u)}</b>，LinUCB 得分 = ${fmt(mu)} + ${a}×${fmt(u)} = <b>${fmt(mu + a * u)}</b>。${k === 40 ? u > .4 ? "看了 40 个人，仍然对这类用户没把握，因为他们都朝着别的方向。" : "这个方向已经见得够多，得分基本等于预测值。" : ""}`, hold: k === 40 ? 3500 : 900 }); } } return out; },
+  draw(g, s) { const R = Math.min(300, g.W - 40) / 2 - 8, cx = g.W / 2, cy = R + 14, q = (t, r) => [cx + r * R * Math.cos(t), cy - r * R * Math.sin(t)]; [.5, 1].forEach(v => g.box(cx - v * R, cy - v * R, 2 * v * R, 2 * v * R, "line", 1, v * R)); const x = g.x; x.save(); x.fillStyle = g.color("a"); x.globalAlpha = .25; x.beginPath(); s.R.forEach(([t, r], i) => { const p = q(t, r); i ? x.lineTo(...p) : x.moveTo(...p); }); x.fill(); x.restore(); g.line(s.R.map(([t, r]) => q(t, r)), "a", 2.5); s.S.forEach(z => g.dot(cx + z[0] * R, cy - z[1] * R, "b", 4, .7)); g.line([[cx, cy], q(s.th, 1)], "c", 1.5, [4, 4]); g.line([[cx, cy], q(s.th, s.u)], "c", 5); g.dot(...q(s.th, 1), "c", 7); }
+});
+</script>
+</body>
+</html>

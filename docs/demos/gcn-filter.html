@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>传播就是低通滤波</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="graphs.js"></script>
+<script>
+const { fmt, rng } = Demo, N = 24, pi = Math.PI, R = rng(5), noise = [...Array(N)].map(() => R.n());
+Demo.mount({
+  title: "图上的低通滤波", lead: "24 个点围成一圈，每个点有一个值。上图是信号，下图是每个频率被放大或缩小多少：左端是整圈缓慢起伏，右端是相邻两点反号。",
+  legend: [["b", "传播前"], ["a", "传播后"], ["c", "频率响应"]], hold: 700,
+  controls: [{ id: "z", label: "噪声", min: 0, max: 1.5, step: .1, value: .8 }, { id: "loop", label: "加自环", value: true }], height: 340,
+  frames({ z, loop }) {
+    const base = [...Array(N)].map((_, i) => Math.cos(2 * pi * i / N)), X = base.map((b, i) => b + z * noise[i]), out = []; let H = X;
+    const resp = w => loop ? (1 + 2 * Math.cos(w)) / 3 : Math.cos(w), err = H => Math.sqrt(H.reduce((s, h, i) => s + (h - base[i]) ** 2, 0) / N);
+    for (let k = 0; k <= 12; k++) { const e = err(H); out.push({ X, H, k, base, r: [...Array(61)].map((_, i) => resp(i / 60 * pi) ** k), say: k ? `传播 <b>${k}</b> 次：离干净信号的误差 <b>${fmt(e)}</b>（传播前 ${fmt(err(X))}）。${k === 1 ? loop ? "高频噪声先被压掉。" : "没有自环时，最右端的响应是 −1：相邻反号的噪声不衰减，只是每次翻转。" : k > 7 && e > out.at(-1).e ? "干净信号自己也开始衰减，再传就是过平滑。" : ""}` : "橙色是带噪声的信号，灰线是干净的信号。点播放，逐次与邻居平均。", e }); H = H.map((h, i) => { const s = H[(i + 1) % N] + H[(i + N - 1) % N]; return loop ? (h + s) / 3 : s / 2; }); }
+    return out;
+  },
+  draw(g, s, p, t) {
+    const A = g.axes({ x: 36, y: 26, w: g.W - 52, h: 130, xd: [0, N - 1], yd: [-2.6, 2.6], xt: [0, 6, 12, 18, 23], yt: [-2, 0, 2], title: "每个点的值" }); g.line(s.base.map((v, i) => [A.X(i), A.Y(v)]), "soft", 1.5, [4, 4]); s.X.forEach((v, i) => g.dot(A.X(i), A.Y(v), "b", 3.5, .7)); g.line(s.H.map((v, i) => [A.X(i), A.Y(Demo.lerp(p.H[i], v, t))]), "a", 2.5);
+    const B = g.axes({ x: 36, y: 208, w: g.W - 52, h: 96, xd: [0, 60], yd: [-1.05, 1.05], yt: [-1, 0, 1], title: `传播 ${s.k} 次的频率响应`, xl: "频率：慢 → 快" }); g.line(s.r.map((v, i) => [B.X(i), B.Y(v)]), "c", 2.5);
+  }
+});
+</script>
+</body>
+</html>

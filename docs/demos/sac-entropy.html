@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>温度决定策略有多“散”</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, N = 121, X = [...Array(N)].map((_, i) => -1 + i / 60), Q = x => 1.0 * Math.exp(-((x + .55) ** 2) / .02) + .92 * Math.exp(-((x - .5) ** 2) / .06), Qv = X.map(Q);
+Demo.mount({
+  title: "温度决定策略有多“散”", lead: "上图是一维动作的 Q 值，有两座高度接近的峰。下图是最大熵策略 π ∝ exp(Q/α)，它不只选最高点，而是按价值高低分配概率。",
+  legend: [["b", "Q 值"], ["a", "最大熵策略"], ["c", "确定性策略"]], hold: 900, controls: [{ id: "h", label: "右峰降低", min: 0, max: .5, step: .05, value: 0 }], height: 340,
+  frames({ h }) { const q = X.map((x, i) => Qv[i] - (x > 0 ? h * Math.exp(-((x - .5) ** 2) / .06) : 0)); return [2, 1, .5, .2, .1, .05, .02].map(a => { const m = Math.max(...q), e = q.map(v => Math.exp((v - m) / a)), Z = e.reduce((s, v) => s + v) / 60, d = e.map(v => v / Z), H = -d.reduce((s, v) => s + (v > 1e-12 ? v * Math.log(v) : 0), 0) / 60, L = d.slice(0, 60).reduce((s, v) => s + v, 0) / 60, E = d.reduce((s, v, i) => s + v * q[i], 0) / 60; return { q, d, a, best: X[q.indexOf(m)], say: `α = <b>${a}</b>：平均 Q ${fmt(E)}，熵 ${fmt(H)}，落在左半边的概率 ${fmt(L * 100, 0)}%。${a === 2 ? "温度很高，几乎是均匀乱选。" : a === .1 ? "两座峰都保留，继续收集两边的数据。" : a === .02 ? "温度很低，接近只选最高点，和 DDPG、TD3 相同。" : ""}`, hold: a === .02 ? 3000 : 1200 }; }); },
+  draw(g, s, p, t) { const A = g.axes({ x: 36, y: 26, w: g.W - 52, h: 110, xd: [-1, 1], yd: [0, 1.1], xt: [], yt: [0, .5, 1], title: "Q(状态, 动作)" }); g.line(X.map((x, i) => [A.X(x), A.Y(s.q[i])]), "b", 2.5); g.line([[A.X(s.best), 26], [A.X(s.best), 312]], "c", 2, [5, 4]); const m = Math.max(1.2, ...s.d) * 1.08, B = g.axes({ x: 36, y: 184, w: g.W - 52, h: 128, xd: [-1, 1], yd: [0, m], xt: [-1, -.5, 0, .5, 1], yt: [0, +(m / 2).toPrecision(1)], title: `策略的概率密度，α = ${s.a}` }), w = (g.W - 52) / N; X.forEach((x, i) => { const v = Demo.lerp(p.d[i], s.d[i], t); g.rect(B.X(x) - w / 2, B.Y(v), w + .5, v / m * 128, "a", .6); }); }
+});
+</script>
+</body>
+</html>

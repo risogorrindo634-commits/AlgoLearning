@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>静态注意力与动态注意力</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="graphs.js"></script>
+<script>
+const { fmt, rng } = Demo, K = 8, H = 24, lr = v => v > 0 ? v : .2 * v;
+Demo.mount({
+  title: "GAT 的排名为什么改不了", lead: "随机抽一组参数。每一行是一个查询节点，每一列是一个邻居，颜色越深注意力越大，黑框是该行最大的一格。",
+  legend: [["a", "注意力权重"]], hold: 1500, controls: [{ id: "seed", label: "换一组随机参数", min: 1, max: 20, step: 1, value: 3 }, { id: "s", label: "分数放大", min: 1, max: 6, step: 1, value: 3 }], height: w => Math.min(300, (w - 60) / 2) + 70,
+  frames({ seed, s }) {
+    const r = rng(seed), q = [...Array(K)].map(() => [...Array(4)].map(() => r.n())), k = [...Array(K)].map(() => [...Array(4)].map(() => r.n())), W1 = [...Array(H)].map(() => [...Array(4)].map(() => r.n())), W2 = [...Array(H)].map(() => [...Array(4)].map(() => r.n())), a = [...Array(H)].map(() => r.n() / Math.sqrt(H)), dot = (x, y) => x.reduce((t, v, i) => t + v * y[i], 0), soft = R => R.map(v => { const m = Math.max(...v), e = v.map(x => Math.exp((x - m) * s / 2)), t = e.reduce((x, y) => x + y); return e.map(x => x / t); });
+    const g1 = soft(q.map(x => k.map(y => lr(a.reduce((t, v, h) => t + v * (dot(W1[h], x) + dot(W2[h], y)), 0))))), g2 = soft(q.map(x => k.map(y => a.reduce((t, v, h) => t + v * lr(dot(W1[h], x) + dot(W2[h], y)), 0)))), top = M => M.map(v => v.indexOf(Math.max(...v))), c = M => new Set(top(M)).size;
+    return [...Array(K)].map((_, i) => ({ g1, g2, i, t1: top(g1), t2: top(g2), say: `第 ${i + 1} 个查询：GAT 最看重邻居 ${top(g1)[i] + 1}，GATv2 最看重邻居 ${top(g2)[i] + 1}。${i === K - 1 ? `8 个查询里，GAT 只选出 <b>${c(g1)}</b> 个不同的邻居，GATv2 选出 <b>${c(g2)}</b> 个。换参数再看，GAT 永远是 1。` : ""}`, hold: i === K - 1 ? 3500 : 700 }));
+  },
+  draw(g, s) { const S = Math.min(300, (g.W - 60) / 2), c = S / K; [["g1", "t1", "GAT：先点乘 a，再非线性"], ["g2", "t2", "GATv2：先非线性，再点乘 a"]].forEach(([m, t, n], q) => { const x = 22 + q * (S + 22); g.text(n, x, 14, { bold: true, size: g.W < 500 ? 11 : 13 }); s[m].forEach((r, i) => r.forEach((v, j) => { g.rect(x + j * c, 32 + i * c, c - 2, c - 2, "shade", 1, 3); if (i <= s.i) { g.rect(x + j * c, 32 + i * c, c - 2, c - 2, "a", Math.min(1, v * 1.6), 3); if (j === s[t][i]) g.box(x + j * c, 32 + i * c, c - 2, c - 2, "ink", 2, 3); } })); g.text("邻居 1 – 8 →", x, 44 + S, { size: 11, c: "soft" }); }); g.text("查询 ↓", 2, 32 + S + 28, { size: 11, c: "soft" }); }
+});
+</script>
+</body>
+</html>

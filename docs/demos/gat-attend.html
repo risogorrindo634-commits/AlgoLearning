@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>注意力怎样分配给邻居</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="graphs.js"></script>
+<script>
+const { fmt } = Demo, NM = ["同事", "家人", "客服号", "广告号", "自己"], V = [[1, .8], [.9, .6], [-.4, .2], [-1, -.7], [.8, .9]], VAL = [.9, .8, -.2, -1, .7];
+Demo.mount({
+  title: "同样五个邻居，注意力怎样分配", lead: "中间的用户收到 5 条消息。GCN 只按度数给权重，GAT 先给每条边打分，再做 softmax。",
+  legend: [["a", "正值"], ["b", "负值"], ["c", "注意力权重"]], hold: 1300,
+  controls: [{ id: "s", label: "打分的陡峭程度", min: 0, max: 5, step: .5, value: 2 }, { id: "drop", label: "随机丢掉两条边", value: false }], height: 360,
+  frames({ s, drop }) {
+    const e = V.map(v => s * (v[0] * .6 + v[1] * .5)), on = V.map((_, i) => !(drop && (i === 1 || i === 3))), x = e.map((v, i) => on[i] ? Math.exp(v) : 0), t = x.reduce((a, b) => a + b), w = x.map(v => v / t), n = on.filter(Boolean).length, m = VAL.reduce((a, v, i) => a + (on[i] ? v / n : 0), 0), h = VAL.reduce((a, v, i) => a + v * w[i], 0), b = { e, w, on, m, h };
+    return [{ ...b, st: 0, say: `每个邻居带来一个值。直接平均得到 <b>${fmt(m)}</b>，广告号的 −1.00 拖低了结果。` }, { ...b, st: 1, say: `给每条边打分：分数由“我”和“对方”的特征共同决定。${s ? "" : "陡峭程度为 0 时所有分数相同。"}` }, { ...b, st: 2, say: `softmax 之后权重之和为 1。${s ? `广告号只剩 <b>${fmt(w[3] * 100, 0)}%</b>。` : "分数相同，权重就相同，退化成普通平均。"}` }, { ...b, st: 3, say: `加权求和得到 <b>${fmt(h)}</b>，普通平均是 ${fmt(m)}。${drop ? "训练时随机丢边，防止模型只认定某一个邻居。" : s >= 4 ? "太陡时几乎只听一两个邻居，容易过拟合。" : ""}`, hold: 3000 }];
+  },
+  draw(g, s, p, t) {
+    const cx = g.W * .5, cy = 150, R = Math.min(g.W * .38, 200), Q = V.map((_, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / 5; return [cx + R * Math.cos(a), cy + 108 * Math.sin(a)]; });
+    Q.forEach((q, i) => { if (!s.on[i]) { g.line([q, [cx, cy]], "line", 1.5, [4, 5]); } else Graphs.link(g, q, [cx, cy], s.st >= 2 ? "c" : "soft", s.st >= 2 ? 1 + s.w[i] * 12 : 1.5, 24); Graphs.node(g, q, { r: 20, v: VAL[i], label: fmt(VAL[i], 1), alpha: s.on[i] ? 1 : .4 }); g.text(NM[i], q[0], q[1] + (q[1] > cy ? 32 : -30), { align: "center", size: 12, c: "soft" }); }); Graphs.node(g, [cx, cy], { r: 24, v: s.st === 3 ? s.h : s.m, label: s.st === 3 ? fmt(s.h) : s.st ? "？" : fmt(s.m), ring: "ink" });
+    const w = (g.W - 40) / 5; NM.forEach((n, i) => { const x = 20 + i * w; g.text(n, x + w / 2, 292, { align: "center", size: 12 }); g.text(s.st >= 1 ? s.on[i] ? `分数 ${fmt(s.e[i], 1)}` : "丢弃" : "", x + w / 2, 310, { align: "center", size: 11, c: "soft" }); if (s.st >= 2) { g.rect(x + 6, 326, (w - 12), 14, "shade", 1, 4); g.rect(x + 6, 326, (w - 12) * s.w[i], 14, "c", 1, 4); g.text(fmt(s.w[i] * 100, 0) + "%", x + w / 2, 350, { align: "center", size: 11 }); } });
+  }
+});
+</script>
+</body>
+</html>

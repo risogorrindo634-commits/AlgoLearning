@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>每次模拟，搜索树长出一点</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, WIN = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]], POS = { block: ["必须堵住对方", [0,0,0,-1,-1,0,1,0,0], 5], win: ["一步就能赢", [1,1,0,-1,-1,0,0,0,0], 2], open: ["对方占中，我方应占角", [0,0,0,0,-1,0,0,0,0], -1] };
+Demo.mount({
+  title: "每次模拟，搜索树长出一点", lead: "井字棋，轮到 ○ 走。每次模拟从当前局面往下选、展开一个新局面、估值、再把结果传回来。格子里是访问次数和平均价值。",
+  legend: [["a", "访问越多越深"], ["c", "当前访问最多"]], hold: 500, controls: [{ id: "p", label: "局面", value: "block", options: Object.entries(POS).map(([k, v]) => [k, v[0]]) }, { id: "c", label: "探索系数 c", min: 0, max: 8, step: .25, value: 1.5 }, { id: "f", label: "先验", value: "u", options: [["u", "均匀"], ["good", "已经猜对"], ["bad", "猜错了"]] }], height: w => Math.min(270, w - 60) + 70,
+  frames({ p, c, f }) {
+    const r = rng(4), [, B, ans] = POS[p], good = ans < 0 ? 0 : ans, leg0 = B.map((v, i) => v ? -1 : i).filter(i => i >= 0), badA = leg0.find(i => i !== good && (ans >= 0 || i % 2)), res = b => WIN.some(l => l.every(i => b[i] === -1)) ? -1 : b.includes(0) ? null : 0, play = (b, a) => b.map((v, i) => i === a ? -1 : -v), roll = b => { let k = 1, z; while ((z = res(b)) === null) { const m = b.map((v, i) => v ? -1 : i).filter(i => i >= 0); b = play(b, m[r.u() * m.length | 0]); k = -k; } return k * z; }, T = new Map(), key = b => b.join();
+    const sim = (b, root) => { const z = res(b); if (z !== null) return z; const k = key(b); if (!T.has(k)) { const P = b.map(v => +!v); if (root && f !== "u") P[f === "good" ? good : badA] = leg0.length * 4; const s = P.reduce((a, v) => a + v); T.set(k, { P: P.map(v => v / s), N: Array(9).fill(0), W: Array(9).fill(0) }); return roll(b); } const n = T.get(k), S = Math.sqrt(n.N.reduce((a, v) => a + v) + 1e-8); let bst = -99, a = -1; b.forEach((v, i) => { if (v) return; const u = (n.N[i] ? n.W[i] / n.N[i] : 0) + c * n.P[i] * S / (1 + n.N[i]); if (u > bst) { bst = u; a = i; } }); const v = -sim(play(b, a), false); n.N[a]++; n.W[a] += v; return v; };
+    const out = []; for (let k = 0; k <= 400; k++) { if ([1, 2, 3, 5, 9, 15, 25, 50, 100, 200, 400].includes(k)) { const n = T.get(key(B)), top = n.N.indexOf(Math.max(...n.N)), tot = n.N.reduce((a, v) => a + v), end = k === 400, ok = ans < 0 ? [0, 2, 6, 8].includes(top) : top === ans; out.push({ B, N: n.N.slice(), Q: n.N.map((v, i) => v ? n.W[i] / v : 0), top: tot ? top : -1, k, say: tot ? `${k} 次模拟，树里有 ${T.size} 个局面。访问最多的是第 ${top + 1} 格（${fmt(n.N[top] / tot * 100, 0)}%），平均价值 <b>${fmt(n.W[top] / n.N[top])}</b>。${end ? ok ? f === "bad" ? "先验猜错了，但足够多的模拟把它纠正过来。" : "搜索找到了正确的一步。" : c === 0 ? "没有探索项，早早认定了某一格，再没试过别的。" : "还没找到正确的一步，需要更多模拟或更合适的 c。" : ""}` : "第 1 次模拟：展开根节点，还没有选择任何一步。", hold: end ? 3500 : 800 }); } sim(B, true); } return out;
+  },
+  draw(g, s) { const S = Math.min(270, g.W - 60), c = S / 3, x0 = (g.W - S) / 2, m = Math.max(1, ...s.N); s.B.forEach((v, i) => { const x = x0 + i % 3 * c, y = 10 + (i / 3 | 0) * c; g.rect(x + 3, y + 3, c - 6, c - 6, "shade", 1, 8); if (v) g.text(v > 0 ? "○" : "×", x + c / 2, y + c / 2, { align: "center", size: c * .5, c: v > 0 ? "a" : "b" }); else { g.rect(x + 3, y + 3, c - 6, c - 6, "a", s.N[i] / m * .7, 8); g.text(`${s.N[i]} 次`, x + c / 2, y + c * .38, { align: "center", bold: true }); g.text(s.N[i] ? fmt(s.Q[i]) : "", x + c / 2, y + c * .66, { align: "center", size: 12 }); if (i === s.top) g.box(x + 3, y + 3, c - 6, c - 6, "c", 3, 8); } }); g.text("上：访问次数　下：平均价值（1 为必胜，−1 为必败）", g.W / 2, S + 34, { align: "center", size: g.W < 420 ? 10 : 12, c: "soft" }); }
+});
+</script>
+</body>
+</html>

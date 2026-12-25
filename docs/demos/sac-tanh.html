@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>压进有限范围之后，密度要修正</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, N = 81;
+Demo.mount({
+  title: "压进有限范围之后，密度要修正", lead: "网络输出高斯样本 u（上），用 tanh 压到 −1 与 1 之间得到动作 a（下）。压缩把两端的概率挤在一起，计算对数概率时必须修正。",
+  legend: [["a", "样本的直方图"], ["b", "忘记修正时以为的密度"], ["c", "修正后的密度"]], hold: 1500, controls: [{ id: "m", label: "均值", min: -2, max: 2, step: .25, value: .75 }, { id: "s", label: "标准差", min: .2, max: 2, step: .1, value: 1 }], height: 340,
+  frames({ m, s }) { const r = rng(9), U = [...Array(6000)].map(() => m + s * r.n()), hist = (q, lo, hi) => { const c = Array(N).fill(0); q.forEach(v => { const i = Math.floor((v - lo) / (hi - lo) * N); if (i >= 0 && i < N) c[i]++; }); return c.map(v => v / q.length / ((hi - lo) / N)); }, pu = u => Math.exp(-((u - m) ** 2) / 2 / s / s) / s / Math.sqrt(2 * Math.PI), h1 = hist(U, -5, 5), h2 = hist(U.map(Math.tanh), -1, 1), a0 = .9, u0 = Math.atanh(a0), n = Math.log(pu(u0)), c = n - Math.log(1 - a0 * a0), b = { h1, h2, pu, m }; return [{ ...b, st: 0, say: "先在整条数轴上抽高斯样本。" }, { ...b, st: 1, say: "tanh 把它们压进有限范围，靠近 ±1 的地方堆得很高。" }, { ...b, st: 2, say: `直接拿高斯密度当动作的密度（橙线），与直方图对不上。例如 a = 0.9 处，以为对数密度是 <b>${fmt(n)}</b>。` }, { ...b, st: 3, say: `减去 ln(1 − a²) 之后（绿线）完全吻合，a = 0.9 处是 <b>${fmt(c)}</b>。漏掉这一项，熵会算错，自动调温也跟着错。`, hold: 3500 }]; },
+  draw(g, s) { const A = g.axes({ x: 30, y: 26, w: g.W - 46, h: 100, xd: [-5, 5], yd: [0, Math.max(...s.h1) * 1.1], xt: [-4, -2, 0, 2, 4], title: "压缩之前：u" }), w = (g.W - 46) / N; s.h1.forEach((v, i) => g.rect(30 + i * w, A.Y(v), w - .5, 126 - A.Y(v), "a", .65)); if (!s.st) return; const M = Math.min(4, Math.max(...s.h2)) * 1.1, B = g.axes({ x: 30, y: 184, w: g.W - 46, h: 124, xd: [-1, 1], yd: [0, M], xt: [-1, -.5, 0, .5, 1], title: "压缩之后：a = tanh(u)" }), c = v => Math.min(M, v); s.h2.forEach((v, i) => g.rect(30 + i * w, B.Y(c(v)), w - .5, 308 - B.Y(c(v)), "a", .65)); const X = [...Array(199)].map((_, i) => -.99 + i / 100); if (s.st >= 2) g.line(X.map(a => [B.X(a), B.Y(c(s.pu(Math.atanh(a))))]), "b", 2.5); if (s.st >= 3) g.line(X.map(a => [B.X(a), B.Y(c(s.pu(Math.atanh(a)) / (1 - a * a)))]), "c", 2.5); }
+});
+</script>
+</body>
+</html>

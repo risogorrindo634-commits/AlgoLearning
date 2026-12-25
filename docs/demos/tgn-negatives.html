@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>负样本决定分数好不好看</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo;
+Demo.mount({
+  title: "负样本怎么抽，决定分数好不好看", lead: "EdgeBank 没有任何参数，只会背：这条边以前出现过就判为“会发生”。改变老边重复的比例，看它在两种负样本下的平均精确率。",
+  legend: [["a", "随机负样本"], ["b", "历史负样本"], ["soft", "随便猜"]], hold: 900, controls: [{ id: "N", label: "物品总数", min: 50, max: 1000, step: 50, value: 300 }, { id: "h", label: "每人历史物品数", min: 5, max: 40, step: 5, value: 10 }], height: 320,
+  frames({ N, h }) { const r = rng(4), ap = (pos, neg) => { const S = [...pos.map(v => [v + 1e-3 * r.u(), 1]), ...neg.map(v => [v + 1e-3 * r.u(), 0])].sort((a, b) => b[0] - a[0]); let c = 0, s = 0; S.forEach(([, y], i) => { if (y) { c++; s += c / (i + 1); } }); return s / pos.length; }, A = [], B = []; return [0, .2, .4, .6, .8, 1].map((q, j) => { const pos = [...Array(1500)].map(() => +(r.u() < q)), n1 = [...Array(1500)].map(() => +(r.u() < Math.min(1, h / N))), n2 = [...Array(1500)].map(() => 1); A.push([q, ap(pos, n1)]); B.push([q, ap(pos, n2)]); return { A: A.slice(), B: B.slice(), say: `${fmt(q * 100, 0)}% 的事件是老边重复：随机负样本 <b>${fmt(A[j][1] * 100, 0)}</b>，历史负样本 <b>${fmt(B[j][1] * 100, 0)}</b>。${j === 5 ? "随机抽到的负样本几乎都没出现过，光靠背诵就接近满分；换成“以前有、现在没有”的边，背诵就失效了。" : ""}`, hold: j === 5 ? 3500 : 900 }; }); },
+  draw(g, s) { const A = g.axes({ x: 44, y: 28, w: g.W - 64, h: 240, xd: [0, 1], yd: [0, 1.03], xt: [0, .2, .4, .6, .8, 1], yt: [0, .25, .5, .75, 1], title: "平均精确率" }); g.text("老边重复的比例", g.W - 20, 300, { size: 12, align: "right", c: "soft" }); g.line([[A.X(0), A.Y(.5)], [A.X(1), A.Y(.5)]], "soft", 1.5, [5, 5]); for (const [k, c] of [["A", "a"], ["B", "b"]]) { g.line(s[k].map(([x, y]) => [A.X(x), A.Y(y)]).concat(s[k].length < 2 ? [[A.X(0), A.Y(s[k][0][1])]] : []), c, 2.5); s[k].forEach(([x, y]) => g.dot(A.X(x), A.Y(y), c, 4)); } }
+});
+</script>
+</body>
+</html>

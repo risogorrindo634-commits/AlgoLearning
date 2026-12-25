@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>熵奖励：别太早下结论</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, K = 6, MU = [1, .2, .3, .1, .4, 1.6], soft = z => { const m = Math.max(...z), e = z.map(v => Math.exp(v - m)), t = e.reduce((a, b) => a + b); return e.map(v => v / t); };
+Demo.mount({
+  title: "熵奖励：别太早下结论", lead: "6 个动作，最好的是最右边（平均奖励 1.6），但初始策略偏向第一个（平均 1.0）。熵系数越大，策略越不愿意把概率集中到一处。",
+  legend: [["a", "当前策略的概率"], ["c", "真实平均奖励"]], hold: 350, controls: [{ id: "b", label: "熵系数 β", min: 0, max: 1, step: .05, value: 0 }, { id: "z", label: "初始偏向", min: 0, max: 5, step: .5, value: 4 }], height: 330,
+  frames({ b, z }) { const r = rng(7), RUN = 40, Z = [...Array(RUN)].map(() => MU.map((_, i) => i ? 0 : z)), av = Array(RUN).fill(1), J = [], out = []; for (let t = 0; t <= 600; t++) { if (t) Z.forEach((q, k) => { const p = soft(q), u = r.u(); let a = 0, c = p[0]; while (u > c && a < K - 1) c += p[++a]; const R = MU[a] + .3 * r.n(), H = -p.reduce((s, v) => s + v * Math.log(v + 1e-12), 0); av[k] += .05 * (R - av[k]); q.forEach((_, i) => q[i] += .15 * ((R - av[k]) * (+(i === a) - p[i]) - b * p[i] * (Math.log(p[i] + 1e-12) + H))); }); const P = Z.map(soft); J.push(P.reduce((s, p) => s + p.reduce((c, v, i) => c + v * MU[i], 0), 0) / RUN); if (t % 30 === 0) { const m = MU.map((_, i) => P.reduce((s, p) => s + p[i], 0) / RUN), end = t === 600; out.push({ m, J: J.slice(), t, say: `第 ${t} 步：40 次训练平均得分 <b>${fmt(J.at(-1))}</b>（最好 1.6），选中最好动作的概率 ${fmt(m[5] * 100, 0)}%。${end ? b === 0 ? m[5] < .9 ? "有一部分训练一直停在第一个动作：很少试别的，就不知道别的更好。" : "初始偏向不强时，不加熵也能找到。" : b > .4 ? "熵系数太大，策略始终不肯集中，得分反而受限。训练后期应当把它减小。" : "多出来的探索帮它离开了起点。" : ""}`, hold: end ? 3500 : 350 }); } } return out; },
+  draw(g, s, p, t) { const w = (g.W - 40) / K; MU.forEach((m, i) => { const x = 20 + i * w, v = Demo.lerp(p.m[i], s.m[i], t); g.rect(x + 6, 30, w - 12, 120, "shade", 1, 5); g.rect(x + 6, 150 - v * 120, w - 12, v * 120, "a", 1, 5); g.text(fmt(v * 100, 0) + "%", x + w / 2, 16, { align: "center", size: 12 }); g.rect(x + 6, 158, (w - 12) * m / 1.6, 8, "c", 1, 3); g.text(String(m), x + w / 2, 178, { align: "center", size: 11, c: "soft" }); }); const A = g.axes({ x: 40, y: 222, w: g.W - 56, h: 76, xd: [0, 600], yd: [.8, 1.65], xt: [0, 200, 400, 600], yt: [1, 1.6], title: "平均得分（横轴：步数）" }); g.line(s.J.length > 1 ? s.J.map((v, i) => [A.X(i), A.Y(Math.max(.8, v))]) : [[A.X(0), A.Y(s.J[0])], [A.X(2), A.Y(s.J[0])]], "ink", 2.5); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>贪心不等于最优</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, P = [[[.8, .2, 0], [.1, .6, .3], [0, 0, 1]], [[.9, .1, 0], [.5, .4, .1], [0, 0, 1]]], NM = ["活跃", "沉默", "流失"];
+Demo.mount({
+  title: "要不要发券：看得远近，答案不同", lead: "用户每周处于活跃、沉默或流失。活跃时每周收入 5，发券要花成本，但能把沉默用户拉回来。逐轮计算每个动作的长期价值。",
+  legend: [["soft", "不管"], ["a", "发券"], ["c", "当前更优"]], hold: 800, controls: [{ id: "g", label: "折扣 γ", min: 0, max: .95, step: .05, value: .9 }, { id: "c", label: "券的成本", min: .5, max: 8, step: .5, value: 1 }], height: 330,
+  frames({ g, c }) { let V = [0, 0, 0]; const out = []; for (let k = 1; k <= 100; k++) { const Q = [0, 1].map(a => NM.map((_, s) => (s === 0 ? 5 : 0) - (a && s < 2 ? c : 0) + g * P[a][s].reduce((t, p, i) => t + p * V[i], 0))), N = NM.map((_, s) => Math.max(Q[0][s], Q[1][s])), d = Math.max(...N.map((v, i) => Math.abs(v - V[i]))); V = N; const end = d < .01, b = s => Q[1][s] > Q[0][s] ? "发券" : "不管"; if (k < 8 || k % 8 === 0 || end || k === 100) out.push({ Q, V, k, say: `第 ${k} 轮（相当于往后看 ${k} 周）：活跃用户<b>${b(0)}</b>，沉默用户<b>${b(1)}</b>。${k === 1 ? "只看一周，发券纯粹是花钱。" : end ? `收敛。沉默用户发券与不发相差 ${fmt(Q[1][1] - Q[0][1])}。` : ""}`, hold: end ? 3500 : 800 }); if (end) break; } return out; },
+  draw(g, s) { const x = [.17, .5, .83].map(v => v * g.W), w = Math.min(54, g.W * .11), mx = Math.max(...s.Q.flat(), 5) * 1.12; [0, 1, 2].forEach(i => { Graphs_node(g, x[i], 34, NM[i]); if (i < 2) [0, 1].forEach(a => { const v = s.Q[a][i], X = x[i] + (a ? 6 : -w - 6), h = Math.abs(v) / mx * 190, y = 270; g.rect(X, v >= 0 ? y - h : y, w, h, a ? "a" : "soft", .85, 4); g.text(fmt(v), X + w / 2, v >= 0 ? y - h - 10 : y + h + 12, { align: "center", size: 12, bold: true }); g.text(a ? "发券" : "不管", X + w / 2, 300, { align: "center", size: 12, c: "soft" }); if (s.Q[a][i] > s.Q[1 - a][i]) g.box(X - 3, 262 - Math.max(h, 0) - 4 + 8, w + 6, h + 8, "c", 2.5, 6); }); else g.text("价值 0", x[i], 262, { align: "center", size: 12, c: "soft" }); }); g.line([[14, 270], [g.W - 14, 270]], "soft", 1); g.text("每个状态下两个动作的长期价值 Q", 14, 322, { size: 12, c: "soft" }); }
+});
+function Graphs_node(g, x, y, t) { g.rect(x - 34, y - 16, 68, 32, "shade", 1, 16); g.text(t, x, y, { align: "center", bold: true }); }
+</script>
+</body>
+</html>

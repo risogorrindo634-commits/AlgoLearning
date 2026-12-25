@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>先预测，再写入记忆</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const ST = { ok: [["取出上一批留下的消息", "a"], ["用它更新记忆", "a"], ["用记忆预测这一批，算损失", "c"], ["把这一批存起来，下次再用", "a"]], bad: [["把这一批写进记忆", "b"], ["用记忆预测这一批，算损失", "b"]] };
+Demo.mount({
+  title: "先预测，再写入", lead: "每个方块是一批事件。箭头表示预测这一批时，记忆里已经包含哪些事件。", legend: [["a", "已经写进记忆"], ["c", "正在预测"], ["b", "泄漏：答案已在记忆里"]], hold: 1300,
+  controls: [{ id: "m", label: "顺序", value: "ok", options: [["ok", "正确：延后一批写入"], ["bad", "错误：先写入再预测"]] }], height: 270,
+  frames({ m }) { const out = []; for (let b = 1; b <= 4; b++) ST[m].forEach(([t], q) => out.push({ b, q, m, say: `第 ${b} 批：${t}。${m === "bad" ? q ? "<b>答案已经在记忆里</b>，离线分数虚高。文中的小实验里，离线 95.4，按正确顺序评估只有 84.4。" : "" : q === 1 && b > 1 ? "这一步参与了本批的预测，所以更新记忆的参数能得到梯度。" : q === 2 ? `此时记忆只含前 ${b - 1} 批。同一批内后面的事件看不到前面的，批越大，记忆越旧。` : ""}`, hold: b === 4 && q === ST[m].length - 1 ? 3500 : 1300 })); return out; },
+  draw(g, s) { const w = (g.W - 40) / 4, wr = s.m === "bad" ? s.b : s.q >= 1 ? s.b - 1 : s.b - 2; for (let i = 1; i <= 4; i++) { const x = 20 + (i - 1) * w, pred = i === s.b && (s.m === "bad" ? s.q === 1 : s.q === 2), leak = pred && s.m === "bad"; g.rect(x + 4, 40, w - 8, 60, pred ? leak ? "b" : "c" : i <= wr ? "a" : "shade", pred ? .8 : i <= wr ? .45 : 1, 8); for (let k = 0; k < 5; k++) g.dot(x + w * (.18 + k * .16), 70, "ink", 3); g.text(`第 ${i} 批`, x + w / 2, 24, { align: "center", bold: i === s.b, size: 12 }); } const x = i => 20 + (i - .5) * w; if (wr > 0) { g.rect(24, 150, w * wr - 8, 34, "a", .45, 8); g.text(`记忆：含前 ${wr} 批`, 34, 167, { size: 12 }); if ((s.m === "bad" && s.q === 1) || (s.m === "ok" && s.q === 2)) g.arrow(Math.min(x(s.b), 24 + w * wr - 20), 148, x(s.b), 106, s.m === "bad" ? "b" : "c", 3); } else g.text("记忆：还是空的", 24, 167, { size: 12, c: "soft" }); ST[s.m].forEach(([t], q) => g.text(`${q + 1}. ${t}`, 24 + (g.W < 560 ? 0 : (q % 2) * g.W / 2), (g.W < 560 ? 206 + q * 17 : 212 + (q >> 1) * 24), { size: 12, bold: q === s.q, c: q === s.q ? "ink" : "soft" })); }
+});
+</script>
+</body>
+</html>

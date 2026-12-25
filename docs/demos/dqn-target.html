@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>追着自己的影子跑</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo;
+Demo.mount({
+  title: "追着自己的影子跑", lead: "两个状态共用一个参数 w：第一个的价值是 w，第二个是 2w，奖励始终为 0，所以正确答案是 w = 0。更新第一个状态时，目标是 γ·2w，而 w 一变，目标也跟着变。",
+  legend: [["b", "参数 w"], ["a", "目标值 γ·2w⁻"], ["c", "正确答案 0"]], hold: 350, controls: [{ id: "g", label: "折扣 γ", min: 0, max: .99, step: .03, value: .9 }, { id: "C", label: "目标网络每几步同步", min: 1, max: 60, step: 1, value: 1 }, { id: "p", label: "第二个状态也更新的比例", min: 0, max: 1, step: .1, value: 0 }], height: 330,
+  frames({ g, C, p }) { let w = 1, wt = 1, W = [1], T = [2 * g]; const out = [], lr = .1; for (let t = 0; t <= 120; t++) { if (t) { const gr = (g * 2 * wt - w) + p * 2 * (0 - 2 * w); w += lr * gr; if (t % C === 0) wt = w; W.push(w); T.push(2 * g * wt); } if (t % 6 === 0) { const end = t === 120; out.push({ W: W.slice(), T: T.slice(), t, say: `第 ${t} 步：w = <b>${Math.abs(w) > 999 ? w.toExponential(1) : fmt(w)}</b>，目标 = ${Math.abs(T.at(-1)) > 999 ? T.at(-1).toExponential(1) : fmt(T.at(-1))}。${end ? w > 1.05 ? C > 1 ? "目标网络让每一段都稳定逼近，但每次同步后目标又抬高一截：它放慢了发散，没有消除发散的原因。" : "目标永远在前面，差距越拉越大，参数发散。" : p > 0 && g > .5 ? "第二个状态也得到更新，把 2w 拉回 0，于是收敛。按真实访问频率更新时就是这种情况。" : w > .05 ? "γ·2 小于 1，目标比 w 低，正在慢慢靠近正确答案。" : "收敛到正确答案。" : ""}`, hold: end ? 3500 : 350 }); } } return out; },
+  draw(g, s) { const mx = Math.max(2.2, ...s.W, ...s.T), A = g.axes({ x: 48, y: 28, w: g.W - 66, h: 250, xd: [0, 120], yd: [Math.min(0, ...s.W) - .02 * mx, mx * 1.05], xt: [0, 30, 60, 90, 120], yt: [0, mx / 2, mx].map(v => +v.toPrecision(2)), title: "w 与它追赶的目标" }); g.line([[A.X(0), A.Y(0)], [A.X(120), A.Y(0)]], "c", 2); const st = []; s.T.forEach((v, i) => { if (i) st.push([A.X(i), A.Y(s.T[i - 1])]); st.push([A.X(i), A.Y(v)]); }); g.line(st.length > 1 ? st : [[A.X(0), A.Y(s.T[0])], [A.X(1), A.Y(s.T[0])]], "a", 2); if (s.W.length > 1) g.line(s.W.map((v, i) => [A.X(i), A.Y(v)]), "b", 2.5); g.dot(A.X(s.t), A.Y(s.W.at(-1)), "b", 5); g.text("更新步数", g.W - 18, 308, { size: 12, align: "right", c: "soft" }); }
+});
+</script>
+</body>
+</html>

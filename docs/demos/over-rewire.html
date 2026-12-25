@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>给瓶颈加一条边</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="graphs.js"></script>
+<script>
+const { fmt } = Demo, c = 6, n = 12, B = []; for (let q = 0; q < 2; q++) for (let i = 0; i < c; i++) for (let j = i + 1; j < c; j++) B.push([q * c + i, q * c + j]); const extra = [[1, 7], [2, 8], [3, 9], [4, 10]], P0 = [...Array(n)].map((_, i) => { const q = i / c | 0, t = (i % c) * Math.PI / 3 + (q ? Math.PI : 0); return [(q ? .8 : .2) + .16 * Math.cos(t), .5 + .42 * Math.sin(t)]; });
+Demo.mount({
+  title: "给瓶颈加一条边", lead: "两个紧密的小圈子之间只有一座桥。看左边一个用户（黑圈）的信息，经过 k 层之后有多少到达右边。",
+  legend: [["a", "收到的影响"], ["c", "补上的边"]], hold: 1000, controls: [{ id: "m", label: "补几条边", min: 0, max: 4, step: 1, value: 0 }], height: 380,
+  frames({ m }) { const run = m => { const E = [...B, [0, 6], ...extra.slice(0, m)], P = Graphs.norm(n, E); let H = [...Array(n)].map((_, i) => [+(i === 3)]); const o = [H]; for (let k = 0; k < 10; k++) { H = Graphs.mul(P, H); o.push(H); } return o; }, share = H => H.slice(c).reduce((s, h) => s + h[0], 0) / H.reduce((s, h) => s + h[0], 0), A = run(m).map(share), Z = run(0).map(share), O = run(m); return O.map((H, k) => ({ H, k, m, A, Z, say: k ? `${k} 层后，右边共收到 <b>${fmt(A[k] * 100, 0)}%</b>${m ? `，不补边时是 ${fmt(Z[k] * 100, 0)}%` : ""}。${k === 10 ? m ? "只补几条边，跨圈信息就快了很多；代价是图的原意被改动，圈子的边界也变模糊。" : "桥两端的点各有 6 个以上邻居，信息要排队通过。" : ""}` : "信息从黑圈出发。" })); },
+  draw(g, s) { const Q = Graphs.place(P0, 0, 10, g.W, 220); Graphs.edges(g, Q, B, "line", 1.2); Graphs.edges(g, Q, [[0, 6]], "ink", 2.5); Graphs.edges(g, Q, extra.slice(0, s.m), "c", 2.5); const mx = Math.max(...s.H.map(h => h[0])); Q.forEach((q, i) => Graphs.node(g, q, { r: 14, v: s.H[i][0], max: mx, label: s.H[i][0] > .0005 ? fmt(s.H[i][0]) : "0", size: 10, ring: i === 3 ? "ink" : "" })); const X = g.axes({ x: 44, y: 272, w: g.W - 64, h: 80, xd: [0, 10], yd: [0, .6], xt: [0, 2, 4, 6, 8, 10], yt: [0, .5], title: "右边收到的比例（横轴：层数，虚线为不补边）" }); g.line(s.Z.map((v, i) => [X.X(i), X.Y(v)]), "soft", 1.5, [5, 4]); g.line(s.A.slice(0, s.k + 1).map((v, i) => [X.X(i), X.Y(v)]), "a", 2.5); g.dot(X.X(s.k), X.Y(s.A[s.k]), "a", 5); }
+});
+</script>
+</body>
+</html>

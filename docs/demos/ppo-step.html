@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>同一批数据反复用，会走多远</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, K = 4, MU = [1, 1.2, .9, 1.5], soft = z => { const m = Math.max(...z), e = z.map(v => Math.exp(v - m)), t = e.reduce((a, b) => a + b); return e.map(v => v / t); };
+Demo.mount({
+  title: "同一批数据反复用，会走多远", lead: "只有 24 条带噪声的样本，在上面连续更新 60 轮。蓝线是用这批样本估计的收益，绿线是真实收益。样本里碰巧得分高的动作会被不断放大。",
+  legend: [["a", "样本上估计的收益"], ["c", "真实收益"], ["b", "偏离旧策略的程度（KL）"]], hold: 300, controls: [{ id: "m", label: "约束", value: "none", options: [["none", "不限制"], ["clip", "截断比值"], ["kl", "KL 惩罚 β=3"]] }, { id: "e", label: "截断范围 ε", min: .05, max: .5, step: .05, value: .2 }, { id: "seed", label: "换一批样本", min: 1, max: 12, step: 1, value: 12 }], height: 350,
+  frames({ m, e, seed }) { const r = rng(seed * 7), D = [...Array(24)].map(() => { const a = r.u() * K | 0; return [a, MU[a] + 1.2 * r.n()]; }), mean = D.reduce((s, d) => s + d[1], 0) / 24, z = [0, 0, 0, 0], S = [], T = [], KL = [], out = []; for (let k = 0; k <= 60; k++) { const p = soft(z), kl = p.reduce((s, v) => s + .25 * Math.log(.25 / v), 0); S.push(D.reduce((s, [a, R]) => s + p[a] * 4 * (R - mean), 0) / 24); T.push(p.reduce((s, v, i) => s + v * MU[i], 0) - 1.15); KL.push(kl); if (k % 4 === 0) { const end = k === 60; out.push({ p, S: S.slice(), T: T.slice(), KL: KL.slice(), k, say: `更新 ${k} 轮：估计收益 <b>${fmt(S.at(-1))}</b>，真实收益 <b>${fmt(T.at(-1))}</b>，KL ${fmt(kl)}。${end ? m === "none" ? `估计一路上涨，策略几乎只剩一个动作。这批样本选中的是动作 ${p.indexOf(Math.max(...p)) + 1}，真正最好的是动作 4${p[3] > .5 ? "：这次恰好选对，换一批样本就未必" : ""}。` : "走到一定距离就停下，剩下的改进留给下一批新样本。" : ""}`, hold: end ? 3500 : 300 }); } const g = [0, 0, 0, 0]; D.forEach(([a, R]) => { const A = R - mean, q = p[a] * 4; if (m === "clip" && (A > 0 && q > 1 + e || A < 0 && q < 1 - e)) return; for (let i = 0; i < K; i++) g[i] += q * A * (+(i === a) - p[i]) / 24; }); if (m === "kl") for (let i = 0; i < K; i++) g[i] -= 3 * (p[i] - .25); z.forEach((_, i) => z[i] += .5 * g[i]); } return out; },
+  draw(g, s, p, t) { const w = (g.W - 40) / K; MU.forEach((m, i) => { const x = 20 + i * w, v = Demo.lerp(p.p[i], s.p[i], t); g.rect(x + 8, 26, w - 16, 80, "shade", 1, 5); g.rect(x + 8, 106 - v * 80, w - 16, v * 80, i === 3 ? "c" : "soft", .8, 5); g.line([[x + 4, 86], [x + w - 4, 86]], "ink", 1.5, [4, 3]); g.text(`动作 ${i + 1}：${fmt(v * 100, 0)}%`, x + w / 2, 12, { align: "center", size: 12 }); g.text(`真值 ${m}`, x + w / 2, 120, { align: "center", size: 11, c: "soft" }); }); const mx = Math.max(.6, ...s.S, ...s.T) * 1.1, A = g.axes({ x: 44, y: 158, w: g.W - 60, h: 90, xd: [0, 60], yd: [Math.min(-.15, ...s.T), mx], xt: [], yt: [0, +(mx / 1.2).toPrecision(1)], title: "相对旧策略的收益" }), ln = (X, q, c) => q.length > 1 && g.line(q.map((v, i) => [X.X(i), X.Y(v)]), c, 2.5); ln(A, s.S, "a"); ln(A, s.T, "c"); const mk = Math.max(.3, ...s.KL) * 1.1, B = g.axes({ x: 44, y: 280, w: g.W - 60, h: 44, xd: [0, 60], yd: [0, mk], xt: [0, 20, 40, 60], yt: [0, +(mk / 1.2).toPrecision(1)], title: "KL（横轴：更新轮数）" }); ln(B, s.KL, "b"); }
+});
+</script>
+</body>
+</html>

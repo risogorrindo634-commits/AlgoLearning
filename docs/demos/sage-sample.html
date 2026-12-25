@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>邻居爆炸与采样</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="graphs.js"></script>
+<script>
+const { fmt } = Demo;
+Demo.mount({
+  title: "算一个节点，要读多少个节点", lead: "最左边是要预测的用户，往右是它的邻居、邻居的邻居。灰点是全部要读的，绿点是抽样后真正读取的。",
+  legend: [["line", "没有抽到"], ["c", "抽到并读取"]], hold: 1300,
+  controls: [{ id: "d", label: "每人的邻居数", min: 4, max: 30, step: 2, value: 16 }, { id: "a", label: "第一跳抽", min: 1, max: 25, step: 1, value: 5 }, { id: "b", label: "第二跳抽", min: 1, max: 25, step: 1, value: 3 }], height: 330,
+  frames({ d, a, b }) {
+    a = Math.min(a, d); b = Math.min(b, d); const f = [1, d, d * d, d ** 3], m = [1, a, a * b, a * b * b], sum = (q, k) => q.slice(0, k + 1).reduce((x, y) => x + y); return [0, 1, 2, 3].map(k => ({ k, d, a, b, f, m, say: ["只看自己：1 个节点。", `一层：全部要读 ${f[1]} 个邻居，抽样读 <b>${a}</b> 个。`, `两层：全部要读约 ${f[2]} 个，抽样读 <b>${m[2]}</b> 个，合计 ${sum(m, 2)} 对 ${sum(f, 2)}。`, `三层：全部约 <b>${f[3].toLocaleString()}</b> 个，抽样约 ${m[3]} 个（第三跳也抽 ${b} 个）。真实社交网络里不同路径会重合，但遇到有几十万粉丝的大号，情况只会更糟。`][k], hold: k === 3 ? 3000 : 1300 }));
+  },
+  draw(g, s) {
+    const x = [.06, .3, .56, .82].map(v => v * g.W + 6), H = 290; g.text("自己", x[0], 14, { align: "center", size: 12, c: "soft" }); g.dot(x[0], H / 2 + 14, "c", 9);
+    for (let k = 1; k <= s.k; k++) { const tot = Math.min(s.f[k], 600), cols = Math.max(1, Math.ceil(tot / 46)), per = Math.ceil(tot / cols), w = Math.min(7, g.W * .2 / cols), hh = Math.min(10, (H - 40) / per), take = Math.min(tot, Math.max(1, Math.round(tot * s.m[k] / s.f[k]))), y0 = H / 2 + 14 - per * hh / 2; g.text(`第 ${k} 跳`, x[k], 14, { align: "center", size: 12, c: "soft" }); for (let i = 0; i < tot; i++) { const on = Math.floor(i * take / tot) !== Math.floor((i - 1) * take / tot), c = Math.floor(i / per); g.rect(x[k] - cols * w / 2 + c * w, y0 + (i % per) * hh, Math.max(1.5, w - 1.5), Math.max(1.5, hh - 1.5), on ? "c" : "line", 1, 1); } g.text(`${s.m[k].toLocaleString()} / ${s.f[k].toLocaleString()}`, x[k], H + 24, { align: "center", bold: true }); if (k === 1) g.line([[x[0] + 12, H / 2 + 14], [x[1] - cols * w / 2 - 6, H / 2 + 14]], "soft", 1.5); else g.arrow(x[k - 1] + g.W * .09, H / 2 + 14, x[k] - g.W * .11, H / 2 + 14); }
+  }
+});
+</script>
+</body>
+</html>

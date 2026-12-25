@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>邻居像不像自己，决定图有没有用</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="graphs.js"></script>
+<script>
+const { fmt, rng } = Demo, C = ["a", "b", "c"], n = 180;
+Demo.mount({
+  title: "邻居像不像自己", lead: "三个圈子，每人平均 8 条边，只给 15 个标签（粗圈）。先传播 K 次，再训练一个线性分类器，下方比较不同 K 的准确率。实心点表示分对。",
+  legend: [["a", "圈子一"], ["b", "圈子二"], ["c", "圈子三"]], hold: 900,
+  controls: [{ id: "q", label: "圈内的边（共 8 条）", min: 0, max: 8, step: 1, value: 6 }, { id: "z", label: "特征噪声", min: .5, max: 3, step: .5, value: 2 }], height: 400,
+  frames({ q, z }) {
+    const G = Graphs.sbm(n, 3, q, 8 - q, 7), r = rng(3), D = 8, mu = [0, 1, 2].map(() => [...Array(D)].map(() => r.n() * .7)), P = Graphs.norm(n, G.E), pos = Graphs.layout(n, G.E, 2, 90); let H = G.y.map(k => mu[k].map(m => m + z * r.n())); const tr = [...Array(15).keys()], acc = [], out = [];
+    for (let k = 0; k <= 10; k++) { const sd = Math.sqrt(H.flat().reduce((s, v) => s + v * v, 0) / n / D), Z = H.map(h => h.map(v => v / sd)), f = Graphs.softreg(tr.map(i => Z[i]), tr.map(i => G.y[i]), 3, { wd: .02 }), pr = Z.map(f), a = pr.reduce((s, v, i) => s + (i > 14 && v === G.y[i]), 0) / (n - 15); acc.push(a); out.push({ G, pos, pr, k, acc: acc.slice(), say: k ? `传播 ${k} 次：准确率 <b>${fmt(a * 100, 0)}%</b>，不看图是 ${fmt(acc[0] * 100, 0)}%。${k === 2 ? q === 8 / 3 | 0 ? "圈内圈外的边差不多密，邻居几乎不提供线索。" : q < 2 ? "几乎所有邻居都是别的圈子，平均之后自己的特征被冲淡。" : "" : ""}` : `不看图，只用自己的特征：<b>${fmt(a * 100, 0)}%</b>（随便猜约 33%）。` }); H = Graphs.mul(P, H); }
+    return out;
+  },
+  draw(g, s) {
+    const h = 250, Q = Graphs.place(s.pos, 14, 12, g.W - 28, h - 10); Graphs.edges(g, Q, s.G.E, "line", 1, .6); Q.forEach((q, i) => { const c = C[s.G.y[i]], ok = s.pr[i] === s.G.y[i]; g.dot(...q, c, i < 15 ? 7 : 5, ok ? 1 : .25); if (!ok) g.text("×", q[0], q[1], { size: 11, align: "center" }); if (i < 15) Graphs.node(g, q, { r: 6, c, ring: "ink" }); });
+    const A = g.axes({ x: 40, y: h + 40, w: g.W - 60, h: 78, xd: [0, 10], yd: [0, 1], xt: [0, 2, 4, 6, 8], yt: [0, .33, 1], title: "准确率", xl: "传播次数" }); g.line(s.acc.map((v, i) => [A.X(i), A.Y(v)]), "ink", 2); g.dot(A.X(s.k), A.Y(s.acc.at(-1)), "ink", 5);
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一个动作，该为多远的结果负责</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, T = 12, R = [0, 0, 1, 0, 0, 0, 4, 0, 0, -2, 0, 1], V0 = [2.2, 2.4, 2.1, 1.6, 1.9, 2.3, 2.6, .2, -.2, -.6, .6, .7];
+Demo.mount({
+  title: "一个动作，该为多远的结果负责", lead: "上图是一局里每步的奖励，下图是第 t 步的优势由哪些时刻的“意外”（时序差分误差）加权而成。",
+  legend: [["c", "奖励"], ["a", "正贡献"], ["b", "负贡献"], ["soft", "权重 (γλ)^k"]], hold: 900, controls: [{ id: "g", label: "折扣 γ", min: .5, max: 1, step: .01, value: .98 }, { id: "l", label: "λ", min: 0, max: 1, step: .05, value: .9 }, { id: "e", label: "价值函数的误差", min: 0, max: 3, step: .5, value: 0 }], height: 350,
+  frames({ g, l, e }) { const tv = Array(T + 1).fill(0); for (let t = T - 1; t >= 0; t--) tv[t] = R[t] + g * tv[t + 1]; const V = [...tv.slice(0, T).map((v, i) => v + e * Math.sin(i * 1.9 + 1) + .5 * (V0[i] - 1.2)), 0], d = R.map((r, t) => r + g * V[t + 1] - V[t]); return [0, 2, 4, 6, 7, 8].map(t => { const w = d.map((_, k) => k < t ? 0 : (g * l) ** (k - t)), A = w.reduce((s, v, k) => s + v * d[k], 0), mc = tv[t] - V[t]; return { t, d, w, V, say: `第 ${t + 1} 步的优势 = <b>${fmt(A)}</b>。这一局实际多得 ${fmt(mc)}，只看一步是 ${fmt(d[t])}。${l === 0 ? "λ = 0 只看下一步，完全相信价值函数，它错多少，优势就错多少。" : l === 1 ? "λ = 1 用上之后所有奖励，不受价值函数误差影响，但每一次偶然都算进来。" : `权重每步乘 ${fmt(g * l)}，有效长度约 ${fmt(1 / Math.max(.02, 1 - g * l), 0)} 步。`}`, hold: t === 8 ? 3000 : 1300 }; }); },
+  draw(g, s) { const A = g.axes({ x: 34, y: 26, w: g.W - 50, h: 100, xd: [-.6, T - .4], yd: [-3.5, 4.5], yt: [-2, 0, 4], title: "每步奖励与价值估计（灰线）" }), w = (g.W - 50) / T * .5; R.forEach((r, i) => r && g.rect(A.X(i) - w / 2, A.Y(Math.max(r, 0)), w, Math.abs(A.Y(r) - A.Y(0)), "c", 1, 3)); g.line(s.V.slice(0, T).map((v, i) => [A.X(i), A.Y(Math.max(-3.5, Math.min(4.5, v)))]), "soft", 1.5); const mx = Math.max(1, ...s.d.map(Math.abs)) * 1.1, B = g.axes({ x: 34, y: 178, w: g.W - 50, h: 130, xd: [-.6, T - .4], yd: [-mx, mx], yt: [0], xt: [] , title: `第 ${s.t + 1} 步的优势由这些意外加权而成` }); s.d.forEach((v, i) => { const h = v * s.w[i], y = q => B.Y(q); g.rect(B.X(i) - w / 2, y(Math.max(v, 0)), w, Math.abs(y(v) - y(0)), "shade", 1, 3); if (i >= s.t) g.rect(B.X(i) - w / 2, y(Math.max(h, 0)), w, Math.abs(y(h) - y(0)), h > 0 ? "a" : "b", 1, 3); g.text(String(i + 1), B.X(i), 322, { size: 11, align: "center", c: i === s.t ? "ink" : "soft", bold: i === s.t }); }); g.line(s.w.map((v, i) => [B.X(i), B.Y(v * mx)]).slice(s.t), "soft", 2, [5, 4]); }
+});
+</script>
+</body>
+</html>

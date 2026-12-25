@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>截断目标的形状</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo;
+Demo.mount({
+  title: "截断目标的形状", lead: "横轴是新旧策略给同一个动作的概率之比 r，竖直方向是目标值。目标变平的地方梯度为 0，继续更新不再有好处。",
+  legend: [["soft", "不截断：r × A"], ["a", "PPO 的目标"], ["b", "当前位置与梯度方向"]], hold: 700, controls: [{ id: "e", label: "截断范围 ε", min: .05, max: .5, step: .05, value: .2 }, { id: "A", label: "优势 A", min: -2, max: 2, step: .5, value: 1 }], height: 300,
+  frames({ e, A }) { const L = r => Math.min(r * A, Math.max(1 - e, Math.min(1 + e, r)) * A), G = r => A > 0 ? r < 1 + e ? A : 0 : A < 0 ? r > 1 - e ? A : 0 : 0; return [1, 1 + e * .5, 1 + e, 1 + e * 2, 1, 1 - e * .5, 1 - e, Math.max(.1, 1 - e * 2)].map((r, i) => { const d = G(r - 1e-9 * Math.sign(A)); return { r, L, A, e, d: Math.abs(r - 1) > e + 1e-6 ? G(r) : A, say: A === 0 ? "优势为 0，这个动作不好不坏，不产生梯度。" : `比值 r = <b>${fmt(r)}</b>，目标 ${fmt(L(r))}。${i === 0 ? A > 0 ? "这个动作比平均好，梯度要求提高它的概率。" : "这个动作比平均差，梯度要求降低它的概率。" : Math.abs(r - 1) > e + 1e-6 ? G(r) ? `已经偏出范围，但方向错了（${A > 0 ? "好动作的概率反而降了" : "坏动作的概率反而升了"}），梯度保留，会把它拉回来。` : "已经改得够多，梯度为 0，这条样本不再推动更新。" : "还在范围内，正常更新。"}`, hold: 1500 }; }); },
+  draw(g, s, p, t) { const M = Math.max(1, Math.abs(s.A)) * 2, X = g.axes({ x: 44, y: 26, w: g.W - 62, h: 230, xd: [0, 2], yd: s.A >= 0 ? [0, M] : [-M, 0], xt: [0, .5, 1, 1.5, 2], yt: s.A >= 0 ? [0, M / 2, M] : [-M, -M / 2, 0], title: "目标值" }); g.rect(X.X(1 - s.e), 26, X.X(1 + s.e) - X.X(1 - s.e), 230, "shade", .8); const q = [...Array(101)].map((_, i) => i / 50); g.line(q.map(r => [X.X(r), X.Y(r * s.A)]), "soft", 1.5, [5, 5]); g.line(q.map(r => [X.X(r), X.Y(s.L(r))]), "a", 3); const r = Demo.lerp(p.r, s.r, t), x = X.X(r), y = X.Y(s.L(r)); if (s.d) g.arrow(x, y, x + Math.sign(s.d) * 46, y, "b", 3); g.dot(x, y, "b", 8); g.text("概率比 r（灰带为 1 ± ε）", g.W - 18, 286, { size: 12, align: "right", c: "soft" }); }
+});
+</script>
+</body>
+</html>

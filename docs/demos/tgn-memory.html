@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>记忆怎样随事件更新</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="graphs.js"></script>
+<script>
+const { fmt } = Demo, NM = ["小周", "小林", "跑鞋", "奶粉"], EV = [[0, 2, 1], [1, 3, 2], [0, 2, 3], [0, 3, 9], [1, 3, 10], [0, 3, 11]], F = [0, 0, 1, -1];
+Demo.mount({
+  title: "每来一条事件，两端的记忆各更新一次", lead: "上方是 6 条按时间到来的事件。每个点有一个一维的记忆：正是运动，负是母婴。商品的固有特征不变，变的是记忆。",
+  legend: [["a", "记忆偏运动"], ["b", "记忆偏母婴"]], hold: 1500, controls: [{ id: "g", label: "更新门：新消息占多少", min: .1, max: .9, step: .1, value: .5 }, { id: "tau", label: "遗忘的快慢（天）", min: 2, max: 40, step: 2, value: 12 }], height: 330,
+  frames({ g, tau }) { let M = [0, 0, 0, 0], T = [0, 0, 0, 0]; const out = [{ M, k: -1, say: "开始时所有记忆都是 0。" }]; EV.forEach(([a, b, t], k) => { const dt = t - T[a], keep = Math.exp(-dt / tau), old = M.slice(); M = M.slice(); M[a] = (1 - g) * old[a] * keep + g * (.8 * F[b] + .2 * old[b]); M[b] = (1 - g) * old[b] * Math.exp(-(t - T[b]) / tau) + g * (.8 * F[b] + .2 * old[a]); T = T.slice(); T[a] = T[b] = t; out.push({ M, k, say: `第 ${t} 天，${NM[a]}买了${NM[b]}：离上次更新 ${dt} 天，旧记忆保留 ${fmt(keep * 100, 0)}%，再与新消息混合，${NM[a]}的记忆从 ${fmt(old[a])} 变成 <b>${fmt(M[a])}</b>。${k === 3 ? "小周的兴趣开始转向。静态的图只会看到“买过跑鞋和奶粉”，看不出先后。" : ""}`, hold: k === 5 ? 3500 : 1500 }); }); return out; },
+  draw(g, s) { const A = g.axes({ x: 20, y: 0, w: g.W - 40, h: 60, xd: [0, 12], yd: [0, 1], xt: [0, 3, 6, 9, 12] }); g.text("天", 20 + g.W - 40, 88, { size: 11, align: "right", c: "soft" }); EV.forEach(([a, b, t], k) => { g.dot(A.X(t), 40, k <= s.k ? F[b] > 0 ? "a" : "b" : "line", k === s.k ? 9 : 6); g.text(NM[a], A.X(t), 14, { align: "center", size: g.W < 500 ? 9 : 11, c: k === s.k ? "ink" : "soft" }); }); const Q = [[g.W * .25, 150], [g.W * .25, 270], [g.W * .75, 150], [g.W * .75, 270]]; EV.slice(0, Math.max(0, s.k)).forEach(([a, b]) => g.line([Q[a], Q[b]], "line", 2)); if (s.k >= 0) g.line([Q[EV[s.k][0]], Q[EV[s.k][1]]], "c", 4); Q.forEach((q, i) => { Graphs.node(g, q, { r: 26, v: s.M[i], label: fmt(s.M[i]), ring: s.k >= 0 && EV[s.k].slice(0, 2).includes(i) ? "c" : "" }); g.text(NM[i], q[0], q[1] + 40, { align: "center", size: 12 }); }); }
+});
+</script>
+</body>
+</html>

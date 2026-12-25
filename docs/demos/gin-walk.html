@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>补一点结构信息</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="graphs.js"></script>
+<script>
+const { fmt } = Demo;
+Demo.mount({
+  title: "补一点结构信息：走几步能回到原点", lead: "左边一个大环，右边两个小环，每个点都恰好有两个邻居，消息传递分不开。改为计算“随机走 k 步回到原点的概率”，直到两边出现差别。",
+  legend: [["a", "大环"], ["b", "两个小环"]], hold: 1100, controls: [{ id: "m", label: "小环的大小", min: 3, max: 8, step: 1, value: 3 }], height: 350,
+  frames({ m }) {
+    const ring = n => [...Array(n)].map((_, i) => [i, (i + 1) % n]), walk = n => { let v = Array(n).fill(0); v[0] = 1; const o = [v]; for (let k = 0; k < 16; k++) { v = v.map((_, i) => (v[(i + 1) % n] + v[(i + n - 1) % n]) / 2); o.push(v); } return o; }, A = walk(2 * m), B = walk(m), out = []; let hit = 0;
+    for (let k = 0; k <= Math.min(16, m + 3); k++) { const d = Math.abs(A[k][0] - B[k][0]) > 1e-9; if (d && !hit) hit = k; out.push({ m, ring, A, B, k, hit, say: k ? `走 ${k} 步回到原点：大环 <b>${fmt(A[k][0])}</b>，小环 <b>${fmt(B[k][0])}</b>。${d ? hit === k ? `第一次出现差别，正好等于小环的大小 ${m}：绕一整圈回来的路，大环里不存在。` : "" : k % 2 ? "奇数步都回不来，相同。" : "只能原路返回，两边完全相同。"}` : "从黑圈出发，每步随机选一个邻居。颜色深浅是走到那里的概率。", hold: d && hit === k ? 3000 : 1100 }); } return out;
+  },
+  draw(g, s) {
+    const w = g.W / 2, R = Math.min(88, w * .4), ring = (n, cx, cy, r, v, c) => { const Q = [...Array(n)].map((_, i) => [cx + r * Math.sin(i * 2 * Math.PI / n), cy - r * Math.cos(i * 2 * Math.PI / n)]); Graphs.edges(g, Q, s.ring(n), "soft", 1.5); Q.forEach((q, i) => { g.dot(q[0], q[1], "shade", 10); if (v[i]) g.dot(q[0], q[1], c, 10, Math.min(1, v[i] * 1.8)); if (v === s.A[s.k] || v === s.B[s.k]) if (!i) Graphs.node(g, q, { r: 10, c: "line", ring: "ink", alpha: 0 }); }); };
+    ring(2 * s.m, w / 2, 112, R, s.A[s.k], "a"); ring(s.m, w * 1.5 - R * .55, 112, R * .48, s.B[s.k], "b"); ring(s.m, w * 1.5 + R * .55, 112, R * .48, Array(s.m).fill(0), "b");
+    const n = s.m + 3, X = g.axes({ x: 36, y: 240, w: g.W - 52, h: 78, xd: [-.5, n + .5], yd: [0, 1], xt: [...Array(n + 1).keys()], yt: [0, .5, 1], title: "回到原点的概率（横轴：步数）" }), b = (g.W - 52) / (n + 1) * .32; for (let k = 0; k <= s.k; k++) { g.rect(X.X(k) - b, X.Y(s.A[k][0]), b - 1, s.A[k][0] * 78, "a", 1, 2); g.rect(X.X(k) + 1, X.Y(s.B[k][0]), b - 1, s.B[k][0] * 78, "b", 1, 2); }
+  }
+});
+</script>
+</body>
+</html>

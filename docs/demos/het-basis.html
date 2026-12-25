@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>关系很多时怎样省参数</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo;
+Demo.mount({
+  title: "关系很多时，参数怎样不爆炸", lead: "三种做法各需要多少参数。横轴是关系种类数，纵轴是对数刻度。右侧竖线是当前选择的关系数。",
+  legend: [["b", "每种关系一个完整矩阵"], ["a", "若干个基矩阵的组合"], ["c", "共享矩阵 + 关系嵌入"]], hold: 900, controls: [{ id: "d", label: "隐藏维度", min: 16, max: 256, step: 16, value: 64 }, { id: "B", label: "基矩阵个数", min: 1, max: 40, step: 1, value: 8 }], height: 330,
+  frames({ d, B }) { const f = [R => R * d * d, R => B * d * d + R * B, R => d * d + R * d]; return [1, 3, 10, 30, 100, 300, 1000].map(R => ({ R, f, d, B, say: `${R} 种关系：完整矩阵 <b>${f[0](R).toLocaleString()}</b>，${B} 个基 <b>${f[1](R).toLocaleString()}</b>，关系嵌入 <b>${f[2](R).toLocaleString()}</b>。${R <= B ? "关系数不超过基的个数时，基分解反而更费参数，没有必要。" : R >= 300 ? "知识图谱常有几百种关系，多数只出现几次。共享参数也让稀有关系能借用常见关系的数据。" : ""}` })); },
+  draw(g, s) { const L = Math.log10, A = g.axes({ x: 50, y: 30, w: g.W - 70, h: 250, xd: [0, 3], yd: [2, 8], xt: [], yt: [], title: "每层参数量" }); [2, 3, 4, 5, 6, 7, 8].forEach(v => { g.line([[A.X(0), A.Y(v)], [A.X(3), A.Y(v)]], "line", 1); g.text(["100", "1 千", "1 万", "10 万", "100 万", "1 千万", "1 亿"][v - 2], 44, A.Y(v), { size: 11, align: "right", c: "soft" }); }); [1, 10, 100, 1000].forEach(v => g.text(String(v), A.X(L(v)), 294, { size: 11, align: "center", c: "soft" })); g.text("关系种类数", g.W - 20, 314, { size: 12, align: "right", c: "soft" }); g.line([[A.X(L(s.R)), 30], [A.X(L(s.R)), 280]], "soft", 1, [4, 4]); s.f.forEach((f, i) => { const c = ["b", "a", "c"][i]; g.line([...Array(61)].map((_, k) => [A.X(k / 20), A.Y(L(f(10 ** (k / 20))))]), c, 2.5); g.dot(A.X(L(s.R)), A.Y(L(f(s.R))), c, 5); }); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>颜色细化：两张图能不能区分</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="graphs.js"></script>
+<script>
+const S = { star: ["星形与链", [4, [[0, 1], [0, 2], [0, 3]]], [4, [[0, 1], [1, 2], [2, 3]]]], tri: ["六边形与两个三角形", [6, [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]]], [6, [[0, 1], [1, 2], [2, 0], [3, 4], [4, 5], [5, 3]]]], tree: ["两棵不同的树", [7, [[0, 1], [0, 2], [0, 3], [3, 4], [4, 5], [5, 6]]], [7, [[0, 1], [0, 2], [0, 3], [1, 4], [4, 5], [2, 6]]]] }, C = ["shade", "a", "b", "c", "soft", "ink", "line"], NM = ["灰", "蓝", "橙", "绿", "深灰", "黑", "浅灰"];
+Demo.mount({
+  title: "颜色细化：两张图能不能区分", lead: "每一轮，每个点把“自己的颜色 + 邻居颜色的清单”换成一个新颜色，清单相同的点颜色相同。只要两张图的颜色数量不同，就能断定它们不同。",
+  hold: 1600, controls: [{ id: "k", label: "一对图", value: "star", options: Object.entries(S).map(([k, v]) => [k, v[0]]) }, { id: "mark", label: "给一个点做标记", value: false }], height: 310,
+  frames({ k, mark }) {
+    const G = S[k].slice(1), L = G.map(([n, E]) => Graphs.adj(n, E)), pos = G.map(([n, E], q) => k === "tri" ? q ? [[0, .2], [.36, .5], [0, .8], [1, .2], [.64, .5], [1, .8]] : [...Array(6)].map((_, i) => [.5 + .5 * Math.cos(i * Math.PI / 3), .5 + .5 * Math.sin(i * Math.PI / 3)]) : Graphs.layout(n, E, 3)); let c = G.map(([n]) => Array(n).fill(0).map((_, i) => +(mark && i === 0))); const cnt = c => c.map(q => q.reduce((o, v) => (o[v] = (o[v] || 0) + 1, o), {})), show = o => Object.entries(o).map(([v, m]) => `${NM[v]}×${m}`).join("、"), out = [{ G, pos, c, say: mark ? "起始时有一个点被标记，其余相同。" : "起始时所有点颜色相同。" }]; let done = false;
+    for (let r = 1; r <= 3 && !done; r++) { const sig = c.map((q, g) => q.map((v, i) => v + "|" + L[g][i].map(j => q[j]).sort().join(","))), D = [...new Set(sig.flat())].sort(), was = new Set(c.flat()).size; c = sig.map(q => q.map(s => D.indexOf(s) % 7)); const [a, b] = cnt(c), same = show(a) === show(b); done = !same || D.length === was; out.push({ G, pos, c, say: `第 ${r} 轮：左图 ${show(a)}；右图 ${show(b)}。${same ? D.length === was ? "<b>颜色不再变化，两张图仍然一样，测试失败。</b>任何只靠消息传递的网络也分不开它们。" : "暂时一样，继续。" : "<b>数量不同，已经区分开。</b>"}` }); }
+    out.at(-1).hold = 3500; return out;
+  },
+  draw(g, s) { const w = (g.W - 90) / 2; s.G.forEach(([n, E], q) => { const x = 30 + q * (w + 30), W = Math.min(w, 250), Q = Graphs.place(s.pos[q], x + (w - W) / 2, 46, W, 200); g.text(q ? "右图" : "左图", x + w / 2, 14, { bold: true, align: "center" }); Graphs.edges(g, Q, E, "soft", 1.5); Q.forEach((p, i) => { g.dot(p[0], p[1], C[s.c[q][i]], 15); g.box(p[0] - 15, p[1] - 15, 30, 30, "soft", 1, 15); }); }); g.line([[g.W / 2, 30], [g.W / 2, 280]], "line", 1); }
+});
+</script>
+</body>
+</html>

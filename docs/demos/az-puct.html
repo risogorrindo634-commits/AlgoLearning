@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>选择公式里的三股力量</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, K = 4, V = [.1, .35, .5, -.2], NM = ["甲", "乙", "丙", "丁"];
+Demo.mount({
+  title: "选择公式里的三股力量", lead: "四步候选棋，真实价值是 0.1、0.35、0.5、−0.2，每次模拟得到带噪声的结果。得分 = 平均价值 + c × 先验 × √总次数 ÷ (1 + 自己的次数)。",
+  legend: [["a", "平均价值 Q"], ["b", "探索项 U"], ["c", "本次选中"]], hold: 700, controls: [{ id: "c", label: "系数 c", min: 0, max: 10, step: .5, value: 1.5 }, { id: "q", label: "给甲的先验", min: .05, max: .85, step: .05, value: .55 }, { id: "z", label: "估值噪声", min: 0, max: 1, step: .1, value: .4 }], height: 330,
+  frames({ c, q, z }) { const r = rng(8), P = [q, (1 - q) / 3, (1 - q) / 3, (1 - q) / 3], N = Array(K).fill(0), W = Array(K).fill(0), out = []; for (let t = 1; t <= 300; t++) { const S = Math.sqrt(t - 1 + 1e-8), Q = N.map((n, i) => n ? W[i] / n : 0), U = N.map((n, i) => c * P[i] * S / (1 + n)), s = Q.map((v, i) => v + U[i]), a = s.indexOf(Math.max(...s)); if (t <= 10 || [15, 25, 50, 100, 200, 300].includes(t)) { const end = t === 300, top = N.indexOf(Math.max(...N)); out.push({ Q, U, N: N.slice(), a, t, P, say: `第 ${t} 次：选<b>${NM[a]}</b>，Q = ${fmt(Q[a])}，U = ${fmt(U[a])}。${end ? `访问最多的是${NM[top]}（${fmt(N[top] / 299 * 100, 0)}%）。${top === 2 ? "先验偏向甲，但结果把次数引向真正最好的丙。" : c === 0 ? "没有探索项，第一个得到正分的就一直选下去。" : "次数还没有转移到丙：先验太强、噪声太大或 c 不合适。"}` : t === 2 ? "先验最大的先被试。" : ""}`, hold: end ? 3500 : t < 10 ? 900 : 600 }); } N[a]++; W[a] += V[a] + z * r.n(); } return out; },
+  draw(g, s) { const w = (g.W - 40) / K, mx = Math.max(1, ...s.U.map((u, i) => u + Math.max(0, s.Q[i]))), y = 190, k = 140 / mx; g.line([[20, y], [g.W - 20, y]], "soft", 1); NM.forEach((n, i) => { const x = 20 + i * w + w * .22, b = w * .56, q = s.Q[i], h = Math.abs(q) * k; g.rect(x, q >= 0 ? y - h : y, b, q < 0 ? Math.min(h, 46) : h, "a", .85, 3); g.rect(x, y - Math.max(0, q) * k - s.U[i] * k, b, s.U[i] * k, "b", .75, 3); if (i === s.a) g.box(x - 5, 22, b + 10, 214, "c", 2.5, 8); g.text(n, x + b / 2, 12, { align: "center", bold: true }); g.text(`先验 ${fmt(s.P[i])}`, x + b / 2, 252, { align: "center", size: 11, c: "soft" }); g.text(`真值 ${V[i]}`.replace("-", "−"), x + b / 2, 268, { align: "center", size: 11, c: "soft" }); const m = Math.max(1, ...s.N); g.rect(x, 284, b, 12, "shade", 1, 3); g.rect(x, 284, b * s.N[i] / m, 12, "c", 1, 3); g.text(`${s.N[i]} 次`, x + b / 2, 310, { align: "center", size: 12 }); }); }
+});
+</script>
+</body>
+</html>

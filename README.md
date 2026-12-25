@@ -1,6 +1,6 @@
 # AlgoLearning
 
-记录算法学习过程的仓库。主线是“如何从历史数据预测用户未来行为”，覆盖时间序列、表格学习、用户行为序列、自监督、世界模型、迁移优化、从预测到决策，以及通用的图神经网络和强化学习，共 103 篇图解。
+记录算法学习过程的仓库。主线是“如何从历史数据预测用户未来行为”，覆盖时间序列、表格学习、用户行为序列、自监督、世界模型、迁移优化、从预测到决策，以及通用的图神经网络和强化学习，共 108 篇图解。
 
 **[打开学习网站](https://risogorrindo634-commits.github.io/AlgoLearning/)**：从算法地图进入每一篇讲解，可以搜索正文、放大图、记录学完的篇目。
 
@@ -9,8 +9,8 @@
 ```mermaid
 flowchart LR
     ROOT["用历史数据<br/>预测未来行为"] --> F0["基础构件<br/>9 篇"]
-    F0 --> F1["时间序列<br/>16 篇"]
-    F0 --> F2["表格学习<br/>8 篇"]
+    F0 --> F1["时间序列<br/>19 篇"]
+    F0 --> F2["表格学习<br/>10 篇"]
     F0 --> F3["用户行为<br/>24 篇"]
     F0 --> F4["自监督<br/>7 篇"]
     F4 --> F5["世界模型与<br/>分布目标 4 篇"]
@@ -25,7 +25,7 @@ flowchart LR
 
 ## 怎么学
 
-每篇都有一句话、要解决的问题、图解、讲解、注意事项、谱系位置和自测题。“基础构件”的 9 篇、“时间序列”的 16 篇、“表格学习”的 8 篇、“用户行为”的 24 篇、“自监督”的 7 篇、“世界模型”的 4 篇、“迁移优化”的 11 篇、“从预测到决策”的 7 篇、“图神经网络”的 9 篇和“强化学习”的 8 篇都是长文，包含完整推导、手算例子、可运行的实现、可交互动图和参考资料。每个动图都能拖动参数，观察数据怎样流动、算法怎样运行、关键参数带来什么变化。建议先看图和动图，自己讲一遍，再读推导，最后做自测。
+每篇都有一句话、要解决的问题、图解、讲解、注意事项、谱系位置和自测题。“基础构件”的 9 篇、“时间序列”的 19 篇、“表格学习”的 10 篇、“用户行为”的 24 篇、“自监督”的 7 篇、“世界模型”的 4 篇、“迁移优化”的 11 篇、“从预测到决策”的 7 篇、“图神经网络”的 9 篇和“强化学习”的 8 篇都是长文，包含完整推导、手算例子、可运行的实现、可交互动图和参考资料。每个动图都能拖动参数，观察数据怎样流动、算法怎样运行、关键参数带来什么变化。建议先看图和动图，自己讲一遍，再读推导，最后做自测。
 
 时间有限时，先走这条最短路线：
 
@@ -64,6 +64,8 @@ flowchart LR
 | :---: | --- | --- |
 | ☐ | [MiniRocket 与 Hydra：不训练的卷积特征](docs/algorithms/10-time-series/minirocket.md) | 用几千个固定卷积把序列变成一行特征，再训练一个线性分类器，几分钟就能得到接近最强水平的时间序列分类结果。 |
 | ☐ | [时序分类的预训练模型：MOMENT、MantisV2 与 TS2TabPFN](docs/algorithms/10-time-series/ts-classification.md) | 先让模型在大量无标签序列上学会“看懂形状”，面对新任务时冻结它，只用少量标签训练一个简单分类头，甚至完全不训练。 |
+| ☐ | [N-BEATS：一层层减掉已经解释的部分](docs/algorithms/10-time-series/nbeats.md) | 只用全连接层。每一块输出两样东西：对输入的还原，和对未来的预测。还原从输入里减掉，剩下的交给下一块；所有预测加起来就是答案。 |
+| ☐ | [DeepAR 与 TFT：给出范围，用上已知的未来](docs/algorithms/10-time-series/deepar-tft.md) | DeepAR 用一个循环网络学所有序列，每一步输出一个分布，再抽样走出许多条未来。TFT 一次给出全部分位数，并把“未来已经知道的事”和“哪些列有用”放进结构里。 |
 | ☐ | [DLinear：一层线性，检验你是否真的需要 Transformer](docs/algorithms/10-time-series/dlinear.md) | 把历史拆成趋势和季节，各用一个线性层直接写出未来，就胜过了当时的一批长期预测 Transformer。 |
 | ☐ | [PatchTST：把时间序列切成“词”](docs/algorithms/10-time-series/patchtst.md) | 把相邻的若干时间点打包成一个 Token，并让每个变量各走各的。 |
 | ☐ | [iTransformer：把变量当成 Token](docs/algorithms/10-time-series/itransformer.md) | 把坐标轴倒过来，一个变量的整段历史是一个 Token，注意力用来看变量之间的关系。 |
@@ -75,6 +77,7 @@ flowchart LR
 | ☐ | [Chronos 系列：从“数值当词”到分组注意力](docs/algorithms/10-time-series/chronos.md) | 第一代把数值离散成词表交给语言模型，第二代改成 Patch，并用分组注意力统一单变量、多变量和协变量。 |
 | ☐ | [Toto 2.0：连续块掩码加分位数头](docs/algorithms/10-time-series/toto.md) | 训练时遮住连续的一整块，让模型学会一次性补全整段未来。 |
 | ☐ | [TiRex：循环网络的回归](docs/algorithms/10-time-series/tirex.md) | 用 xLSTM 代替注意力，把未来当成“缺测值”，让记忆自己往前滚。 |
+| ☐ | [Time-MoE 与 Sundial：更大的底座，会生成未来](docs/algorithms/10-time-series/time-moe-sundial.md) | Time-MoE 用混合专家把时间序列底座做到 24 亿参数，每次只动用其中一小部分。Sundial 用流匹配一次生成一整段未来，因此能给出“要么回来、要么离开”这种多种可能。 |
 | ☐ | [智能体做时序预测：不是新网络，而是会调度的分析师](docs/algorithms/10-time-series/agentic-forecasting.md) | 智能体自己不算预测值，它看数据、挑方法、做回测、合并结果，再按文字信息调整。好处主要来自合并与上下文，而不是总能挑中最好的那个。 |
 | ☐ | [事件点过程：从 Hawkes 到 Transformer Hawkes](docs/algorithms/10-time-series/point-process.md) | 不把时间切成格子，直接学“此刻每天平均会来几次”这条强度曲线，于是能同时回答下一次何时来、来的是什么。 |
 | ☐ | [不规则时间：GRU-D、神经 CDE 与 ContiFormer](docs/algorithms/10-time-series/irregular-time.md) | 记录时有时无时，“隔了多久”和“有没有记录”都是信息；三种办法分别让记忆衰减、让数据路径驱动状态、让注意力随时间连续变化。 |
@@ -90,6 +93,8 @@ flowchart LR
 | ☐ | [ModernNCA：可学习的近邻投票](docs/algorithms/20-tabular/modernnca.md) | 学一个空间，让标签相同的样本靠在一起，然后按距离加权投票。 |
 | ☐ | [TabPFN：不训练就能预测的表格模型](docs/algorithms/20-tabular/tabpfn.md) | 在海量合成表格上学会“看训练集猜测试集”，遇到新表直接前向一次。 |
 | ☐ | [TabICL：先压成行，再看上下文](docs/algorithms/20-tabular/tabicl.md) | 把每行先压成一个固定长度的向量，再在行与行之间做上下文学习，规模因此能上到 50 万行。 |
+| ☐ | [TabR、TabDPT、LimiX：让表格模型学会查资料](docs/algorithms/20-tabular/tabr-tabdpt.md) | TabR 在预测时去训练集里翻出相似的样本，把它们的标签带进来。TabDPT 和 LimiX 走得更远：先在大量表格上预训练，遇到新表直接参考上下文作答，不再训练。 |
+| ☐ | [关系型深度学习：直接在多张表上学习](docs/algorithms/20-tabular/relational-dl.md) | 业务数据库有很多张表。传统做法先手工汇总成一张宽表，再训练树模型。关系型深度学习把外键当作边，让网络自己沿着表与表的关系去取信息。 |
 | ☐ | [时间漂移下的表格学习：切分、时间嵌入与特征调制](docs/algorithms/20-tabular/temporal-shift.md) | 数据的含义会随时间改变。先把训练和验证切对，再让模型知道“现在是什么时候”，并据此重新解释每个特征。 |
 
 ### 用户行为

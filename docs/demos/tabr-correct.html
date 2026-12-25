@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>差值修正：邻居的答案还要挪一挪</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo;
+Demo.mount({
+  title: "差值修正：邻居的答案还要挪一挪", lead: "横轴是活跃天数，纵轴是消费金额。邻居常常都在同一侧，直接平均会偏。差值修正按距离把每个邻居的答案挪到当前位置。",
+  legend: [["soft", "训练样本"], ["a", "用到的邻居"], ["b", "直接平均"], ["c", "修正后平均"]],
+  controls: [{ id: "x", label: "要预测的活跃天数", min: 0, max: 10, step: .25, value: 9.5 }, { id: "m", label: "取几个邻居", min: 2, max: 20, step: 1, value: 8 }, { id: "z", label: "噪声", min: 0, max: 3, step: .25, value: .75 }], height: 320, hold: 2300,
+  frames({ x, m, z }) { const R = rng(14), f = v => 3 + .22 * v * v, X = [...Array(36)].map(() => { const v = 8.6 * R.u(); return [v, f(v) + z * R.n()]; }), o = X.map((v, i) => [Math.abs(v[0] - x), i]).sort((a, b) => a[0] - b[0]).slice(0, m).map(v => X[v[1]]), avg = o.reduce((s, v) => s + v[1], 0) / m, mx = o.reduce((s, v) => s + v[0], 0) / m, sl = .44 * (x + mx) / 2, C = o.map(v => [v[0], v[1], v[1] + sl * (x - v[0])]), cor = C.reduce((s, v) => s + v[2], 0) / m, b = { X, C, x, avg, cor, f: [...Array(41)].map((_, i) => [i / 4, f(i / 4)]) };
+    return [{ ...b, k: 0, say: `找到 ${m} 个邻居，他们平均活跃 ${fmt(mx, 1)} 天，而要预测的是 ${fmt(x, 1)} 天。` }, { ...b, k: 1, say: `直接平均他们的金额：<b>${fmt(avg, 1)}</b>，真实曲线上是 ${fmt(f(x), 1)}，差 ${fmt(Math.abs(avg - f(x)), 1)}。` }, { ...b, k: 2, hold: 3500, say: `每个邻居加上 T(k−kᵢ)，这里约等于每多一天加 ${fmt(sl, 1)} 元，再平均：<b>${fmt(cor, 1)}</b>，差 ${fmt(Math.abs(cor - f(x)), 1)}。${Math.abs(mx - x) < .4 ? "邻居分布在两侧时，修正的作用不大。" : ""}` }]; },
+  draw(g, s, p, t) { const A = g.axes({ x: 42, y: 20, w: g.W - 60, h: 260, xd: [0, 10.5], yd: [0, 30], xt: [0, 2, 4, 6, 8], yt: [0, 10, 20], xl: "活跃天数" }), Y = v => A.Y(Math.max(0, Math.min(30, v))); g.line(s.f.map(([a, b]) => [A.X(a), Y(b)]), "line", 2); g.line([[A.X(s.x), 20], [A.X(s.x), 280]], "line", 1, [4, 4]); s.X.forEach(v => g.dot(A.X(v[0]), Y(v[1]), "soft", 4, .5)); s.C.forEach(v => { if (s.k === 2) { const u = p.k === 2 ? 1 : t; g.arrow(A.X(v[0]), Y(v[1]), A.X(Demo.lerp(v[0], s.x, u)), Y(Demo.lerp(v[1], v[2], u)), "c", 1.2); } g.dot(A.X(v[0]), Y(v[1]), "a", 5); }); if (s.k) g.dot(A.X(s.x), Y(s.avg), "b", 8); if (s.k === 2) g.dot(A.X(s.x), Y(s.cor), "c", 8); }
+});
+</script>
+</body>
+</html>

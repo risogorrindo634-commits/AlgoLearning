@@ -44,7 +44,7 @@ $\bar\alpha_t$ 从接近 1 逐渐变小，是“还剩多少信号”。
 L=E_{t,\epsilon}\big\Vert\hat x_\theta(x_t,t)-x_0\big\Vert^2
 ```
 
-另一种连续路径的写法叫流匹配，见Sundial。
+另一种连续路径的写法叫流匹配，见 [Sundial](../10-time-series/time-moe-sundial.md)。
 
 ### 第二步：DiffRec，噪声必须很小
 

@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>从一位用户出发，沿外键取出一张小图</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo;
+Demo.mount({
+  title: "从一位用户出发，沿外键取出一张小图", lead: "要在预测日判断用户会不会流失。沿外键一跳一跳地取相关的行，预测日之后的行不能取。",
+  legend: [["ink", "用户"], ["a", "订单"], ["c", "商品"], ["b", "预测日之后，不能用"]],
+  controls: [{ id: "h", label: "走几跳", min: 0, max: 3, step: 1, value: 2 }, { id: "w", label: "每个父行最多取几个子行", min: 1, max: 6, step: 1, value: 4 }, { id: "l", label: "忘记检查时间", value: false }], height: 380, hold: 1700,
+  frames({ h, w, l }) { const O = [[3, 0], [9, 1], [16, 2], [22, 1], [27, 3], [33, 2], [38, 0]], T = 30, ok = O.map((o, i) => i).filter(i => l || O[i][0] < T).slice(-w), it = [...new Set(ok.map(i => O[i][1]))], ex = [[0, 1], [1, 2], [2, 0], [3, 3]], F = [], cell = k => 3 + (k > 0 ? ok.length * 3 : 0) + (k > 1 ? it.length * 3 : 0) + (k > 2 ? it.length * Math.min(w, 2) * 3 : 0), bad = ok.filter(i => O[i][0] >= T).length, S = ["起点只有用户自己这一行：年龄、渠道、注册日。", `第一跳：用户被哪些订单引用？${l ? "没有检查时间" : "只看预测日之前"}，最近 ${ok.length} 单。`, `第二跳：这些订单指向 ${it.length} 件商品，带来价格和评分。`, "第三跳：买过这些商品的其他人的订单。数量增长很快，要限制宽度。"]; for (let k = 0; k <= h; k++) F.push({ O, T, ok, it, k, l, w, hold: k === h ? 3800 : undefined, say: `${S[k]}共 <b>${cell(k)}</b> 个格子。${k === h && bad && k > 0 ? `其中 ${bad} 单发生在未来，离线分数会虚高。` : ""}` }); return F; },
+  draw(g, s) { const X = d => 40 + d / 42 * (g.W - 70), yO = 170, yP = 280, px = i => g.W * (.2 + .2 * i); g.rect(X(s.T), 116, g.W - 14 - X(s.T), 90, "b", .12); g.line([[X(s.T), 108], [X(s.T), 214]], "b", 2, [5, 4]); g.text("预测日", X(s.T), 98, { size: 12, align: "center", c: "b" }); const U = [g.W / 2, 34]; s.O.forEach(([d, p], i) => { const on = s.k > 0 && s.ok.includes(i), fu = d >= s.T; if (on) { g.line([U, [X(d), yO]], fu ? "b" : "a", 2, [], .6); if (s.k > 1) g.line([[X(d), yO], [px(p), yP]], "c", 2, [], .6); } g.dot(X(d), yO, on ? (fu ? "b" : "a") : "line", on ? 10 : 6); }); s.it.forEach(p => { if (s.k > 2) for (let j = 0; j < Math.min(s.w, 2); j++) { const x = px(p) - 18 + j * 36; g.line([[px(p), yP], [x, 344]], "a", 1.5, [], .5); g.dot(x, 344, "a", 6, .6); } }); [0, 1, 2, 3].forEach(p => { const on = s.k > 1 && s.it.includes(p); g.box(px(p) - 24, yP - 13, 48, 26, on ? "c" : "line", on ? 2.5 : 1, 5); g.text("商品" + (p + 1), px(p), yP, { size: 12, align: "center", c: on ? "ink" : "soft" }); }); g.box(U[0] - 34, 18, 68, 32, "ink", 2.5, 6); g.text("用户", ...U, { align: "center", bold: true }); g.text("订单（按时间）", 8, 130, { size: 11, c: "soft" }); }
+});
+</script>
+</body>
+</html>

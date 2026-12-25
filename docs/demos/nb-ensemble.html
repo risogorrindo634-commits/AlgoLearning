@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>许多个不完美的预测，取中位数</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, H = 12;
+Demo.mount({
+  title: "许多个不完美的预测，取中位数", lead: "细线是单个模型的预测。有些误差各不相同，有些误差所有模型都有。逐个加入，看中位数怎样变化。",
+  legend: [["soft", "单个模型"], ["a", "中位数"], ["ink", "真实值"]],
+  controls: [{ id: "v", label: "各模型独有的误差", min: 0, max: 3, step: .1, value: 1.2 }, { id: "b", label: "共有的误差", min: 0, max: 2, step: .1, value: .3 }, { id: "o", label: "跑飞的模型比例", min: 0, max: .3, step: .05, value: .1 }], height: 300, hold: 420,
+  frames({ v, b, o }) { const R = rng(8), tr = [...Array(H)].map((_, t) => 5 + 1.5 * Math.sin(t / 2) + .15 * t), M = [...Array(30)].map(() => { const c = R.n() * .7, s = R.n() * .1, w = R.u() < o ? (R.u() < .5 ? -1 : 1) * 6 : 0; return tr.map((y, t) => y + b + v * (c + s * (t - 5) + .5 * R.n()) + w * t / H); }), med = a => { const q = a.slice().sort((x, y) => x - y), n = q.length; return n % 2 ? q[(n - 1) / 2] : (q[n / 2 - 1] + q[n / 2]) / 2; }, er = p => p.reduce((s, x, t) => s + Math.abs(x - tr[t]), 0) / H, one = M.reduce((s, m) => s + er(m), 0) / 30;
+    return [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 18, 22, 26, 30].map(n => { const K = M.slice(0, n), p = tr.map((_, t) => med(K.map(m => m[t]))), q = tr.map((_, t) => K.reduce((s, m) => s + m[t], 0) / n); return { tr, K, p, hold: n === 30 ? 3500 : undefined, say: `${n} 个模型：中位数误差 <b>${fmt(er(p))}</b>，平均数误差 ${fmt(er(q))}，单个模型平均 ${fmt(one)}。${n === 30 ? `独有的误差互相抵消，共有的误差（${fmt(b, 1)}）一直都在。` : ""}` }; }); },
+  draw(g, s) { const A = g.axes({ x: 42, y: 20, w: g.W - 60, h: 240, xd: [0, H - 1], yd: [-1, 14], xt: [0, 3, 6, 9], yt: [0, 5, 10], xl: "未来第几个月" }), c = v => Math.max(-1, Math.min(14, v)); s.K.forEach(m => g.line(m.map((v, t) => [A.X(t), A.Y(c(v))]), "soft", 1, [], .45)); g.line(s.tr.map((v, t) => [A.X(t), A.Y(v)]), "ink", 2.5, [5, 4]); g.line(s.p.map((v, t) => [A.X(t), A.Y(v)]), "a", 3); }
+});
+</script>
+</body>
+</html>

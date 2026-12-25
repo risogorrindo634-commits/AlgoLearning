@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>两种未来，平均出来的是第三种</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, C = 16, H = 12;
+Demo.mount({
+  title: "两种未来，平均出来的是第三种", lead: "同样的历史之后，用户可能恢复活跃，也可能沉寂。看三种输出方式给出怎样的未来。",
+  legend: [["ink", "历史"], ["soft", "可能发生的真实未来"], ["a", "模型给出的未来"]],
+  controls: [{ id: "p", label: "恢复活跃的概率", min: 0, max: 1, step: .1, value: .5 }, { id: "g", label: "两种未来的差距", min: 0, max: 5, step: .5, value: 3 }], height: 310, hold: 2600,
+  frames({ p, g }) { const R = rng(2), h = [...Array(C)].map((_, t) => 6 + Math.sin(t) + .3 * R.n()), path = d => { const s = .85 + .3 * R.u(); return [...Array(H)].map((_, t) => 6 + Math.sin(C + t) + d * g * s * (1 - Math.exp(-(t + 1) / 4)) + .25 * R.n()); }, T = [...Array(24)].map((_, i) => path((i + .5) / 24 < p ? 1 : -1)), mean = [...Array(H)].map((_, t) => T.reduce((s, q) => s + q[t], 0) / 24), sd = mean.map((m, t) => Math.sqrt(T.reduce((s, q) => s + (q[t] - m) ** 2, 0) / 24)), G = [...Array(16)].map(() => mean.map((m, t) => m + sd[t] * R.n())), S = [...Array(16)].map(() => path(R.u() < p ? 1 : -1)), nr = q => Math.min(...T.map(o => Math.sqrt(o.reduce((s, v, t) => s + (v - q[t]) ** 2, 0) / H))), av = Q => Q.reduce((s, q) => s + nr(q), 0) / Q.length;
+    return [{ h, T, M: [mean], say: `预测平均值：一条线，离最近的真实未来还差 <b>${fmt(nr(mean))}</b>。${g > 1 && p > .1 && p < .9 ? "它落在两种未来之间，那里从来没有人。" : "只有一种未来时，平均值就很好。"}` }, { h, T, M: G, say: `每一步各给一个均值和方差：范围是对的，但每一步各抽各的，路径在两种未来之间乱跳，平均差 <b>${fmt(av(G))}</b>。` }, { h, T, M: S, hold: 3500, say: `一次生成整条路径：每一条都像真实的某种未来，平均差 <b>${fmt(av(S))}</b>。${g > 1 && p > 0 && p < 1 ? `恢复活跃的占 ${S.filter(q => q[H - 1] > 6 + Math.sin(C + H - 1)).length} / 16。` : ""}` }]; },
+  draw(g, s) { const A = g.axes({ x: 36, y: 20, w: g.W - 54, h: 250, xd: [0, C + H - 1], yd: [-1, 13], yt: [0, 5, 10], xt: [0, 8, 16, 24], xl: "周" }); g.rect(A.X(C - 1), 20, A.X(C + H - 1) - A.X(C - 1), 250, "shade", 1); s.T.forEach(q => g.line([[A.X(C - 1), A.Y(s.h[C - 1])], ...q.map((v, t) => [A.X(C + t), A.Y(v)])], "soft", 1, [], .35)); g.line(s.h.map((v, t) => [A.X(t), A.Y(v)]), "ink", 2.5); s.M.forEach(q => g.line([[A.X(C - 1), A.Y(s.h[C - 1])], ...q.map((v, t) => [A.X(C + t), A.Y(Math.max(-1, Math.min(13, v)))])], "a", s.M.length === 1 ? 3.5 : 1.6, [], s.M.length === 1 ? 1 : .75)); }
+});
+</script>
+</body>
+</html>

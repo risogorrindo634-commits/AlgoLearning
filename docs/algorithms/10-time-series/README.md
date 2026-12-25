@@ -1,8 +1,8 @@
 # 时间序列：从“一个模型一份数据”到“一个模型预测一切”
 
-这一族共 16 篇。主体的 10 篇分成两段，前 5 篇回答“一份数据上怎样预测得更准”，后 5 篇回答“怎样训练一个模型，直接用到没见过的数据上”。
+这一族共 19 篇。主体的 11 篇分成两段，前 5 篇回答“一份数据上怎样预测得更准”，后 6 篇回答“怎样训练一个模型，直接用到没见过的数据上”。
 
-另外六篇各有用处：[DLinear](dlinear.md) 用一层线性检验复杂模型是否真的有用；[MiniRocket 与 Hydra](minirocket.md) 处理另一类任务，给整段序列判类别；[时序分类的预训练模型](ts-classification.md)接着回答，分类任务能不能也用上预训练；[事件点过程](point-process.md)直接预测下一次事件何时发生；[不规则时间](irregular-time.md)处理记录时有时无的数据；[智能体做时序预测](agentic-forecasting.md)不提出新网络，而是调度前面这些模型。
+另外几篇各有用处：[N-BEATS](nbeats.md) 用全连接层逐层减去已解释的部分；[DeepAR 与 TFT](deepar-tft.md) 给出范围，并用上已知的未来；[DLinear](dlinear.md) 用一层线性检验复杂模型是否真的有用；[MiniRocket 与 Hydra](minirocket.md) 处理另一类任务，给整段序列判类别；[时序分类的预训练模型](ts-classification.md)接着回答，分类任务能不能也用上预训练；[事件点过程](point-process.md)直接预测下一次事件何时发生；[不规则时间](irregular-time.md)处理记录时有时无的数据；[智能体做时序预测](agentic-forecasting.md)不提出新网络，而是调度前面这些模型。
 
 ## 五个必答题
 
@@ -13,8 +13,8 @@
 | 什么是一个 Token | 时间段、整个变量、离散的数值 | [PatchTST](patchtst.md)、[iTransformer](itransformer.md)、[Chronos](chronos.md) |
 | 变量之间怎样交流 | 不交流、全部展平、分轴交替、按组、经全局 Token 中转 | [PatchTST](patchtst.md)、[Moirai](moirai.md)、[Toto 2.0](toto.md)、[Chronos](chronos.md)、[TimeXer](timexer.md) |
 | 不同量级和频率怎样统一 | 实例归一化、arcsinh、多种 Patch、分辨率前缀 | [Toto 2.0](toto.md)、[Moirai](moirai.md)、[TTM](ttm.md) |
-| 未来怎样生成 | 逐段续写，或把未来当成缺失一次补全 | [TimesFM](timesfm.md)、[Toto 2.0](toto.md)、[TiRex](tirex.md) |
-| 输出一个数还是一个分布 | 点预测、混合分布、分位数 | [Moirai](moirai.md)、[Chronos](chronos.md) |
+| 未来怎样生成 | 逐步抽样、逐段续写、把未来当成缺失一次补全，或从噪声生成整段 | [TimesFM](timesfm.md)、[Toto 2.0](toto.md)、[TiRex](tirex.md)、[Sundial](time-moe-sundial.md) |
+| 输出一个数还是一个分布 | 点预测、参数分布、混合分布、分位数、生成样本 | [DeepAR 与 TFT](deepar-tft.md)、[Moirai](moirai.md)、[Chronos](chronos.md)、[Sundial](time-moe-sundial.md) |
 
 ## 各篇一览
 
@@ -22,6 +22,9 @@
 | --- | --- | --- | --- | --- | --- |
 | [MiniRocket 与 Hydra](minirocket.md) | 固定卷积 + 线性分类 | 无 | 随机组合通道 | 类别 | 否 |
 | [MOMENT、MantisV2、TS2TabPFN](ts-classification.md) | Transformer，或固定卷积加 TabPFN | 时间段 | 无 | 类别 | 冻结骨干，只训练分类头 |
+| [N-BEATS](nbeats.md) | 全连接 + 双重残差 | 无 | 无 | 点 | 否 |
+| [DeepAR](deepar-tft.md) | LSTM | 每个时刻 | 无 | 参数分布，逐步采样 | 否 |
+| [TFT](deepar-tft.md) | LSTM + 注意力 | 每个时刻 | 变量选择 | 分位数 | 否 |
 | [DLinear](dlinear.md) | 线性层 | 无 | 无 | 点 | 否 |
 | [PatchTST](patchtst.md) | Transformer | 时间段 | 无 | 点 | 否 |
 | [iTransformer](itransformer.md) | Transformer | 变量 | 注意力 | 点 | 否 |
@@ -33,6 +36,8 @@
 | [Chronos 系列](chronos.md) | T5，后改为 Patch 编码器 | 数值词，后改为时间段 | 分组注意力 | 采样，后改为分位数 | 是 |
 | [Toto 2.0](toto.md) | 因果 Transformer | 时间段 | 分轴交替 | 分位数 | 是 |
 | [TiRex](tirex.md) | sLSTM | 时间段 | 无 | 分位数 | 是 |
+| [Time-MoE](time-moe-sundial.md) | 因果 Transformer + 混合专家 | 每个时刻 | 无 | 点 | 是 |
+| [Sundial](time-moe-sundial.md) | 因果 Transformer + 流匹配 | 时间段 | 无 | 生成样本 | 是 |
 
 ## 建议的阅读顺序
 

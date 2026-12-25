@@ -251,4 +251,4 @@ if __name__ == "__main__":
 
 ---
 
-上一篇：[MiniRocket 与 Hydra](minirocket.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[DLinear](dlinear.md)
+上一篇：[MiniRocket 与 Hydra](minirocket.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[N-BEATS](nbeats.md)

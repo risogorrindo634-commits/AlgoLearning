@@ -270,4 +270,4 @@ Recall@10（论文表 2）：
 
 ---
 
-上一篇：[TabICL](../20-tabular/tabicl.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[HSTU 与 ULTRA-HSTU](hstu.md)
+上一篇：[关系型深度学习](../20-tabular/relational-dl.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[HSTU 与 ULTRA-HSTU](hstu.md)

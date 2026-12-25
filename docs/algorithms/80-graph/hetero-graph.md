@@ -259,7 +259,7 @@ R-GCN 层与 PyTorch Geometric 的最大差异是 $9.5\times10^{-7}$。5 份数�
 
 ## 在谱系中的位置
 
-R-GCN 是 [GCN](gcn.md) 的多关系版本，Simple-HGN 是 [GAT](gat.md) 的多关系版本，HGT 则更靠近[图 Transformer](graph-transformer.md)。数据库里的多张表用外键相连，天然就是一张异质图。边带有时间时，继续看[时间图](temporal-graph.md)。
+R-GCN 是 [GCN](gcn.md) 的多关系版本，Simple-HGN 是 [GAT](gat.md) 的多关系版本，HGT 则更靠近[图 Transformer](graph-transformer.md)。数据库里的多张表用外键相连，天然就是一张异质图，直接在表上学习的做法见[关系型深度学习](../20-tabular/relational-dl.md)。边带有时间时，继续看[时间图](temporal-graph.md)。
 
 ## 自测
 

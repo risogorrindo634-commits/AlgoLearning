@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TabR：带着问题去翻训练集</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, N = 90;
+Demo.mount({
+  title: "TabR：带着问题去翻训练集", lead: "每个点是一位已知结果的用户，颜色表示是否流失。空心圆是要预测的用户。只有横轴有用，纵轴是噪声列。",
+  legend: [["b", "流失"], ["a", "没流失"], ["ink", "要预测的用户"]],
+  controls: [{ id: "w", label: "投影给噪声列的权重", min: 0, max: 1, step: .05, value: 1 }, { id: "m", label: "取几个邻居", min: 1, max: 40, step: 1, value: 12 }, { id: "s", label: "距离的锐利程度", min: 0, max: 20, step: 1, value: 6 }], height: 370, hold: 1900,
+  frames({ w, m, s }) { const R = rng(9), tr = x => (Math.sin(4 * x) > 0 ? .9 : .1), X = [...Array(N)].map(() => { const x = -1.5 + 3 * R.u(), z = -1.5 + 3 * R.u(); return [x, z, R.u() < tr(x) ? 1 : 0]; }), q = [.45, .1], S = X.map(([x, z]) => -s * ((x - q[0]) ** 2 + w * w * (z - q[1]) ** 2)), o = S.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]).slice(0, m), t = o.map(([v]) => Math.exp(v - o[0][0])), Z = t.reduce((a, b) => a + b), W = o.map(([, i], j) => [i, t[j] / Z]), p = W.reduce((a, [i, v]) => a + v * X[i][2], 0); let e = 0, K = 0; for (let j = 0; j < 200; j++) { const a = [-1.5 + 3 * R.u(), -1.5 + 3 * R.u()], d = X.map(([x, z, y]) => [-s * ((x - a[0]) ** 2 + w * w * (z - a[1]) ** 2), y]).sort((u, v) => v[0] - u[0]).slice(0, m), g = d.map(v => Math.exp(v[0] - d[0][0])), h = g.reduce((u, v) => u + v), r = d.reduce((u, v, i) => u + g[i] / h * v[1], 0); e += (r - tr(a[0])) ** 2; K++; } const b = { X, q, w, W, p };
+    return [{ ...b, k: 0, say: "先把所有人投影到同一个空间。权重越小，纵轴被压得越扁，噪声列越不影响距离。" }, { ...b, k: 1, say: `找出最近的 ${m} 位。最近一位占 <b>${fmt(Math.max(...W.map(v => v[1])) * 100, 0)}%</b> 的权重。` }, { ...b, k: 2, hold: 3500, say: `按权重平均他们的结果：流失概率 <b>${fmt(p)}</b>，真实概率 ${fmt(tr(q[0]))}。换 200 位用户来测，均方根误差 <b>${fmt(Math.sqrt(e / K))}</b>。${w > .6 ? "把噪声列的权重调小再看。" : ""}` }]; },
+  draw(g, s) { const A = g.axes({ x: 40, y: 20, w: g.W - 60, h: 310, xd: [-1.6, 1.6], yd: [-1.6, 1.6], xt: [-1, 0, 1], yt: [], xl: "有用的列" }), P = ([x, z]) => [A.X(x), A.Y(z * Math.max(.04, s.w))], Q = P(s.q); if (s.k) s.W.forEach(([i, v]) => g.line([Q, P(s.X[i])], "ink", 1 + v * 14, [], .35)); const top = new Set(s.W.map(v => v[0])); s.X.forEach((v, i) => g.dot(...P(v), v[2] ? "b" : "a", 5, !s.k || top.has(i) ? .95 : .2)); g.dot(...Q, "bg", 9); g.ring ? g.ring(...Q, "ink", 9) : g.line([...Array(25)].map((_, i) => [Q[0] + 9 * Math.cos(i / 24 * 6.2832), Q[1] + 9 * Math.sin(i / 24 * 6.2832)]), "ink", 2.5); }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>用旧日志估计新策略</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+// 按新旧策略的概率之比给日志重新加权
+const { rng, fmt } = Demo, NAMES = ["不打扰", "发消息", "发券"], KEEP = [.3, .4, .6], COL = ["soft", "a", "b"];
+Demo.mount({
+  title: "用旧日志估计新策略",
+  lead: "旧策略很少发券，新策略想多发。每条日志按“新策略选这个动作的概率 ÷ 旧策略的概率”加权，柱子越高，这条记录说话越响。",
+  legend: [["soft", "不打扰"], ["a", "发消息"], ["b", "发券"]],
+  controls: [{ id: "o", label: "旧策略发券 %", min: 2, max: 60, step: 2, value: 10 }, { id: "w", label: "新策略发券 %", min: 10, max: 90, step: 10, value: 70 }], height: 350, hold: 800,
+  frames({ o, w }) {
+    const old = [(1 - o / 100) / 2, (1 - o / 100) / 2, o / 100], nw = [(1 - w / 100) / 2, (1 - w / 100) / 2, w / 100], truth = nw.reduce((s, p, a) => s + p * KEEP[a], 0), q = rng(1);
+    const L = [...Array(4000)].map(() => { const u = q.u(), a = u < old[0] ? 0 : u < old[0] + old[1] ? 1 : 2; return { a, y: q.u() < KEEP[a] ? 1 : 0, w: nw[a] / old[a] }; });
+    const est = n => { let y = 0, wy = 0, s = 0, s2 = 0; for (const l of L.slice(0, n)) { y += l.y; wy += l.w * l.y; s += l.w; s2 += l.w * l.w; } return { avg: y / n, ips: wy / n, sn: wy / s, ess: s * s / s2 }; };
+    return [1, 2, 3, 4, 6, 8, 10, 12, 50, 200, 1000, 4000].map((n, i, all) => {
+      const e = est(n), l = L[n - 1];
+      return { L: L.slice(0, 12), n, e, truth, mx: Math.max(...nw.map((p, a) => p / old[a])), hold: i === all.length - 1 ? 5000 : undefined,
+        say: n <= 12 ? `第 ${n} 条：旧策略选了<b>${NAMES[l.a]}</b>（概率 ${fmt(old[l.a])}），新策略选它的概率是 ${fmt(nw[l.a])}，权重 <b>${fmt(l.w)}</b>，${l.y ? "留存" : "流失"}。`
+          : `${n} 条日志：直接平均 ${fmt(e.avg, 3)}，加权后 <b>${fmt(e.ips, 3)}</b>，自归一化 <b>${fmt(e.sn, 3)}</b>，真实值 ${fmt(truth, 3)}。加权之后，这些日志只相当于 <b>${fmt(e.ess, 0)}</b> 条新策略自己的日志。` };
+    });
+  },
+  draw(g, s) {
+    const w = g.W - 56, c = w / 12, A = g.axes({ x: 42, y: 24, w, h: 140, xd: [0, 12], yd: [0, s.mx * 1.1], yt: [0, 1, Math.round(s.mx)], title: "前 12 条日志的权重" });
+    s.L.forEach((l, i) => { const on = i < s.n; g.rect(A.X(i) + 3, A.Y(l.w), c - 6, A.Y(0) - A.Y(l.w), COL[l.a], on ? .85 : .15, 3); g.text(l.y ? "留" : "走", A.X(i) + c / 2, 176, { size: 11, align: "center", c: l.y ? "ink" : "soft", alpha: on ? 1 : .3 }); });
+    g.line([[A.X(0), A.Y(1)], [A.X(12), A.Y(1)]], "ink", 1, [4, 4]);
+    const x0 = 92, W = g.W - x0 - 60, rows = [["直接平均", s.e.avg, "soft"], ["IPS", s.e.ips, "a"], ["SNIPS", s.e.sn, "c"]];
+    g.text("留存率的估计（竖线是真实值）", 4, 206, { bold: true });
+    rows.forEach(([n, v, col], i) => { const y = 224 + i * 38; g.text(n, x0 - 8, y + 12, { size: 12, align: "right" }); g.rect(x0, y, W * Math.min(1, v), 24, col, .75, 4); g.text(fmt(v, 3), x0 + W * Math.min(1, v) + 6, y + 12, { size: 12 }); });
+    g.line([[x0 + W * s.truth, 216], [x0 + W * s.truth, 334]], "b", 2.5);
+  }
+});
+</script>
+</body>
+</html>

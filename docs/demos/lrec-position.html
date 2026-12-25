@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>换个顺序问，答案就变了</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+// 语言模型排序的位置偏差，以及多次打乱取平均
+const { rng, fmt } = Demo, N = 10, REL = [.9, .3, .1, -.1, -.2, -.35, -.5, -.6, -.75, -.9];
+Demo.mount({
+  title: "换个顺序问，答案就变了", lead: "10 件候选写进提示词，请语言模型排序。第 1 号才是用户真正想要的。写在后面的候选会被低估，所以每次打乱顺序再问，把名次平均。",
+  legend: [["b", "真正想要的那件"], ["a", "其他候选"]],
+  controls: [{ id: "b", label: "位置偏差", min: 0, max: 3, step: .25, value: 2 }, { id: "z", label: "回答的随机性", min: 0, max: 1, step: .1, value: .4 }, { id: "s", label: "每次都打乱", value: true }], height: 350, hold: 1000,
+  frames({ b, z, s }) {
+    const q = rng(17), sum = Array(N).fill(0), F = [], hits = []; let first = 0; const base = [3, 5, 1, 7, 2, 9, 4, 0, 8, 6];
+    const ask = Q => { const o = [...Array(N).keys()]; if (s) for (let i = N - 1; i > 0; i--) { const j = Math.floor(Q.u() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } else base.forEach((v, i) => o[i] = v); const sc = o.map((it, i) => [it, REL[it] - b * i / N + z * Q.n()]).sort((x, y) => y[1] - x[1]).map(x => x[0]); return { o, rank: sc }; };
+    for (let k = 1; k <= 10; k++) { const { o, rank } = ask(q); rank.forEach((it, i) => sum[it] += i + 1); const avg = sum.map(v => v / k), pos = avg.filter(v => v < avg[0]).length + 1; first += rank[0] === 0; F.push({ o, rank, avg, say: `第 ${k} 次提问：想要的那件写在第 ${o.indexOf(0) + 1} 位，这次排第 <b>${rank.indexOf(0) + 1}</b>。${k} 次平均后，它排第 <b>${pos}</b>。` }); }
+    const Q = rng(99); let one = 0, ten = 0; for (let r = 0; r < 400; r++) { const t = Array(N).fill(0); for (let k = 0; k < 10; k++) { const { rank } = ask(Q); rank.forEach((it, i) => t[it] += i); if (!k) one += rank[0] === 0; } ten += t[0] === Math.min(...t); }
+    F.push({ ...F.at(-1), hold: 5000, say: `重复 400 轮：只问一次，排对第一名的比例 <b>${fmt(one / 4, 0)}%</b>；问 10 次取平均，<b>${fmt(ten / 4, 0)}%</b>。${s ? "" : "不打乱时，问多少次都是同一个偏差，平均消不掉。"}` }); return F;
+  },
+  draw(g, s) {
+    const c = (g.W - 20) / N, rw = (L, y, t) => { g.text(t, 10, y - 12, { size: 12, bold: true }); L.forEach((it, i) => { g.rect(10 + i * c + 1, y, c - 3, 30, it ? "a" : "b", it ? .3 : .95, 4); g.text(String(it + 1), 10 + i * c + c / 2, y + 15, { size: 12, align: "center" }); }); }; rw(s.o, 26, "提示词里的顺序（从前到后）"); rw(s.rank, 92, "模型给出的名次"); L1: { const i = s.o.indexOf(0), j = s.rank.indexOf(0); g.line([[10 + i * c + c / 2, 58], [10 + j * c + c / 2, 90]], "b", 2, [4, 3]); }
+    const A = g.axes({ x: 34, y: 162, w: g.W - 44, h: 150, xd: [0, N], yd: [0, 10], yt: [1, 5, 10], title: "平均名次（越低越好）" }); s.avg.forEach((v, i) => { const w = A.w / N; g.rect(A.X(i) + 4, A.Y(v), w - 8, A.Y(0) - A.Y(v), i ? "a" : "b", i ? .45 : .95, 3); g.text(String(i + 1), A.X(i) + w / 2, 324, { size: 11, align: "center" }); });
+  }
+});
+</script>
+</body>
+</html>

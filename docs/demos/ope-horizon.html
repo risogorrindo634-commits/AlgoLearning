@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>步数一多，权重就集中到几条轨迹上</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+// 多步决策时，权重连乘会让日志迅速失效
+const { rng, fmt } = Demo;
+Demo.mount({
+  title: "步数一多，权重就集中到几条轨迹上", lead: "1000 条轨迹，每天二选一。整条轨迹的权重是每天权重的乘积。下面按权重从大到小，画出每条轨迹占总权重的份额。",
+  legend: [["b", "权重最大的 50 条，每条占多少"], ["a", "有效样本数"]],
+  controls: [{ id: "o", label: "旧策略选 A %", min: 10, max: 90, step: 10, value: 50 }, { id: "w", label: "新策略选 A %", min: 10, max: 90, step: 10, value: 80 }], height: 350, hold: 650,
+  frames({ o, w }) {
+    const q = rng(5), N = 1000, W = Array(N).fill(1), F = [], E = [N], push = h => { const s = W.reduce((a, b) => a + b, 0), ess = s * s / W.reduce((a, b) => a + b * b, 0), top = [...W].sort((a, b) => b - a).slice(0, 50).map(v => v / s); if (h) E.push(ess); F.push({ top, E: [...E], h, hold: h === 20 ? 5000 : undefined, say: h ? `连续 ${h} 天：最大的一条占总权重 <b>${fmt(top[0] * 100, 1)}%</b>，1000 条日志只相当于 <b>${fmt(ess, 0)}</b> 条。${o === w ? "新旧策略完全相同，权重恒为 1。" : ess < 20 ? "估计值几乎由几条轨迹决定，已经不可信。" : ""}` : "还没有开始，每条轨迹的权重都是 1。" }); };
+    push(0); for (let h = 1; h <= 20; h++) { for (let i = 0; i < N; i++) W[i] *= q.u() < o / 100 ? w / o : (100 - w) / (100 - o); push(h); } return F;
+  },
+  draw(g, s) {
+    const m = Math.max(.02, s.top[0] * 1.1), A = g.axes({ x: 46, y: 24, w: g.W - 60, h: 120, xd: [0, 50], yd: [0, m], yt: [0, m / 2].map(v => +v.toPrecision(1)), title: "权重份额，从大到小", xl: "第 1 到第 50 条" });
+    s.top.forEach((v, i) => g.rect(A.X(i) + 1, A.Y(v), A.w / 50 - 2, A.Y(0) - A.Y(v), "b", .85, 1));
+    const L = v => Math.log10(Math.max(1, v)), B = g.axes({ x: 46, y: 196, w: g.W - 60, h: 120, xd: [0, 20], yd: [0, 3.1], xt: [0, 5, 10, 15], title: "有效样本数（对数刻度）", xl: "天数" });
+    for (const v of [1, 10, 100, 1000]) { g.line([[46, B.Y(L(v))], [46 + B.w, B.Y(L(v))]], "line", 1); g.text(String(v), 40, B.Y(L(v)), { size: 11, c: "soft", align: "right" }); }
+    g.line(s.E.map((v, i) => [B.X(i), B.Y(L(v))]), "a", 3); g.dot(B.X(s.h), B.Y(L(s.E[s.h])), "a", 6);
+  }
+});
+</script>
+</body>
+</html>

@@ -1,10 +1,10 @@
 # 用户行为：从一串点击到一个可用的用户表示
 
-这一族的 21 篇大多来自工业系统，论文里结构、工程和业务目标混在一起。拆开来看，它们都在回答七个问题中的一两个。
+这一族的 24 篇大多来自工业系统，论文里结构、工程和业务目标混在一起。拆开来看，它们都在回答八个问题中的一两个。
 
 两条主线是理解其余各篇的起点：[SASRec 主线](sasrec.md)问“下一个会是什么”，[DIN → SIM → TWIN](din-sim.md) 问“这一个会不会点”。
 
-## 七个问题
+## 八个问题
 
 | 问题 | 关键矛盾 | 在哪里讲透 |
 | --- | --- | --- |
@@ -14,6 +14,7 @@
 | 异质特征怎样混 | 年龄与视频标签没有共同的语义空间 | [DCN V2](dcn-v2.md)、[RankMixer](rankmixer.md)、[FAT](fat.md)、[OneTrans](onetrans.md) |
 | 大模型怎样用起来 | 效果随规模增长，线上延迟却不能增长 | [LUM](lum.md)、[NuFormer](nuformer.md)、[PRAGMA](pragma.md)、[规模规律](scaling-laws.md) |
 | 内容和行为怎样编号 | 上亿个随机编号学不过来 | [TIGER](tiger.md)、[GTS-LUM](gts-lum.md)、[OneRec 与 PinRec](generative-rec.md) |
+| 大语言模型与扩散模型怎样做推荐 | 懂文字却不懂用户，能生成却未必真实存在 | [HLLM](hllm.md)、[语言模型直接推荐](llm-rec.md)、[扩散模型做推荐](diffusion-rec.md) |
 | 用户值多少钱 | 大多数人是 0，少数人极高 | [ZILN](ziln.md) |
 
 ## 一条数据的旅程
@@ -40,6 +41,8 @@ flowchart LR
 | [RankMixer](rankmixer.md) 与 [FAT](fat.md) | 都给不同特征不同参数，前者去掉注意力，后者改造注意力 |
 | [OneTrans](onetrans.md) 与 [GTS-LUM](gts-lum.md) | 前者把候选放在历史之后以便缓存，后者放在最前以便带着问题读历史 |
 | [LUM](lum.md) 与 [OneRec](generative-rec.md) | 前者的大模型只产出特征，后者直接产出推荐列表 |
+| [HLLM](hllm.md) 与 [语言模型直接推荐](llm-rec.md) | 前者把语言模型当编码器，输出向量；后者让它直接写出商品编号 |
+| [TIGER](tiger.md) 与 [扩散模型做推荐](diffusion-rec.md) | 前者从左到右逐位写编号，后者可以先写最有把握的一位 |
 | [HSTU](hstu.md) 与 [LAIN](lain.md) | 前者保留“匹配了多少次”，后者按历史长度调整注意力的尖锐程度 |
 
 ## 把各篇的小实验放在一起看

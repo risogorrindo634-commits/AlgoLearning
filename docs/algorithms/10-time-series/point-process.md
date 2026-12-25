@@ -283,4 +283,4 @@ if __name__ == "__main__":
 
 ---
 
-上一篇：[TiRex](tirex.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[不规则时间](irregular-time.md)
+上一篇：[智能体做时序预测](agentic-forecasting.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[不规则时间](irregular-time.md)

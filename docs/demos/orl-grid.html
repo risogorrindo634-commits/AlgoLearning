@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>把零散的好片段拼成一条路</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+// 迷宫：从零散的随机轨迹里拼出一条好路
+const { rng, fmt } = Demo, MZ = ["S..#....", ".#.#.##.", ".#...#..", ".####.#.", "......#.", ".##.#...", "...#..#.", "#....#.G"], MV = [[-1, 0], [1, 0], [0, -1], [0, 1]], S = 64, A = 12, g_ = .95, GOAL = 63, wall = s => MZ[s >> 3][s & 7] === "#";
+const land = (s, a) => { const y = (s >> 3) + MV[a % 4][0], x = (s & 7) + MV[a % 4][1]; return y < 0 || y > 7 || x < 0 || x > 7 || MZ[y][x] === "#" ? s : y * 8 + x; };
+const value = pi => { let V = Array(S).fill(0); for (let k = 0; k < 400; k++) V = V.map((_, s) => { if (s === GOAL || wall(s)) return 0; let v = 0; for (let b = 0; b < 4; b++) { const n = land(s, b), p = .025 + (pi[s] === b ? .9 : 0); v += p * (n === GOAL ? 10 : g_ * V[n]); } return v; }); return V; };
+const best = (() => { let V = Array(S).fill(0), pi = Array(S).fill(0); for (let k = 0; k < 300; k++) { const q = s => [0, 1, 2, 3].map(a => { let v = 0; for (let b = 0; b < 4; b++) { const n = land(s, b); v += (.025 + (a === b ? .9 : 0)) * (n === GOAL ? 10 : g_ * V[n]); } return v; }); V = V.map((_, s) => s === GOAL || wall(s) ? 0 : Math.max(...q(s))); if (k === 299) pi = V.map((_, s) => wall(s) ? 0 : (x => x.indexOf(Math.max(...x)))(q(s))); } return { V, pi }; })();
+Demo.mount({
+  title: "把零散的好片段拼成一条路", lead: "左上角出发，走到右下角得 10 分。12 个动作对应 4 个方向。颜色越深，方法认为这一格越值钱；箭头是它选的方向，数字是价值。",
+  legend: [["a", "价值估计"], ["b", "从起点按箭头走的路线"]],
+  controls: [{ id: "how", label: "方法", value: "0.7", options: [["0.5", "只评估旧策略（τ=0.5）"], ["0.7", "IQL τ=0.7"], ["0.9", "IQL τ=0.9"], ["0.99", "IQL τ=0.99"], ["Q", "普通 Q 学习"]] }, { id: "n", label: "随机轨迹", value: "1000", options: [["100", "100 条"], ["300", "300 条"], ["1000", "1000 条"]] }], height: w => Math.min(w, 420) + 10, hold: 900,
+  frames({ how, n }) {
+    const q = rng(2), N = new Float64Array(S * A), R = new Float64Array(S * A), C = new Map(); n = +n;
+    for (let k = 0; k < n; k++) { let s = 0; for (let t = 0; t < 60; t++) { const a = Math.floor(q.u() * A), m = land(s, q.u() < .1 ? Math.floor(q.u() * 4) : a), i = s * A + a; N[i]++; R[i] += (m === GOAL ? 10 : 0) + .5 * q.n(); const c = C.get(i) ?? C.set(i, {}).get(i); c[m] = (c[m] ?? 0) + 1; s = m; if (s === GOAL) break; } }
+    const Q = Float64Array.from({ length: S * A }, () => 2 * q.n()); let V = new Float64Array(S); const F = [], keys = [0, 10, 20, 40, 80, 160, 400], tot = [...Array(S)].map((_, s) => { let c = 0; for (let a = 0; a < A; a++) c += N[s * A + a]; return c; });
+    for (let k = 0; k <= 400; k++) {
+      if (keys.includes(k)) { const pi = [...Array(S)].map((_, s) => { let b = -1; for (let a = 0; a < A; a++) if ((how === "Q" || N[s * A + a] || !tot[s]) && (b < 0 || Q[s * A + a] > Q[s * A + b])) b = a; return b % 4; }), v = value(pi), path = [0]; for (let s = 0, j = 0; j < 40 && s !== GOAL; j++) { s = land(s, pi[s]); if (path.includes(s)) break; path.push(s); } F.push({ V: Array.from(V), pi, path, k, hold: k === 400 ? 5000 : undefined, say: k ? `第 ${k} 轮：起点自己以为值 <b>${fmt(V[0])}</b>，按箭头走实际得 <b>${fmt(v[0])}</b>（最优 ${fmt(best.V[0])}）。${k === 400 ? path.at(-1) === GOAL ? "没有一条日志需要走完全程，价值会一格一格传回来。" : how === "0.5" ? "随机走法很少到终点，远处的价值差别被噪声淹没。" : "路线断在半途：某处选中了运气好或没试过的动作。" : ""}` : "初始时价值全为 0，动作估计只是随机数。" }); }
+      const W = new Float64Array(S); for (let s = 0; s < S; s++) { if (s === GOAL) continue; if (how === "Q") { let m = -1e9; for (let a = 0; a < A; a++) m = Math.max(m, Q[s * A + a]); W[s] = wall(s) ? 0 : m; } else if (tot[s]) { let x = 0, y = 0; for (let a = 0; a < A; a++) { const i = s * A + a, w = N[i] * (Q[i] > V[s] ? +how : 1 - how); x += w * Q[i]; y += w; } W[s] = x / y; } } V = W;
+      for (const [i, c] of C) { let e = R[i] / N[i]; for (const m in c) e += g_ * c[m] / N[i] * V[m]; Q[i] += .3 * (e - Q[i]); }
+    } return F;
+  },
+  draw(g, s) {
+    const z = Math.min(g.W - 8, 412) / 8, x0 = (g.W - z * 8) / 2, m = Math.max(1, ...s.V), at = i => [x0 + (i & 7) * z + z / 2, (i >> 3) * z + z / 2 + 4];
+    for (let i = 0; i < S; i++) { const [x, y] = at(i), w = wall(i); g.rect(x - z / 2 + 1, y - z / 2 + 1, z - 2, z - 2, w ? "soft" : "shade", w ? .5 : 1, 4); if (w) continue; if (i === GOAL) { g.rect(x - z / 2 + 1, y - z / 2 + 1, z - 2, z - 2, "c", .8, 4); g.text("终点", x, y, { align: "center", bold: true, size: 12 }); continue; } g.rect(x - z / 2 + 1, y - z / 2 + 1, z - 2, z - 2, "a", .75 * Math.max(0, s.V[i]) / m, 4); const [dy, dx] = MV[s.pi[i]]; g.arrow(x - dx * z * .16, y - 4 - dy * z * .16, x + dx * z * .16, y - 4 + dy * z * .16, "ink", 1.6, .8); g.text(fmt(s.V[i], 1), x, y + z * .32, { size: 9, align: "center", c: "ink" }); }
+    g.line(s.path.map(at), "b", 4, [], .75); g.dot(...at(0), "b", 6);
+  }
+});
+</script>
+</body>
+</html>

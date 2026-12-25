@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>逐位写出商品编号，只走存在的路</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+// 约束解码：只允许走前缀树里存在的分支
+const { rng, fmt } = Demo, C = 4;
+Demo.mount({
+  title: "逐位写出商品编号，只走存在的路", lead: "每件商品是 3 位编号，每位 0 到 3，共 64 种组合，只有一部分对应真实商品。每一步保留得分最高的几条前缀。",
+  legend: [["line", "存在的商品"], ["a", "保留的前缀"], ["b", "写出了不存在的编号"]],
+  controls: [{ id: "B", label: "束宽", min: 1, max: 6, step: 1, value: 3 }, { id: "n", label: "真实商品数", min: 6, max: 64, step: 2, value: 16 }, { id: "c", label: "约束解码", value: true }], height: 390, hold: 1700,
+  frames({ B, n, c }) {
+    const q = rng(23), id = [...Array(64).keys()]; for (let i = 63; i > 0; i--) { const j = Math.floor(q.u() * (i + 1)); [id[i], id[j]] = [id[j], id[i]]; } const val = new Set(id.slice(0, n)), pre = [new Set([...val].map(v => v >> 4)), new Set([...val].map(v => v >> 2)), val], W = [1, 4, 16].map(m => [...Array(m)].map(() => { const x = [...Array(C)].map(() => Math.exp(1.3 * q.n())), s = x.reduce((a, b) => a + b); return x.map(v => v / s); }));
+    let beams = [{ v: 0, p: 1 }]; const F = [{ L: [], say: `64 种编号里有 <b>${n}</b> 种是真实商品。语言模型并不知道哪些存在，它只会给每一位的取值打分。` }], L = [];
+    for (let l = 0; l < 3; l++) { let cut = 0; const cand = beams.flatMap(b => W[l][b.v].map((p, k) => ({ v: b.v * C + k, p: b.p * p }))).filter(x => !c || pre[l].has(x.v) || (cut++, false)); beams = cand.sort((x, y) => y.p - x.p).slice(0, B); L.push(beams.map(b => ({ ...b, ok: pre[l].has(b.v) }))); F.push({ L: [...L], say: `第 ${l + 1} 位：${c ? `去掉 ${cut} 条不存在的分支，` : ""}保留 ${beams.length} 条，最高的是 <b>${code(beams[0].v, l + 1)}</b>，概率 ${fmt(beams[0].p, 3)}。` }); }
+    const bad = L[2].filter(b => !b.ok).length; F.push({ L, end: 1, hold: 5000, say: `得到 ${L[2].length} 个编号，<b>${bad}</b> 个不存在。${c ? "每一步都查一次前缀树，结果必然是真实商品。" : bad ? "不存在的编号只能丢掉，白占了束的位置。" : "这次碰巧都存在。"}` }); return F.map(f => ({ ...f, val, pre }));
+  },
+  draw(g, s) {
+    const X = l => 16 + (g.W - 110) * l / 3, Y = (l, v) => 12 + 366 * (v + .5) / C ** l; for (const v of s.val) for (let l = 0; l < 3; l++) g.line([[X(l), l ? Y(l, v >> (6 - 2 * l)) : 195], [X(l + 1), Y(l + 1, v >> (4 - 2 * l))]], "line", 1.5); for (let l = 1; l <= 3; l++) for (let v = 0; v < C ** l; v++) { const ok = s.pre[l - 1].has(v); g.dot(X(l), Y(l, v), ok ? "soft" : "line", l === 3 ? 2.6 : 4, ok ? 1 : .6); }
+    s.L.forEach((bs, l) => bs.forEach(b => { g.line([[X(l), l ? Y(l, b.v >> 2) : 195], [X(l + 1), Y(l + 1, b.v)]], b.ok ? "a" : "b", 3, [], .85); g.dot(X(l + 1), Y(l + 1, b.v), b.ok ? "a" : "b", 6); })); g.dot(X(0), 195, "ink", 6); let last = -99; if (s.L[2]) [...s.L[2]].sort((a, b) => a.v - b.v).forEach(b => { const y = Math.max(last + 15, Y(3, b.v)); last = y; g.text(`${code(b.v, 3)}  ${fmt(b.p, 3)}`, X(3) + 12, y, { size: 12, c: b.ok ? "ink" : "b" }); });
+  }
+});
+function code(v, l) { return [...Array(l)].map((_, i) => (v >> 2 * (l - 1 - i)) & 3).join("-"); }
+</script>
+</body>
+</html>

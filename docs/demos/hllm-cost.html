@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分层之后省了多少</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+// 注意力计算量：全部摊平、分层、分层加缓存
+const { fmt } = Demo, S = v => v >= 1e8 ? fmt(v / 1e8, 1) + " 亿" : v >= 1e4 ? fmt(v / 1e4, 1) + " 万" : fmt(v, 0);
+Demo.mount({
+  title: "分层之后省了多少", lead: "注意力要算的 Token 对数，与序列长度的平方成正比。横条按对数刻度画，每一格是 10 倍。",
+  legend: [["b", "全部文字摊平成一句话"], ["a", "分两层"], ["c", "商品向量提前算好"]],
+  controls: [{ id: "n", label: "历史商品数", min: 10, max: 1000, step: 10, value: 50 }, { id: "m", label: "每件的文字 Token", min: 16, max: 256, step: 16, value: 128 }], height: 270, hold: 1800,
+  frames({ n, m }) {
+    const f = (n * m) ** 2, h = n * m * m + n * n, c = n * n, V = [f, h, c];
+    return [`摊平：${n} 件 × ${m} 个 Token = <b>${S(n * m)}</b> 个 Token 连成一句，两两计算 <b>${S(f)}</b> 对。`, `分两层：每件商品内部 ${S(m * m)} 对，共 ${n} 件，再加商品之间 ${S(n * n)} 对，合计 <b>${S(h)}</b>，是摊平的 1/${fmt(f / h, 0)}。`, `商品描述不随用户变化，向量可以提前算好存起来。线上只剩商品之间的 <b>${S(c)}</b> 对，与用编号向量的模型相同。`].map((say, k) => ({ V, k, say, hold: k === 2 ? 5000 : undefined }));
+  },
+  draw(g, s) { const x0 = 12, w = g.W - 100, L = v => Math.log10(Math.max(1, v)) / 11 * w; for (let i = 0; i <= 11; i++) g.line([[x0 + i * w / 11, 10], [x0 + i * w / 11, 250]], "line", 1); ["摊平", "分两层", "分两层，向量已缓存"].forEach((n, i) => { const on = i <= s.k; g.text(n, x0, 24 + i * 80, { size: 13, bold: i === s.k, alpha: on ? 1 : .4 }); if (on) { g.rect(x0, 38 + i * 80, L(s.V[i]), 30, ["b", "a", "c"][i], .8, 4); g.text(S(s.V[i]), x0 + L(s.V[i]) + 8, 53 + i * 80, { size: 13 }); } }); }
+});
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # AlgoLearning
 
-记录算法学习过程的仓库。主线是“如何从历史数据预测用户未来行为”，覆盖时间序列、表格学习、用户行为序列、自监督、世界模型、迁移优化，以及从预测到决策，共 79 篇图解。
+记录算法学习过程的仓库。主线是“如何从历史数据预测用户未来行为”，覆盖时间序列、表格学习、用户行为序列、自监督、世界模型、迁移优化，以及从预测到决策，共 86 篇图解。
 
 **[打开学习网站](https://risogorrindo634-commits.github.io/AlgoLearning/)**：从算法地图进入每一篇讲解，可以搜索正文、放大图、记录学完的篇目。
 
@@ -9,20 +9,20 @@
 ```mermaid
 flowchart LR
     ROOT["用历史数据<br/>预测未来行为"] --> F0["基础构件<br/>9 篇"]
-    F0 --> F1["时间序列<br/>15 篇"]
+    F0 --> F1["时间序列<br/>16 篇"]
     F0 --> F2["表格学习<br/>8 篇"]
-    F0 --> F3["用户行为<br/>21 篇"]
+    F0 --> F3["用户行为<br/>24 篇"]
     F0 --> F4["自监督<br/>7 篇"]
     F4 --> F5["世界模型与<br/>分布目标 4 篇"]
     F1 & F2 & F3 & F4 & F5 --> F6["优化、漂移<br/>与迁移 11 篇"]
-    F6 --> F7["从预测到决策<br/>4 篇"]
+    F6 --> F7["从预测到决策<br/>7 篇"]
 ```
 
 完整的传承关系、各家族分图和年表见 **[算法谱系](docs/genealogy.md)**。
 
 ## 怎么学
 
-每篇都有一句话、要解决的问题、图解、讲解、注意事项、谱系位置和自测题。“基础构件”的 9 篇、“时间序列”的 15 篇、“表格学习”的 8 篇、“用户行为”的 21 篇、“自监督”的 7 篇、“世界模型”的 4 篇、“迁移优化”的 11 篇和“从预测到决策”的 4 篇都是长文，包含完整推导、手算例子、可运行的实现、可交互动图和参考资料。每个动图都能拖动参数，观察数据怎样流动、算法怎样运行、关键参数带来什么变化。建议先看图和动图，自己讲一遍，再读推导，最后做自测。
+每篇都有一句话、要解决的问题、图解、讲解、注意事项、谱系位置和自测题。“基础构件”的 9 篇、“时间序列”的 16 篇、“表格学习”的 8 篇、“用户行为”的 24 篇、“自监督”的 7 篇、“世界模型”的 4 篇、“迁移优化”的 11 篇和“从预测到决策”的 7 篇都是长文，包含完整推导、手算例子、可运行的实现、可交互动图和参考资料。每个动图都能拖动参数，观察数据怎样流动、算法怎样运行、关键参数带来什么变化。建议先看图和动图，自己讲一遍，再读推导，最后做自测。
 
 时间有限时，先走这条最短路线：
 
@@ -32,6 +32,8 @@ flowchart LR
 4. [SASRec](docs/algorithms/30-user-behavior/sasrec.md) → [DIN → SIM → TWIN](docs/algorithms/30-user-behavior/din-sim.md) → [HSTU 与 ULTRA-HSTU](docs/algorithms/30-user-behavior/hstu.md) → [PinnerFormer](docs/algorithms/30-user-behavior/pinnerformer.md) → [TAPES](docs/algorithms/30-user-behavior/tapes.md) → [NuFormer](docs/algorithms/30-user-behavior/nuformer.md)：弄懂用户行为建模的结构和目标。
 5. [LP-FT](docs/algorithms/60-optimization-transfer/lp-ft.md) → [可塑性丧失与 Shrink-and-Perturb](docs/algorithms/60-optimization-transfer/plasticity.md)：弄懂预训练为什么有时帮倒忙。
 6. [概率校准](docs/algorithms/70-decision/calibration.md) → [保形预测](docs/algorithms/70-decision/conformal-prediction.md) → [增量建模与元学习器](docs/algorithms/70-decision/uplift-metalearners.md) → [因果森林与 DragonNet](docs/algorithms/70-decision/causal-forest-dragonnet.md)：弄懂有了预测之后，怎样决定对谁行动。
+7. [离线策略评估](docs/algorithms/70-decision/off-policy-evaluation.md) → [CQL 与 IQL](docs/algorithms/70-decision/offline-rl.md) → [Decision Transformer](docs/algorithms/70-decision/decision-transformer.md)：弄懂只有旧日志时，怎样评估和学习一连串动作。
+8. [TIGER](docs/algorithms/30-user-behavior/tiger.md) → [HLLM](docs/algorithms/30-user-behavior/hllm.md) → [语言模型直接推荐](docs/algorithms/30-user-behavior/llm-rec.md) → [扩散模型做推荐](docs/algorithms/30-user-behavior/diffusion-rec.md)：弄懂大语言模型和扩散模型怎样进入推荐系统。
 
 ## 目录与进度
 
@@ -68,6 +70,7 @@ flowchart LR
 | ☐ | [Chronos 系列：从“数值当词”到分组注意力](docs/algorithms/10-time-series/chronos.md) | 第一代把数值离散成词表交给语言模型，第二代改成 Patch，并用分组注意力统一单变量、多变量和协变量。 |
 | ☐ | [Toto 2.0：连续块掩码加分位数头](docs/algorithms/10-time-series/toto.md) | 训练时遮住连续的一整块，让模型学会一次性补全整段未来。 |
 | ☐ | [TiRex：循环网络的回归](docs/algorithms/10-time-series/tirex.md) | 用 xLSTM 代替注意力，把未来当成“缺测值”，让记忆自己往前滚。 |
+| ☐ | [智能体做时序预测：不是新网络，而是会调度的分析师](docs/algorithms/10-time-series/agentic-forecasting.md) | 智能体自己不算预测值，它看数据、挑方法、做回测、合并结果，再按文字信息调整。好处主要来自合并与上下文，而不是总能挑中最好的那个。 |
 | ☐ | [事件点过程：从 Hawkes 到 Transformer Hawkes](docs/algorithms/10-time-series/point-process.md) | 不把时间切成格子，直接学“此刻每天平均会来几次”这条强度曲线，于是能同时回答下一次何时来、来的是什么。 |
 | ☐ | [不规则时间：GRU-D、神经 CDE 与 ContiFormer](docs/algorithms/10-time-series/irregular-time.md) | 记录时有时无时，“隔了多久”和“有没有记录”都是信息；三种办法分别让记忆衰减、让数据路径驱动状态、让注意力随时间连续变化。 |
 
@@ -106,6 +109,9 @@ flowchart LR
 | ☐ | [时间间隔编码与目标解耦（TIN / TdPE）](docs/algorithms/30-user-behavior/time-interval.md) | 用“距今多久”而不只是“倒数第几个”来衡量旧行为的影响，并让每类目标有自己的衰减曲线。 |
 | ☐ | [TIGER：给商品编一个有含义的号码，再逐位生成](docs/algorithms/30-user-behavior/tiger.md) | 把商品内容压成几位由粗到细的码，相似的商品共享前几位。推荐变成“逐位写出下一件商品的号码”，新商品也能靠共享的前缀得到推荐。 |
 | ☐ | [OneRec 与 PinRec：生成式推荐](docs/algorithms/30-user-behavior/generative-rec.md) | 不再一层层筛选，直接由模型生成推荐结果，还能指定想要的效果。 |
+| ☐ | [HLLM：让大语言模型读懂商品，再读懂人](docs/algorithms/30-user-behavior/hllm.md) | 先用一个大语言模型把商品的文字读成向量，再用另一个读这串向量、预测下一件。新品第一天就有意义。 |
+| ☐ | [语言模型直接推荐：从提示词到会推理的推荐](docs/algorithms/30-user-behavior/llm-rec.md) | 直接问语言模型会受顺序干扰，还会编造商品。教会它商品编号、约束输出、再用奖励训练推理，才能真正上线。 |
+| ☐ | [扩散模型做推荐：加一点噪声，再学会擦掉它](docs/algorithms/30-user-behavior/diffusion-rec.md) | 把用户的记录或商品的编号弄脏，训练网络还原。还原的过程就是在补上“这个人本来还会喜欢什么”。 |
 | ☐ | [CoLES 与 MLEM：事件序列的对比学习](docs/algorithms/30-user-behavior/coles-mlem.md) | 从同一个用户身上截两段流水，让它们的表示相近，和别人的远离。 |
 | ☐ | [用户模型的规模规律：LLaTTE、Densing Law 与 SUM](docs/algorithms/30-user-behavior/scaling-laws.md) | 用户模型也能靠规模变强，前提是输入信息够丰富，并且系统扛得住。 |
 | ☐ | [ZILN：同时预测“会不会花钱”和“花多少”](docs/algorithms/30-user-behavior/ziln.md) | 多数用户未来消费是 0，少数人消费极高。ZILN 用三个输出描述这种分布：花钱的概率、金额对数的均值和标准差，再用似然一起训练。 |
@@ -155,6 +161,9 @@ flowchart LR
 | ☐ | [因果森林与 DragonNet：把“估计增量”写进模型里](docs/algorithms/70-decision/causal-forest-dragonnet.md) | 因果森林按“增量差别最大”来切分，并用另一半样本估计，所以能给出区间；DragonNet 让网络同时预测结果和发券概率，只保留与混杂有关的信息。 |
 | ☐ | [概率校准：让“80%”真的是 80%](docs/algorithms/70-decision/calibration.md) | 排序准确不等于概率准确。用一小份没见过的数据，学一个从分数到概率的单调映射，就能修正过度自信。 |
 | ☐ | [保形预测：给任何模型配一个有保证的区间](docs/algorithms/70-decision/conformal-prediction.md) | 拿一批没见过的样本量一量模型平时错多少，取第 90% 大的误差当作半径，新样本落在区间内的概率就不低于 90%，不需要对模型和数据分布作任何假设。 |
+| ☐ | [离线策略评估：不上线，怎样知道新策略好不好](docs/algorithms/70-decision/off-policy-evaluation.md) | 旧日志只记录了旧策略选过的动作。按“新策略会不会这样选”重新加权，就能在上线前估计新策略的效果。 |
+| ☐ | [离线强化学习：CQL 与 IQL，只靠旧日志学会连续决策](docs/algorithms/70-decision/offline-rl.md) | 只靠旧日志学连续决策，最大的危险是相信从没试过的动作。CQL 主动压低它们，IQL 从不过问它们。 |
+| ☐ | [Decision Transformer：把决策当成续写](docs/algorithms/70-decision/decision-transformer.md) | 把“还差多少分、现在什么情况、做了什么”排成一句话来续写。想要高分，就在开头写上高分。 |
 
 ## 添加新算法
 

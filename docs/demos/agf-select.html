@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>挑第一名，还是合起来用</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+// 挑一个还是合起来：取决于差距、回测长度和误差相关性
+const { rng, fmt } = Demo, K = 6, Hz = 14, WAYS = [["pick", "挑回测最好的", "b"], ["mean", "简单平均", "soft"], ["w", "按误差倒数加权", "a"], ["one", "一直用总体最好的", "c"]];
+Demo.mount({
+  title: "挑第一名，还是合起来用", lead: "6 个预测方法，各有真实水平。回测只能看到带噪声的成绩。比较几种用法在未来 14 天上的均方误差，重复 1500 次取平均。",
+  legend: WAYS.map(w => [w[2], w[1]]),
+  controls: [{ id: "d", label: "方法之间的真实差距", min: 0, max: 1, step: .1, value: .3 }, { id: "r", label: "误差的相关程度", min: 0, max: .9, step: .1, value: .5 }], height: 320, hold: 1300,
+  frames({ d, r }) {
+    const Fs = [1, 2, 3, 5, 8, 12], res = Fs.map(k => { const q = rng(100 + k), S = { pick: 0, mean: 0, w: 0, one: 0 }; for (let t = 0; t < 1500; t++) { const sd = [...Array(K)].map((_, i) => Math.exp(d * (i / (K - 1) - .5) * 1.4 + d * .5 * q.n())), draw = () => { const c = q.n(); return sd.map(s => s * (Math.sqrt(r) * c + Math.sqrt(1 - r) * q.n())); }, b = Array(K).fill(0); for (let i = 0; i < k * Hz; i++) draw().forEach((e, j) => b[j] += e * e); const j = b.indexOf(Math.min(...b)), w = b.map(v => 1 / v), W = w.reduce((a, c) => a + c); for (let i = 0; i < Hz; i++) { const e = draw(); S.pick += e[j] ** 2; S.one += e[0] ** 2; S.mean += (e.reduce((a, c) => a + c) / K) ** 2; S.w += (e.reduce((a, c, z) => a + c * w[z], 0) / W) ** 2; } } for (const n in S) S[n] /= 1500 * Hz; return S; });
+    return Fs.map((k, i) => { const s = res[i], o = [...WAYS].sort((a, b) => s[a[0]] - s[b[0]]); return { res, Fs, i, hold: i === 5 ? 5500 : undefined, say: `回测 ${k} 段（${k * Hz} 天）：挑第一名 <b>${fmt(s.pick)}</b>，简单平均 ${fmt(s.mean)}，加权 <b>${fmt(s.w)}</b>，固定一个 ${fmt(s.one)}。最好的是${o[0][1]}。${i === 5 ? r >= .8 ? "误差高度相关时，合并几乎没有好处。" : d >= .8 ? "差距很大时，挑对一个胜过把差的也掺进来。" : "差距不大时，合并抵消了各自的误差，再多回测也追不上。" : ""}` }; });
+  },
+  draw(g, s) { const all = s.res.flatMap(r => Object.values(r)), lo = Math.min(...all) * .9, hi = Math.max(...all) * 1.05, A = g.axes({ x: 44, y: 26, w: g.W - 62, h: 250, xd: [0, 5], yd: [lo, hi], yt: [0, 1, 2, 3].map(i => +(lo + (hi - lo) * (i + .3) / 4).toFixed(2)), title: "未来的均方误差", xl: "" }); s.Fs.forEach((k, i) => g.text(String(k), A.X(i), 290, { size: 11, c: "soft", align: "center" })); g.text("回测段数", A.x + A.w, 308, { size: 11, c: "soft", align: "right" }); WAYS.forEach(([n, , c]) => { const P = s.res.map((r, i) => [A.X(i), A.Y(r[n])]); g.line(P, c, 1.5, [], .3); g.line(P.slice(0, s.i + 1), c, 3); g.dot(...P[s.i], c, 5); }); }
+});
+</script>
+</body>
+</html>

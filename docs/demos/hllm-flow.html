@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>先读懂每件商品，再读懂这个人</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+// 分两层读：先把每件商品读成一个向量，再读向量序列
+const { fmt } = Demo, DIM = ["户外", "厨房", "专业", "便宜"], WORD = { 登山: [1, 0, .3, 0], 帐篷: [1, 0, .2, 0], 徒步: [.9, 0, .1, .1], 炉头: [.5, .7, .2, 0], 露营: [.9, .2, 0, .1], 铸铁: [0, .9, .5, 0], 煎锅: [0, 1, .1, 0], 防水: [.6, 0, .4, 0], 轻量: [.5, 0, .7, 0], 平价: [0, 0, 0, 1], 专业: [0, 0, 1, 0], 家用: [0, .7, 0, .4] };
+const mean = ws => DIM.map((_, i) => ws.reduce((s, w) => s + WORD[w][i], 0) / ws.length), HIST = [["家用", "平价", "煎锅"], ["徒步", "平价"], ["帐篷", "防水"], ["登山", "轻量", "专业"]], CAND = [["铸铁", "煎锅"], ["露营", "炉头"], ["登山", "防水"], ["平价", "家用"]];
+Demo.mount({
+  title: "先读懂每件商品，再读懂这个人", lead: "第一层把商品描述读成一个向量，第二层只读这些向量。这里用词向量的平均代替第一个大模型，用按时间衰减的加权平均代替第二个。",
+  legend: [["a", "商品向量"], ["b", "用户向量"], ["c", "匹配分"]],
+  controls: [{ id: "d", label: "越近越重要", min: 0, max: 1.5, step: .1, value: .7 }, { id: "n", label: "候选里有一件从没卖过的", value: true }], height: 400, hold: 1100,
+  frames({ d, n }) {
+    const E = HIST.map(mean), w = E.map((_, i) => Math.exp(d * (i - 3))), s = w.reduce((a, b) => a + b), u = DIM.map((_, j) => E.reduce((a, e, i) => a + w[i] * e[j], 0) / s), nm = v => Math.hypot(...v), C = CAND.map(mean), sc = C.map(c => c.reduce((a, x, i) => a + x * u[i], 0) / nm(c) / nm(u)), top = sc.indexOf(Math.max(...sc)), F = [];
+    HIST.forEach((h, i) => F.push({ k: i + 1, say: `第一层读第 ${i + 1} 件：“${h.join(" ")}”。读到末尾的特殊标记 [ITEM] 时，把整句话的意思压成<b>一个向量</b>。` }));
+    F.push({ k: 4, u: 1, say: `第二层只读 4 个向量，不再看任何文字。最近的一件权重 ${fmt(w[3] / s * 100, 0)}%，最早的 ${fmt(w[0] / s * 100, 0)}%，得到“下一件可能长什么样”的向量。` }); F.push({ k: 4, u: 1, c: 1, hold: 5000, say: `候选同样先过第一层，再与用户向量比较。最高的是“<b>${CAND[top].join(" ")}</b>”，${fmt(sc[top])}。${n ? "第 3 件从没卖过，编号向量无从学起，但它的文字一样能读。" : ""}` });
+    return F.map(f => ({ ...f, E, U: u, C, sc, top, n }));
+  },
+  draw(g, s) {
+    const c = g.W / 4, bars = (v, x, y, w, col, al = 1) => v.forEach((q, i) => { const b = w / 4; g.rect(x + i * b, y, b - 3, 44, "shade", al, 2); g.rect(x + i * b, y + 44, b - 3, -44 * Math.min(1, q), col, .85 * al, 2); });
+    const row = (I, V, y, on, col) => I.forEach((h, i) => { const x = i * c + 4; g.box(x, y, c - 8, 34, "line", 1, 5); g.text(h.join(" "), x + (c - 8) / 2, y + 17, { size: g.W < 480 ? 10 : 12, align: "center", alpha: on(i) ? 1 : .35 }); if (on(i)) { g.arrow(x + c / 2 - 4, y + 36, x + c / 2 - 4, y + 48, "soft"); bars(V[i], x + c * .12, y + 50, c * .7, col); } });
+    g.text("历史，从早到晚", 4, 8, { size: 12, bold: true }); row(HIST, s.E, 18, i => i < s.k, "a");
+    if (s.u) { HIST.forEach((_, i) => g.arrow(i * c + c / 2, 118, g.W / 2, 140, "soft", 1)); bars(s.U, g.W / 2 - c * .45, 144, c * .9, "b"); DIM.forEach((d, i) => g.text(g.W < 480 ? d[0] : d, g.W / 2 - c * .45 + (i + .5) * c * .9 / 4, 197, { size: 10, align: "center", c: "soft" })); }
+    if (s.c) { g.text("候选", 4, 218, { size: 12, bold: true }); row(CAND, s.C, 230, () => true, "a"); s.sc.forEach((v, i) => { g.rect(i * c + 8, 350, (c - 16) * v, 16, "c", i === s.top ? 1 : .4, 3); g.text(fmt(v), i * c + c / 2, 380, { size: 12, align: "center", bold: i === s.top }); }); if (s.n) g.text("新品", 2 * c + 8, 224, { size: 11, c: "b", bold: true }); }
+  }
+});
+</script>
+</body>
+</html>

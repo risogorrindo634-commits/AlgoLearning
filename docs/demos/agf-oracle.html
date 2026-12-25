@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>事后最好的，有多少只是运气</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+// 事后最优的空间有多少只是运气
+const { rng, fmt } = Demo, R = 2500;
+Demo.mount({
+  title: "事后最好的，有多少只是运气", lead: "每条序列上都有几个方法。事后挑误差最小的，看起来总比固定用一个好很多。先让所有方法水平完全相同，看这个“空间”还剩多少。",
+  legend: [["b", "事后挑最小"], ["a", "提前按回测挑"], ["soft", "固定用一个"]],
+  controls: [{ id: "d", label: "方法之间的真实差距", min: 0, max: .8, step: .1, value: 0 }, { id: "h", label: "评测的天数", value: "7", options: [["7", "7 天"], ["14", "14 天"], ["56", "56 天"]] }], height: 330, hold: 900,
+  frames({ d, h }) {
+    h = +h; const q = rng(61), M = 10, or = Array(M).fill(0), pk = Array(M).fill(0); let one = 0, ts = 0; for (let t = 0; t < R; t++) { const sd = [...Array(M)].map(() => Math.exp(d * q.n() - d * d / 2)), err = n => sd.map(s => { let a = 0; for (let i = 0; i < n; i++) a += Math.abs(q.n()); return s * a / n; }), te = err(h), bt = err(28); one += te[0]; let m = 9e9, b = 0; for (let k = 0; k < M; k++) { m = Math.min(m, te[k]); if (bt[k] < bt[b]) b = k; or[k] += m; pk[k] += te[b]; } }
+    const o = one / R, O = or.map(v => v / R / o), Pk = pk.map(v => v / R / o); return O.map((v, k) => ({ O, Pk, k, hold: k === M - 1 ? 5500 : undefined, say: k < M - 1 ? `${k + 1} 个方法：事后挑最小，误差降到 <b>${fmt(v * 100, 0)}%</b>；提前按 28 天回测挑，是 <b>${fmt(Pk[k] * 100, 0)}%</b>。` : `10 个方法：看起来有 <b>${fmt((1 - v) * 100, 0)}%</b> 的改进空间，真正能拿到的是 <b>${fmt((1 - Pk[k]) * 100, 0)}%</b>。${d === 0 ? "所有方法水平完全相同，这个空间全是运气，再聪明的智能体也拿不到。" : "方法之间确有差距，这部分才是挑选能带来的。"}` }));
+  },
+  draw(g, s) { const A = g.axes({ x: 48, y: 26, w: g.W - 64, h: 260, xd: [1, 10], yd: [0, 1.15], yt: [0, .25, .5, .75, 1], xt: [1, 4, 7, 10], title: "相对误差（固定用一个 = 1）", xl: "" }), pt = L => L.map((v, i) => [A.X(i + 1), A.Y(v)]); g.text("方法个数", A.x + A.w, 314, { size: 11, c: "soft", align: "right" }); g.line([[A.X(1), A.Y(1)], [A.X(10), A.Y(1)]], "soft", 2, [5, 4]); [[s.O, "b"], [s.Pk, "a"]].forEach(([L, c]) => { g.line(pt(L), c, 1.5, [], .25); g.line(pt(L).slice(0, s.k + 1), c, 3); g.dot(...pt(L)[s.k], c, 6); }); const x = A.X(s.k + 1); g.line([[x, A.Y(s.O[s.k]) - 8], [x, A.Y(s.Pk[s.k]) + 8]], "ink", 1.5, [2, 3]); }
+});
+</script>
+</body>
+</html>

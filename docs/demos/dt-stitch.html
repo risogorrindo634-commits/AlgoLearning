@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>能不能把两个人的经历拼起来</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+// 拼接：两段各自平庸的经历能否拼成一条好路
+const { fmt } = Demo;
+Demo.mount({
+  title: "能不能把两个人的经历拼起来", lead: "新用户从 A 出发。日志里，从 A 到 M 的人后来都走向了失败；从 B 到 M 的人里，有人走到了 10 分。没有人完整走过“A → M → 10 分”。",
+  legend: [["soft", "日志里走过的"], ["b", "学到的走法"], ["c", "价值沿路传回"]],
+  controls: [{ id: "how", label: "方法", value: "dt", options: [["dt", "按回报模仿"], ["q", "动态规划（Q 学习）"]] }, { id: "k", label: "A 出发且得 10 分的人数", min: 0, max: 5, step: 1, value: 0 }], height: 330, hold: 1700,
+  frames({ how, k }) {
+    const base = [{ e: ["AE"], r: 3, n: 40 }, { e: ["AM", "MX"], r: 0, n: 40 }, { e: ["BM", "MY"], r: 10, n: 20 }]; if (k) base.push({ e: ["AM", "MY"], r: 10, n: k }); const F = [];
+    base.forEach((b, i) => F.push({ show: i + 1, say: `日志第 ${i + 1} 类：${b.n} 人走 ${b.e.map(x => x.split("").join(" → ")).join("，再 ")}，最后得 <b>${b.r}</b> 分。` }));
+    const win = how === "q" || k > 0;
+    if (how === "dt") { F.push({ show: 9, ask: 1, say: `从 A 出发，要求 10 分：日志里从 A 出发又得 10 分的有 <b>${k}</b> 人。${k ? "有样本可以模仿。" : "一个都没有，从 A 出发见过的最高分是 3。"}` }); F.push({ show: 9, pick: k ? ["AM", "MY"] : ["AE"], hold: 5000, say: k ? "找到了成功的先例，于是走 A → M → Y，得 <b>10</b> 分。只要数据里有完整的好轨迹，按回报模仿就够用。" : "只能退而求其次，走 A → E，得 <b>3</b> 分。它以整条轨迹为单位模仿，看不出 A→M 和 M→Y 可以接起来。" }); }
+    else { F.push({ show: 9, val: { Y: 10, X: 0, E: 3 }, say: "动态规划从终点往回算。终点的价值就是得分。" }); F.push({ show: 9, val: { Y: 10, X: 0, E: 3, M: 10 }, say: "站在 M：去 X 得 0，去 Y 得 10，所以 M 的价值是 <b>10</b>，不管之前是从哪里来的。" }); F.push({ show: 9, val: { Y: 10, X: 0, E: 3, M: 10, A: 10, B: 10 }, say: "站在 A：直接走得 3，去 M 值 10，所以应该去 M。" }); F.push({ show: 9, val: { Y: 10, X: 0, E: 3, M: 10, A: 10, B: 10 }, pick: ["AM", "MY"], hold: 5000, say: "学到 A → M → Y，得 <b>10</b> 分。以“一步”为单位传递价值，就能把不同人的片段拼起来。" }); }
+    return F.map(f => ({ ...f, base }));
+  },
+  draw(g, s) {
+    const W = g.W, P = { A: [.1, .28], B: [.1, .78], M: [.48, .53], E: [.55, .12], X: [.9, .78], Y: [.9, .36] }, at = n => [P[n][0] * W, P[n][1] * 320], tag = { A: "A", B: "B", M: "M", E: "3 分", X: "0 分", Y: "10 分" }, seg = (e, c, w, al, off = 0) => { const [x, y] = at(e[0]), [u, v] = at(e[1]), d = Math.hypot(u - x, v - y); g.arrow(x + (u - x) * 26 / d, y + (v - y) * 26 / d + off, u - (u - x) * 28 / d, v - (v - y) * 28 / d + off, c, w, al); };
+    s.base.slice(0, s.show).forEach((b, i) => b.e.forEach(e => seg(e, i === s.show - 1 ? "ink" : "soft", 1.5 + b.n / 14, i === s.show - 1 ? .9 : .45, i === 3 ? 7 : 0))); (s.pick ?? []).forEach(e => seg(e, "b", 6, .9));
+    for (const n in P) { const [x, y] = at(n); g.dot(x, y, s.val?.[n] !== undefined ? "c" : "shade", 23); g.text(tag[n], x, y, { align: "center", size: 12, bold: true }); if (s.val?.[n] !== undefined && n.match(/[ABM]/)) g.text(`价值 ${s.val[n]}`, x, y + 34, { align: "center", size: 12, c: "c", bold: true }); } if (s.ask) g.text("想要 10 分？", at("A")[0], at("A")[1] - 36, { size: 12, c: "b", align: "center", bold: true });
+  }
+});
+</script>
+</body>
+</html>

@@ -168,6 +168,35 @@
      ]
     },
     {
+     "id": "algorithms/10-time-series/nbeats",
+     "title": "N-BEATS：一层层减掉已经解释的部分",
+     "short": "N-BEATS",
+     "summary": "只用全连接层。每一块输出两样东西：对输入的还原，和对未来的预测。还原从输入里减掉，剩下的交给下一块；所有预测加起来就是答案。",
+     "time": "2019（ICLR 2020）",
+     "year": 2019,
+     "related": [
+      "algorithms/10-time-series/dlinear",
+      "algorithms/10-time-series/timemixer",
+      "algorithms/10-time-series/ttm",
+      "algorithms/10-time-series/deepar-tft"
+     ]
+    },
+    {
+     "id": "algorithms/10-time-series/deepar-tft",
+     "title": "DeepAR 与 TFT：给出范围，用上已知的未来",
+     "short": "DeepAR 与 TFT",
+     "summary": "DeepAR 用一个循环网络学所有序列，每一步输出一个分布，再抽样走出许多条未来。TFT 一次给出全部分位数，并把“未来已经知道的事”和“哪些列有用”放进结构里。",
+     "time": "DeepAR 2017；TFT 2019",
+     "year": 2017,
+     "related": [
+      "algorithms/10-time-series/chronos",
+      "algorithms/10-time-series/toto",
+      "algorithms/10-time-series/time-moe-sundial",
+      "algorithms/10-time-series/timexer",
+      "algorithms/10-time-series/nbeats"
+     ]
+    },
+    {
      "id": "algorithms/10-time-series/dlinear",
      "title": "DLinear：一层线性，检验你是否真的需要 Transformer",
      "short": "DLinear",
@@ -301,6 +330,22 @@
      "year": 2025,
      "related": [
       "algorithms/00-foundations/linear-attention-deltanet"
+     ]
+    },
+    {
+     "id": "algorithms/10-time-series/time-moe-sundial",
+     "title": "Time-MoE 与 Sundial：更大的底座，会生成未来",
+     "short": "Time-MoE 与 Sundial",
+     "summary": "Time-MoE 用混合专家把时间序列底座做到 24 亿参数，每次只动用其中一小部分。Sundial 用流匹配一次生成一整段未来，因此能给出“要么回来、要么离开”这种多种可能。",
+     "time": "Time-MoE 2024；Sundial 2025",
+     "year": 2024,
+     "related": [
+      "algorithms/10-time-series/timesfm",
+      "algorithms/10-time-series/toto",
+      "algorithms/10-time-series/tirex",
+      "algorithms/10-time-series/moirai",
+      "algorithms/10-time-series/deepar-tft",
+      "algorithms/60-optimization-transfer/multi-task-experts"
      ]
     },
     {
@@ -441,6 +486,35 @@
      "year": 2025,
      "related": [
       "algorithms/20-tabular/tabpfn"
+     ]
+    },
+    {
+     "id": "algorithms/20-tabular/tabr-tabdpt",
+     "title": "TabR、TabDPT、LimiX：让表格模型学会查资料",
+     "short": "TabR、TabDPT、LimiX",
+     "summary": "TabR 在预测时去训练集里翻出相似的样本，把它们的标签带进来。TabDPT 和 LimiX 走得更远：先在大量表格上预训练，遇到新表直接参考上下文作答，不再训练。",
+     "time": "TabR 2023；TabDPT 2024；LimiX 2025",
+     "year": 2023,
+     "related": [
+      "algorithms/20-tabular/modernnca",
+      "algorithms/20-tabular/tabpfn",
+      "algorithms/20-tabular/tabicl",
+      "algorithms/20-tabular/relational-dl"
+     ]
+    },
+    {
+     "id": "algorithms/20-tabular/relational-dl",
+     "title": "关系型深度学习：直接在多张表上学习",
+     "short": "关系型深度学习",
+     "summary": "业务数据库有很多张表。传统做法先手工汇总成一张宽表，再训练树模型。关系型深度学习把外键当作边，让网络自己沿着表与表的关系去取信息。",
+     "time": "Relational Transformer 2025；KumoRFM-2 2026",
+     "year": 2025,
+     "related": [
+      "algorithms/20-tabular/tabpfn",
+      "algorithms/20-tabular/tabicl",
+      "algorithms/20-tabular/tabr-tabdpt",
+      "algorithms/80-graph/hetero-graph",
+      "algorithms/20-tabular/temporal-shift"
      ]
     },
     {
@@ -1265,6 +1339,7 @@
       "algorithms/80-graph/gcn",
       "algorithms/80-graph/gat",
       "algorithms/80-graph/graph-transformer",
+      "algorithms/20-tabular/relational-dl",
       "algorithms/80-graph/temporal-graph"
      ]
     },

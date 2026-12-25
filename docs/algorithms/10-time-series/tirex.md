@@ -272,4 +272,4 @@ sLSTM 每一格都更好，但只好 1%–3%。水平从 0 跳到 3 之后，两
 
 ---
 
-上一篇：[Toto 2.0](toto.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[智能体做时序预测](agentic-forecasting.md)
+上一篇：[Toto 2.0](toto.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[Time-MoE 与 Sundial](time-moe-sundial.md)

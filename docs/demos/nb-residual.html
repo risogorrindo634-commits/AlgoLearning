@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一块解释一点，剩下的交给下一块</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, L = 48, H = 12, P = 12;
+const solve = (B, y) => { const n = B.length, A = B.map((b, i) => [...B.map(c => b.reduce((s, v, k) => s + v * c[k], 0) + 1e-6), b.reduce((s, v, k) => s + v * y[k], 0)]); B.forEach((_, i) => A[i][i] += 1e-6); for (let i = 0; i < n; i++) { let p = i; for (let j = i; j < n; j++) if (Math.abs(A[j][i]) > Math.abs(A[p][i])) p = j; [A[i], A[p]] = [A[p], A[i]]; for (let j = 0; j < n; j++) if (j !== i) { const f = A[j][i] / A[i][i]; for (let k = i; k <= n; k++) A[j][k] -= f * A[i][k]; } } return A.map((r, i) => r[n] / r[i]); };
+const tr = t => [1, t / L, (t / L) ** 2], se = t => [1, 2, 3].flatMap(k => [Math.cos(2 * Math.PI * k * t / P), Math.sin(2 * Math.PI * k * t / P)]);
+Demo.mount({
+  title: "一块解释一点，剩下的交给下一块", lead: "上图是交给当前这一块的输入，粗线是它能解释的部分。下图是各块预测相加的结果。",
+  legend: [["ink", "这一块看到的输入"], ["b", "它的还原（要减去）"], ["a", "累计预测"], ["soft", "真实未来"]],
+  controls: [{ id: "r", label: "减去已解释的部分", value: true }, { id: "z", label: "噪声", min: 0, max: 1.5, step: .1, value: .4 }, { id: "g", label: "趋势弯曲程度", min: -6, max: 6, step: 1, value: 3 }], height: 400, hold: 2200,
+  frames({ r, z, g }) { const R = rng(5), y = [...Array(L + H)].map((_, t) => 2 + 2 * t / L + g * (t / L) ** 2 * .6 + 1.6 * Math.sin(2 * Math.PI * t / P) + .7 * Math.cos(4 * Math.PI * t / P) + z * R.n()); let x = y.slice(0, L), sum = Array(H).fill(0); const F = [], N = ["趋势块", "季节块", "趋势块", "季节块"], err = f => f.reduce((s, v, i) => s + Math.abs(v - y[L + i]), 0) / H, rms = v => Math.sqrt(v.reduce((s, q) => s + q * q, 0) / v.length);
+    N.forEach((n, k) => { const f = k % 2 ? se : tr, B = f(0).map((_, j) => [...Array(L)].map((_, t) => f(t)[j])), c = solve(B, x), at = t => f(t).reduce((s, v, j) => s + v * c[j], 0), back = x.map((_, t) => at(t)), fore = sum.map((_, i) => at(L + i)); sum = sum.map((v, i) => v + fore[i]); const nx = r ? x.map((v, t) => v - back[t]) : x; F.push({ y, x, back, sum, n, k, hold: k === 3 ? 3500 : undefined, say: `第 ${k + 1} 块（${n}）：输入的波动 ${fmt(rms(x))}，${r ? `减去之后剩 ${fmt(rms(nx))}` : "但不减去，下一块看到的仍是原样"}。累计预测误差 <b>${fmt(err(sum))}</b>。${k === 3 ? (r ? "剩下的只有噪声，后面的块几乎不再贡献。" : "同一件事被解释了两遍，预测加倍，误差很大。真实网络会学着分工，但少了这条提示。") : ""}` }); x = nx; }); return F; },
+  draw(g, s) { const w = g.W - 60, a = Math.min(...s.x, ...s.back, -2) - .5, b = Math.max(...s.x, ...s.back, 2) + .5, A = g.axes({ x: 42, y: 26, w, h: 140, xd: [0, L + H], yd: [a, b], yt: [0], title: `输入 → ${s.n}` }); g.line(s.x.map((v, t) => [A.X(t), A.Y(v)]), "ink", 1.5); g.line(s.back.map((v, t) => [A.X(t), A.Y(v)]), "b", 3); const all = [...s.y, ...s.sum], B = g.axes({ x: 42, y: 214, w, h: 150, xd: [0, L + H], yd: [Math.min(...all) - .5, Math.max(...all) + .5], xt: [0, 12, 24, 36, 48], yt: [0, 5, 10].filter(v => v > Math.min(...all) - .5 && v < Math.max(...all)), title: "累计预测", xl: "月" }); g.rect(B.X(L), 214, B.X(L + H) - B.X(L), 150, "shade", 1); g.line(s.y.slice(0, L + 1).map((v, t) => [B.X(t), B.Y(v)]), "ink", 1.2); g.line(s.y.slice(L).map((v, t) => [B.X(L + t), B.Y(v)]), "soft", 1.5, [4, 3]); g.line(s.sum.map((v, t) => [B.X(L + t), B.Y(v)]), "a", 3); }
+});
+</script>
+</body>
+</html>

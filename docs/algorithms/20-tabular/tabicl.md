@@ -308,4 +308,4 @@ v1 论文承认的局限是推理较慢、只支持分类，以及没有与集�
 
 ---
 
-上一篇：[TabPFN](tabpfn.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[PinnerFormer](../30-user-behavior/pinnerformer.md)
+上一篇：[TabPFN](tabpfn.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[TabR、TabDPT、LimiX](tabr-tabdpt.md)

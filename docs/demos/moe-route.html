@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>路由器分派任务：每次只叫醒两位专家</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, E = 8, C = ["快周期", "慢周期", "突发", "趋势"], cl = ["a", "b", "c", "soft"];
+Demo.mount({
+  title: "路由器分派任务：每次只叫醒两位专家", lead: "四类片段依次到来，路由器给八位专家打分，只用前几名。做过的专家会更擅长，下次更容易被选中。",
+  legend: C.map((c, i) => [cl[i], c]),
+  controls: [{ id: "k", label: "每次叫醒几位", min: 1, max: 8, step: 1, value: 2 }, { id: "b", label: "均衡的力度", min: 0, max: 1, step: .05, value: .4 }], height: 330, hold: 120,
+  frames({ k, b }) { const R = rng(12), W = [...Array(4)].map(() => [...Array(E)].map(() => .3 * R.n())), use = [...Array(E)].map(() => [0, 0, 0, 0]), F = []; for (let n = 0; n < 240; n++) { const c = Math.floor(R.u() * 4), tot = use.map(u => u.reduce((a, q) => a + q, 0)), all = Math.max(1, tot.reduce((a, q) => a + q, 0)), s = W[c].map((v, e) => v - b * 6 * (tot[e] / all - 1 / E) * E / 4), o = s.map((v, e) => [v, e]).sort((x, y) => y[0] - x[0]).slice(0, k).map(q => q[1]); o.forEach(e => { use[e][c]++; W[c][e] += .06; [0, 1, 2, 3].forEach(j => { if (j !== c) W[j][e] += .035; }); }); if (n % 6 === 5) { const t = use.map(u => u.reduce((a, q) => a + q, 0)), S = t.reduce((a, q) => a + q); F.push({ use: use.map(u => u.slice()), c, o, n: n + 1, hold: n === 239 ? 3500 : undefined, say: `第 ${n + 1} 个片段（${C[c]}）交给 ${o.map(e => e + 1).join("、")} 号。最忙的专家承担 <b>${fmt(Math.max(...t) / S * 100, 0)}%</b>，平均应是 ${fmt(100 / E, 0)}%。${n === 239 ? `${t.filter(v => v < S * .02).length} 位几乎没干活。每次只用到 ${fmt(k / E * 100, 0)}% 的专家参数。` : ""}` }); } } return F; },
+  draw(g, s) { const w = (g.W - 28) / E, mx = Math.max(20, ...s.use.map(u => u.reduce((a, q) => a + q, 0))); g.text("路由器", g.W / 2, 22, { align: "center", bold: true }); g.box(g.W / 2 - 46, 8, 92, 28, "ink", 1.5, 6); s.use.forEach((u, e) => { const x = 14 + e * w, on = s.o.includes(e); if (on) g.arrow(g.W / 2, 38, x + w / 2, 72, cl[s.c], 2.5); g.box(x + 3, 76, w - 6, 26, on ? cl[s.c] : "line", on ? 2.5 : 1, 5); g.text(e + 1, x + w / 2, 89, { align: "center", bold: on }); let y = 300; u.forEach((v, c) => { const h = v / mx * 180; y -= h; g.rect(x + 6, y, w - 12, h, cl[c], .8); }); g.text(u.reduce((a, q) => a + q, 0), x + w / 2, y - 9, { size: 11, align: "center", c: "soft" }); }); g.line([[14, 300], [g.W - 14, 300]], "soft", 1); g.text("各专家处理过的片段数", 14, 316, { size: 11, c: "soft" }); }
+});
+</script>
+</body>
+</html>

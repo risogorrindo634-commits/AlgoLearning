@@ -249,4 +249,4 @@ if __name__ == "__main__":
 
 ---
 
-上一篇：[TiRex](tirex.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[事件点过程](point-process.md)
+上一篇：[Time-MoE 与 Sundial](time-moe-sundial.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[事件点过程](point-process.md)

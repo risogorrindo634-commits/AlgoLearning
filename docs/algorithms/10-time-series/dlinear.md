@@ -217,4 +217,4 @@ if __name__ == "__main__":
 
 ---
 
-上一篇：[时序分类的预训练模型](ts-classification.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[PatchTST](patchtst.md)
+上一篇：[DeepAR 与 TFT](deepar-tft.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[PatchTST](patchtst.md)

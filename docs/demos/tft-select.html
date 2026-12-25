@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>变量选择：每一天，各列各占多少</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, N = ["销量", "促销", "星期", "天气", "噪声甲", "噪声乙"], T = 28;
+Demo.mount({
+  title: "变量选择：每一天，各列各占多少", lead: "一家店的销量由星期和促销决定。选择网络给每列一个权重，各列相加为 1。点越大，当天越依赖这一列。",
+  legend: [["a", "权重"], ["b", "促销日"], ["ink", "销量"]],
+  controls: [{ id: "k", label: "选择的锐利程度", min: 0, max: 4, step: .25, value: 2 }, { id: "p", label: "促销的作用", min: 0, max: 2, step: .1, value: 1.2 }, { id: "c", label: "店铺类型", value: "0", options: [["0", "住宅区：周末旺"], ["1", "办公区：周末淡"], ["2", "车站：每天一样"]] }], height: 390, hold: 330,
+  frames({ k, p, c }) { const R = rng(4), wk = [.7, -.8, 0][+c], y = [], pr = [], W = []; for (let t = 0; t < T; t++) { const we = t % 7 > 4, q = [4, 9, 16, 19, 26].includes(t); pr.push(q); y.push(Math.exp((we ? wk : 0) + (q ? p * .6 : 0) + .12 * R.n()) * 5); const s = [.6, q ? p : .1 * p, Math.abs(wk) * (we ? 1.2 : .5), 0, -.4, -.4].map(v => Math.exp(k * v)), z = s.reduce((a, b) => a + b); W.push(s.map(v => v / z)); } const nz = W.reduce((s, w) => s + w[4] + w[5], 0) / T;
+    return y.map((_, t) => ({ y, pr, W, t, hold: t === T - 1 ? 3500 : pr[t] ? 1100 : undefined, say: t === T - 1 ? `两列噪声平均占 <b>${fmt(nz * 100, 0)}%</b>。${k < .5 ? "几乎平均分配，等于没有选择。" : "它们没有被删除，只是份量变小。"}` : `第 ${t + 1} 天${pr[t] ? "，<b>有促销</b>" : ""}：${N.map((n, i) => [n, W[t][i]]).sort((a, b) => b[1] - a[1]).slice(0, 3).map(q => `${q[0]} ${fmt(q[1] * 100, 0)}%`).join("、")}。` })); },
+  draw(g, s) { const x0 = 58, w = (g.W - x0 - 12) / T, A = g.axes({ x: x0, y: 24, w: w * T, h: 100, xd: [0, T], yd: [0, 24], yt: [0, 10, 20], title: "每天销量" }); s.y.forEach((v, t) => g.rect(A.X(t) + 1, A.Y(Math.min(24, v)), w - 2, A.Y(0) - A.Y(Math.min(24, v)), s.pr[t] ? "b" : "ink", t <= s.t ? .8 : .15, 2)); N.forEach((n, i) => { const y = 160 + i * 36; g.text(n, 8, y, { size: 12 }); g.line([[x0, y], [x0 + w * T, y]], "line", 1); s.W.forEach((q, t) => t <= s.t && g.dot(x0 + (t + .5) * w, y, "a", Math.max(1, Math.sqrt(q[i]) * 16), t === s.t ? 1 : .55)); }); }
+});
+</script>
+</body>
+</html>

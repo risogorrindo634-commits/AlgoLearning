@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>基底决定曲线能长成什么样</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, L = 48, H = 12, P = 12;
+const solve = (B, y) => { const n = B.length, A = B.map(b => [...B.map(c => b.reduce((s, v, k) => s + v * c[k], 0)), b.reduce((s, v, k) => s + v * y[k], 0)]); for (let i = 0; i < n; i++) A[i][i] += 1e-6; for (let i = 0; i < n; i++) { let p = i; for (let j = i; j < n; j++) if (Math.abs(A[j][i]) > Math.abs(A[p][i])) p = j; [A[i], A[p]] = [A[p], A[i]]; for (let j = 0; j < n; j++) if (j !== i) { const f = A[j][i] / A[i][i]; for (let k = i; k <= n; k++) A[j][k] -= f * A[i][k]; } } return A.map((r, i) => r[n] / r[i]); };
+Demo.mount({
+  title: "基底决定曲线能长成什么样", lead: "用多项式表示趋势，用正弦余弦表示季节，一起拟合历史，再延伸到未来。",
+  legend: [["ink", "历史"], ["a", "拟合与预测"], ["b", "其中的趋势"], ["soft", "真实未来"]],
+  controls: [{ id: "d", label: "多项式次数", min: 0, max: 6, step: 1, value: 2 }, { id: "k", label: "季节的谐波数", min: 0, max: 6, step: 1, value: 3 }, { id: "j", label: "第 30 个月水平突变", value: false }], height: 300, hold: 1100,
+  frames({ d, k, j }) { const make = sd => { const R = rng(sd); return [...Array(L + H)].map((_, t) => 3 + 2.5 * t / L + 1.4 * Math.sin(2 * Math.PI * t / P) + .8 * Math.cos(6 * Math.PI * t / P) + (j && t >= 30 ? 3 : 0) + .35 * R.n()); }, y = make(11), F = []; const run = (d, k, say, end) => { const f = t => [...[...Array(d + 1)].map((_, q) => (t / L) ** q), ...[...Array(k)].flatMap((_, q) => [Math.cos(2 * Math.PI * (q + 1) * t / P), Math.sin(2 * Math.PI * (q + 1) * t / P)])], c = solve(f(0).map((_, i) => [...Array(L)].map((_, t) => f(t)[i])), y.slice(0, L)), fit = [...Array(L + H)].map((_, t) => f(t).reduce((s, v, i) => s + v * c[i], 0)), trd = fit.map((_, t) => [...Array(d + 1)].reduce((s, _, q) => s + c[q] * (t / L) ** q, 0)), e = (a, b) => fit.slice(a, b).reduce((s, v, i) => s + Math.abs(v - y[a + i]), 0) / (b - a); let av = 0; if (end) for (let q = 1; q <= 40; q++) { const z = make(100 + q), cc = solve(f(0).map((_, i) => [...Array(L)].map((_, t) => f(t)[i])), z.slice(0, L)); for (let h = L; h < L + H; h++) av += Math.abs(f(h).reduce((s, v, i) => s + v * cc[i], 0) - z[h]) / 40 / H; } F.push({ y, fit, trd, hold: end ? 3500 : undefined, say: `${say}历史误差 ${fmt(e(0, L))}，未来误差 <b>${fmt(e(L, L + H))}</b>。${end ? `换 40 组噪声重算，未来误差平均 <b>${fmt(av)}</b>。` + (d > 3 ? "次数越高，历史贴得越紧，延伸出去越不可靠。" : j ? "突变无法用低次多项式表示，趋势被拉歪。" : k < 3 ? "谐波不够，季节里较快的起伏画不出来。" : "次数低、谐波够，延伸平稳。") : ""}` }); }; for (let q = 0; q <= d; q++) run(q, 0, `只用 ${q} 次多项式：`, q === d && !k); for (let q = 1; q <= k; q++) run(d, q, `再加 ${q} 组谐波：`, q === k); return F; },
+  draw(g, s, p, t) { const lo = Math.min(...s.y) - 1.5, hi = Math.max(...s.y) + 1.5, c = v => Math.max(lo, Math.min(hi, v)), A = g.axes({ x: 42, y: 20, w: g.W - 60, h: 240, xd: [0, L + H], yd: [lo, hi], xt: [0, 12, 24, 36, 48], yt: [2, 4, 6, 8, 10].filter(v => v < hi), xl: "月" }); g.rect(A.X(L), 20, A.X(L + H) - A.X(L), 240, "shade", 1); g.line(s.y.slice(0, L + 1).map((v, i) => [A.X(i), A.Y(v)]), "ink", 1.2); g.line(s.y.slice(L).map((v, i) => [A.X(L + i), A.Y(v)]), "soft", 1.5, [4, 3]); g.line(s.trd.map((v, i) => [A.X(i), A.Y(c(Demo.lerp(p.trd[i], v, t)))]), "b", 2, [6, 4]); g.line(s.fit.map((v, i) => [A.X(i), A.Y(c(Demo.lerp(p.fit[i], v, t)))]), "a", 2.5); }
+});
+</script>
+</body>
+</html>

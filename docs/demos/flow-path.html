@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>从噪声走到数据：流匹配</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, N = 120;
+Demo.mount({
+  title: "从噪声走到数据：流匹配", lead: "数据集中在两处：用户要么回来（右），要么离开（左）。从一团噪声出发，每一步按学到的速度移动。",
+  legend: [["a", "走向右边"], ["b", "走向左边"], ["soft", "真实数据的分布"]],
+  controls: [{ id: "K", label: "走几步", min: 1, max: 30, step: 1, value: 10 }, { id: "p", label: "回来的概率", min: .05, max: .95, step: .05, value: .6 }], height: 360, hold: 420,
+  frames({ K, p }) { const R = rng(3), m = [-2, 2], s = .35, w = [1 - p, p], vel = (x, t) => { const d = m.map((q, i) => { const v = t * t * s * s + (1 - t) ** 2; return [w[i] * Math.exp(-((x - t * q) ** 2) / 2 / v) / Math.sqrt(v), q, v]; }), z = d[0][0] + d[1][0] + 1e-30; return d.reduce((a, [c, q, v]) => a + c / z * (q + (t * s * s - (1 - t)) / v * (x - t * q)), 0); }; let x = [...Array(N)].map(() => R.n()); const H = [x.slice()]; for (let k = 0; k < K; k++) { x = x.map(v => v + vel(v, k / K) / K); H.push(x.slice()); } const mid = H[K].filter(v => Math.abs(v) < 1).length / N, rt = H[K].filter(v => v > 0).length / N;
+    return H.map((_, k) => ({ H, k, K, p, w, hold: k === K ? 3500 : undefined, say: k === 0 ? "起点：120 个标准正态的随机数，与数据无关。" : k < K ? `第 ${k} 步，时间 ${fmt(k / K)}。点先一起移动，再逐渐分开。` : `终点：${fmt(rt * 100, 0)}% 落在右边（设定 ${fmt(p * 100, 0)}%），落在中间的占 <b>${fmt(mid * 100, 0)}%</b>。${K === 1 ? "只走一步，所有点都走向平均值。" : K < 5 ? "步数太少，转弯不够及时。" : "每个点都到了某一处真实的位置，而不是平均值。"}` })); },
+  draw(g, s) { const A = g.axes({ x: 30, y: 30, w: g.W - 130, h: 290, xd: [0, 1], yd: [-3.4, 3.4], xt: [0, .5], xl: "时间：噪声 → 数据" }); const fin = s.H[s.K]; fin.forEach((e, i) => { const pt = s.H.slice(0, s.k + 1).map((h, k) => [A.X(k / s.K), A.Y(Math.max(-3.4, Math.min(3.4, h[i])))]); const c = e > 0 ? "a" : "b"; if (pt.length > 1) g.line(pt, c, 1, [], .35); g.dot(...pt.at(-1), c, 3.5, .8); }); const pdf = v => [-2, 2].reduce((a, m, i) => a + s.w[i] * Math.exp(-((v - m) ** 2) / 2 / .1225) / .877, 0); g.line([...Array(69)].map((_, i) => { const v = -3.4 + i * .1; return [A.X(1) + 12 + pdf(v) * 70, A.Y(v)]; }), "soft", 2); g.text("回来", A.X(1) + 20, A.Y(3), { size: 12, c: "a" }); g.text("离开", A.X(1) + 20, A.Y(-3), { size: 12, c: "b" }); }
+});
+</script>
+</body>
+</html>

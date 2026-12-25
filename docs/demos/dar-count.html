@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>次数不是连续的量：负二项与高斯</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, lg = x => { const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, .1208650973866179e-2, -.5395239384953e-5]; let y = x, t = x + 5.5; t -= (x + .5) * Math.log(t); let s = 1.000000000190015; for (const q of c) s += q / ++y; return -t + Math.log(2.5066282746310005 * s / x); };
+Demo.mount({
+  title: "次数不是连续的量：负二项与高斯", lead: "柱子是某用户一天购买次数的概率。平均值相同，两种假设给出很不一样的分布。",
+  legend: [["a", "负二项"], ["b", "高斯"]],
+  controls: [{ id: "m", label: "平均次数", min: .3, max: 15, step: .1, value: 2 }, { id: "a", label: "离散程度 α", min: .05, max: 2, step: .05, value: .8 }], height: 290, hold: 2200,
+  frames({ m, a }) { const k = 1 / a, N = 31, nb = [...Array(N)].map((_, z) => Math.exp(lg(z + k) - lg(k) - lg(z + 1) - k * Math.log(1 + a * m) + z * Math.log(a * m / (1 + a * m)))), v = m + a * m * m, sd = Math.sqrt(v), ga = [...Array(N + 10)].map((_, i) => Math.exp(-((i - 10 - m) ** 2) / 2 / v) / sd / 2.5066), cdf = z => .5 * (1 + Math.sign(z) * Math.sqrt(1 - Math.exp(-2 * z * z / Math.PI))), neg = cdf((-.5 - m) / sd); let c = 0, q = 0; while (c + nb[q] < .9 && q < 30) c += nb[q++];
+    return [{ nb, ga, k: 0, say: `平均 ${fmt(m, 1)} 次。方差 = m + α·m² = ${fmt(m, 1)} + ${fmt(a * m * m, 1)} = <b>${fmt(v, 1)}</b>。只有泊松噪声时方差是 ${fmt(m, 1)}，多出来的是人与人、天与天的差别。` }, { nb, ga, k: 1, say: `负二项只落在 0、1、2……上，不买的概率是 <b>${fmt(nb[0] * 100, 0)}%</b>，90% 的日子不超过 ${q} 次。` }, { nb, ga, k: 2, hold: 3500, say: `平均和方差相同的高斯，有 <b>${fmt(neg * 100, 0)}%</b> 的概率给出负的次数。${neg < .03 ? "平均次数大、离散小时，两者差不多。" : "离散程度越大，这个问题越严重。"}` }]; },
+  draw(g, s) { const mx = Math.max(...s.nb, ...s.ga) * 1.1, A = g.axes({ x: 42, y: 20, w: g.W - 60, h: 230, xd: [-8, 24], yd: [0, mx], xt: [-5, 0, 5, 10, 15, 20], yt: [+(mx / 2).toPrecision(1)], xl: "次数" }), w = A.w / 32; g.line([[A.X(-.5), 20], [A.X(-.5), 250]], "line", 1); if (s.k !== 2 || true) s.nb.slice(0, 24).forEach((v, z) => g.rect(A.X(z) - w / 2 + 1, A.Y(v), w - 2, A.Y(0) - A.Y(v), "a", s.k === 2 ? .35 : .8, 2)); if (s.k === 2) { g.line(s.ga.slice(2, 34).map((v, i) => [A.X(i - 8), A.Y(v)]), "b", 3); } }
+});
+</script>
+</body>
+</html>

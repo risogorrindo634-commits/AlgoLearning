@@ -1,6 +1,6 @@
 # 表格学习：怎样在提升树的主场上赢一次
 
-表格数据的列含义各异、量纲不同、规律常带台阶，样本也往往不多。[GBDT](../00-foundations/gbdt.md) 天生适应这些特点，神经网络则需要一项一项补课。这一族的 8 篇就是补课清单。
+表格数据的列含义各异、量纲不同、规律常带台阶，样本也往往不多。[GBDT](../00-foundations/gbdt.md) 天生适应这些特点，神经网络则需要一项一项补课。这一族的 10 篇就是补课清单。
 
 ## 每一篇补的是哪一课
 
@@ -10,11 +10,11 @@
 | 只看大小顺序，不怕极端值 | 对尺度敏感 | 稳健缩放加平滑截断 | [RealMLP](realmlp.md) |
 | 自动忽略无用列 | 无用列会带来噪声 | 可学习的缩放层 | [RealMLP](realmlp.md) |
 | 几百棵树相加，方差小 | 单个模型方差大 | 共享权重的集成 | [TabM](tabm.md) |
-| 叶子内取平均，等于局部投票 | 参数固定后不再参考样本 | 可学习的近邻 | [ModernNCA](modernnca.md) |
+| 叶子内取平均，等于局部投票 | 参数固定后不再参考样本 | 可学习的近邻、检索 | [ModernNCA](modernnca.md)、[TabR](tabr-tabdpt.md) |
 | 切分时自动考虑列与列的条件关系 | 第一层就把所有列混在一起 | 一列一个 Token，用注意力交互 | [FT-Transformer](ft-transformer.md) |
-| 默认参数就很好用 | 需要调参 | 预训练，拿来即用 | [TabPFN](tabpfn.md)、[TabICL](tabicl.md) |
+| 默认参数就很好用 | 需要调参 | 预训练，拿来即用 | [TabPFN](tabpfn.md)、[TabICL](tabicl.md)、[TabDPT 与 LimiX](tabr-tabdpt.md) |
 
-还有一课是树和网络都要补的：规律会随时间改变，见[时间漂移下的表格学习](temporal-shift.md)。
+还有一课是树和网络都要补的：规律会随时间改变，见[时间漂移下的表格学习](temporal-shift.md)。数据分散在多张表里时，见[关系型深度学习](relational-dl.md)。
 
 ## 三条路线
 
@@ -29,6 +29,9 @@ flowchart LR
     B --> B1["ModernNCA<br/>距离学出来"]
     C --> C1["TabPFN<br/>单元格级注意力"]
     C1 --> C2["TabICL<br/>先压成行"]
+    B --> B2["TabR<br/>检索 + 差值修正"]
+    C1 --> C3["TabDPT、LimiX<br/>真实表格、任意格子"]
+    G --> D["用上其他表"] --> D1["关系型深度学习"]
     B1 -.->|"注意力就是软近邻"| C1
 ```
 
@@ -42,6 +45,7 @@ flowchart LR
 | 几万到几百万行，独立训练 | [GBDT](../00-foundations/gbdt.md) 与 [TabM](tabm.md) 都跑，再做集成 |
 | 要与序列、图像等一起端到端训练 | [PLE 与 PLR](numerical-embeddings.md) 加 [TabM](tabm.md) 的输出头 |
 | 数据按时间切分，规律会变 | [GBDT](../00-foundations/gbdt.md) 与带数值嵌入的 MLP；谨慎使用近邻类方法 |
+| 信息分散在多张表里 | 先手工聚合一跳、两跳，加 [GBDT](../00-foundations/gbdt.md)；任务很多时再试 [关系型深度学习](relational-dl.md) |
 | 需要解释“为什么这样预测” | [ModernNCA](modernnca.md) 可以直接列出依据的邻居 |
 
 ## 六组小实验放在一起看

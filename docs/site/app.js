@@ -269,7 +269,7 @@ const showHome = () => {
   main.innerHTML = `
 <section class="hero"><canvas id="flow" aria-hidden="true"></canvas><div class="inner">
   <h1>读懂算法，<br>从历史预测未来</h1>
-  <p>${items.length} 个算法，${families.length} 个家族。每篇都有图解、公式和自测，从梯度提升树一直讲到世界模型。</p>
+  <p>${items.length} 个算法，${families.length} 个家族。每篇都有图解、公式和自测，从梯度提升树一直讲到图神经网络和强化学习。</p>
   <div class="actions">${next ? `<a class="go" href="${href(next.id)}">${done || state.last ? '继续学习' : '从这里开始'}：${esc(next.short)}</a>` : ''}<a class="more" href="#/genealogy">查看谱系图</a></div>
 </div></section>
 <section class="inner"><div class="map">

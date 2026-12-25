@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>抽几个邻居才够</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="graphs.js"></script>
+<script>
+const { fmt, rng } = Demo;
+Demo.mount({
+  title: "抽几个邻居才够", lead: "一个用户有 100 个邻居，每个邻居有一个值，真实平均是绿线。每次抽 S 个求平均，重复 300 次，看这些估计散得多开。",
+  legend: [["a", "每次抽样得到的平均"], ["c", "真实平均"]], hold: 900,
+  controls: [{ id: "z", label: "邻居之间的差异", min: .2, max: 2, step: .2, value: 1 }, { id: "rep", label: "有放回地抽", value: false }], height: 330,
+  frames({ z, rep }) {
+    const r = rng(8), X = [...Array(100)].map(() => .5 + z * r.n()), mu = X.reduce((a, b) => a + b) / 100, sd = [], out = []; for (const S of [1, 2, 5, 10, 25, 50, 100]) { const M = [...Array(300)].map(() => { const p = X.slice(); let s = 0; for (let k = 0; k < S; k++) { const j = rep ? r.u() * 100 | 0 : k + (r.u() * (100 - k) | 0); s += p[j]; if (!rep) [p[k], p[j]] = [p[j], p[k]]; } return s / S; }), e = Math.sqrt(M.reduce((a, m) => a + (m - mu) ** 2, 0) / 300); sd.push([S, e]); out.push({ M, mu, sd: sd.slice(), S, z, say: `抽 <b>${S}</b> 个：标准误差 <b>${fmt(e)}</b>。${S === 5 ? "从 1 个增加到 5 个，误差减半还多。" : S === 25 ? "误差按 1/√S 下降，再往上每一点改进都更贵。论文第一跳取的就是 25。" : S === 100 ? rep ? "有放回时，即使抽 100 次也会漏掉一部分邻居。" : "全部取到，误差为 0。" : ""}` }); } return out;
+  },
+  draw(g, s) {
+    const b = 41, lo = s.mu - 3.2 * s.z, hi = s.mu + 3.2 * s.z, C = Array(b).fill(0); s.M.forEach(m => C[Math.max(0, Math.min(b - 1, Math.floor((m - lo) / (hi - lo) * b)))]++); const mx = Math.max(...C), A = g.axes({ x: 20, y: 28, w: g.W - 40, h: 140, xd: [lo, hi], yd: [0, 1.1], xt: [-2, -1, 0, 1, 2, 3].filter(v => v > lo && v < hi), title: `抽 ${s.S} 个邻居，300 次的结果` }), w = (g.W - 40) / b; C.forEach((c, i) => c && g.rect(20 + i * w, A.Y(c / mx), w - 1, c / mx * 127, "a", .75, 2)); g.line([[A.X(s.mu), 30], [A.X(s.mu), 168]], "c", 2.5);
+    const B = g.axes({ x: 40, y: 224, w: g.W - 60, h: 74, xd: [0, 2], yd: [0, s.z * 1.15], yt: [0, s.z], title: "标准误差（横轴：抽样数 S，对数刻度）" }); g.line(s.sd.map(([S, e]) => [B.X(Math.log10(S)), B.Y(e)]).concat(s.sd.length < 2 ? [[B.X(0), B.Y(s.sd[0][1])]] : []), "a", 2.5); s.sd.forEach(([S, e]) => { g.dot(B.X(Math.log10(S)), B.Y(e), "a", 4); g.text(String(S), B.X(Math.log10(S)), 310, { size: 11, align: "center", c: "soft" }); });
+  }
+});
+</script>
+</body>
+</html>

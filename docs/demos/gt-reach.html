@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一步看全图，还是一层一层传</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="graphs.js"></script>
+<script>
+const { fmt } = Demo, n = 36, G = (() => { const E = []; for (let i = 0; i < n; i++) { const x = i % 9, y = i / 9 | 0; if (x < 8 && (x !== 4 || y === 1)) E.push([i, i + 1]); if (y < 3) E.push([i, i + 9]); } return E; })(), L = Graphs.adj(n, G), P = [...Array(n)].map((_, i) => [(i % 9) / 8 + (i % 9 > 4 ? .02 : 0), (i / 9 | 0) / 3]), dist = s => { const d = Array(n).fill(99), q = [s]; d[s] = 0; for (const v of q) for (const u of L[v]) if (d[u] > 98) { d[u] = d[v] + 1; q.push(u); } return d; };
+Demo.mount({
+  title: "一层一层传，还是一步看全图", lead: "黑圈要读取绿圈的信息，两半之间只有一座桥。消息传递每层走一步；全局注意力每层都看所有点，但默认不知道谁近谁远。",
+  legend: [["a", "已经看得到的点"], ["c", "目标"]], hold: 900, controls: [{ id: "m", label: "方式", value: "mp", options: [["mp", "消息传递"], ["att", "全局注意力"], ["spd", "注意力 + 最短路偏置"]] }, { id: "b", label: "对远处的惩罚", min: 0, max: 1, step: .1, value: .3 }], height: 300,
+  frames({ m, b }) { const d = dist(9), far = 35, D = d[far]; if (m === "mp") return [...Array(D + 1)].map((_, k) => ({ w: d.map(v => v <= k ? 1 : 0), k, d, m, say: `${k} 层：看得到 ${d.filter(v => v <= k).length} 个点。${k === D ? `目标在 <b>${D}</b> 步之外，至少要 ${D} 层，而且信息要挤过唯一的桥。` : ""}`, hold: k === D ? 3000 : 600 })); const e = d.map(v => Math.exp(m === "spd" ? -b * v : 0)), t = e.reduce((a, c) => a + c), w = e.map(v => v / t), mx = Math.max(...w); return [{ w: d.map(() => 0), k: 0, d, m, say: "一层之内，和所有 36 个点计算注意力，共 36×36 = 1296 对。" }, { w: w.map(v => v / mx), k: 1, d, m, say: m === "att" ? `目标立刻可见，但所有同特征的点权重都是 <b>${fmt(w[far], 3)}</b>：邻居和最远的点没有区别，图的结构丢了。` : `每个最短路距离有一个可学习的偏置。惩罚 ${b} 时，邻居的权重是 <b>${fmt(w[0], 3)}</b>，目标是 <b>${fmt(w[far], 3)}</b>。${b === 0 ? "惩罚为 0 就退回普通注意力。" : b > .7 ? "惩罚很大时几乎只看邻居，接近消息传递。" : ""}训练可以把任意距离的偏置调高，例如专看 ${D} 步外。`, hold: 3500 }]; },
+  draw(g, s) { const Q = Graphs.place(P, 28, 30, g.W - 56, 230); Graphs.edges(g, Q, G, "soft", 1.2); Q.forEach((q, i) => { g.dot(q[0], q[1], "shade", 11); if (s.w[i]) g.dot(q[0], q[1], "a", 11, .15 + s.w[i] * .75); if (i === 9 || i === 35) Graphs.node(g, q, { r: 11, alpha: 0, ring: i === 9 ? "ink" : "c" }); g.text(String(s.d[i]), q[0], q[1], { align: "center", size: 10 }); }); g.text("数字：到黑圈的最短路距离", 28, 286, { size: 11, c: "soft" }); }
+});
+</script>
+</body>
+</html>

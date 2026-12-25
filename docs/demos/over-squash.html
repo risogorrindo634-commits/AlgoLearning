@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>远处的信息被压扁</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="graphs.js"></script>
+<script>
+const { fmt } = Demo;
+Demo.mount({
+  title: "远处的信息被压扁", lead: "根节点只有一个固定长度的向量，却要装下所有叶子的信息。线的粗细表示改动一片叶子对根节点的影响有多大。",
+  legend: [["a", "一片叶子的影响沿路衰减"], ["c", "直接连到根的边"]], hold: 1300, controls: [{ id: "r", label: "深度", min: 1, max: 6, step: 1, value: 4 }, { id: "fa", label: "加一层全连接", value: false }], height: 330,
+  frames({ r, fa }) { const inf = []; let v = 1; for (let k = r; k >= 0; k--) { inf[k] = v; const deg = x => x === 0 ? 3 : x === r ? 2 : 4; if (k) v *= 1 / Math.sqrt(deg(k) * deg(k - 1)); } const out = []; for (let k = r; k >= 0; k--) out.push({ r, k, inf, fa: false, say: k === r ? `共有 <b>${2 ** r}</b> 片叶子。改动最左边一片，影响记为 1。` : `往上 ${r - k} 层，影响剩 <b>${inf[k] < .001 ? inf[k].toExponential(1) : fmt(inf[k], 3)}</b>。${k ? "" : `根要用同一个向量分辨 ${2 ** r} 片叶子，每片只占这么一点。深度每加 1，叶子翻倍，影响再乘约四分之一。`}`, hold: k ? 900 : 3000 }); if (fa) out.push({ r, k: 0, inf, fa: true, say: `最后一层让根直接看所有节点：每片叶子的影响变成 1/${2 ** r} = <b>${fmt(1 / 2 ** r, 3)}</b>，与距离无关。若再加上注意力，可以只看需要的那一片。`, hold: 3500 }); return out; },
+  draw(g, s) { const y = k => 24 + k * 250 / s.r, x = (k, i) => (i + .5) / 2 ** k * (g.W - 20) + 10; for (let k = 1; k <= s.r; k++) for (let i = 0; i < 2 ** k; i++) g.line([[x(k, i), y(k)], [x(k - 1, i >> 1), y(k - 1)]], "line", 1); for (let k = s.r; k > s.k; k--) g.line([[x(k, 0), y(k)], [x(k - 1, 0), y(k - 1)]], "a", Math.max(.6, 9 * s.inf[k - 1] ** .6)); if (s.fa) for (let i = 0; i < 2 ** s.r; i++) g.line([[x(s.r, i), y(s.r)], [x(0, 0), y(0)]], "c", 1.2, [], .7); for (let k = 0; k <= s.r; k++) for (let i = 0; i < 2 ** k; i++) g.dot(x(k, i), y(k), k === s.r ? i ? "soft" : "a" : k ? "line" : "ink", k ? Math.max(2, 8 - k) : 10); g.text("根", x(0, 0) + 18, y(0), { size: 12 }); g.text(`${2 ** s.r} 片叶子`, g.W / 2, 306, { align: "center", size: 12, c: "soft" }); }
+});
+</script>
+</body>
+</html>

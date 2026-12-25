@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>探索多少才合适</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo;
+Demo.mount({
+  title: "探索多少才合适", lead: "10 个臂，最好的一个比其余高出一截。纵轴是累计遗憾：比一直选最好的臂少拿多少。每条线是 60 次重复的平均。",
+  legend: [["a", "UCB"], ["b", "ε 贪心"], ["soft", "只选当前最好"]], hold: 500, controls: [{ id: "g", label: "最好的臂高出", min: .05, max: .4, step: .05, value: .15 }, { id: "c", label: "UCB 宽度系数", min: 0, max: 1.5, step: .1, value: .3 }, { id: "e", label: "ε", min: 0, max: .5, step: .02, value: .1 }], height: 320,
+  frames({ g, c, e }) { const T = 3000, run = f => { const o = Array(31).fill(0); for (let k = 0; k < 60; k++) { const r = rng(k + 1), n = Array(10).fill(0), s = Array(10).fill(0), b = k % 10; let R = 0; for (let t = 1; t <= T; t++) { let a = 0, m = -9; const ex = f === "e" && r.u() < e; if (t <= 10) a = t - 1; else if (ex) a = r.u() * 10 | 0; else { const L = f === "u" ? c * Math.sqrt(2 * Math.log(t)) : 0; for (let i = 0; i < 10; i++) { const v = s[i] / n[i] + (L ? L / Math.sqrt(n[i]) : 0); if (v > m) { m = v; a = i; } } } n[a]++; s[a] += r.u() < (a === b ? .4 + g : .4); if (a !== b) R += g; if (t % 100 === 0) o[t / 100] += R / 60; } } return o; }, U = run("u"), E = run("e"), G = run("g"); return [1, 3, 6, 10, 15, 20, 25, 30].map(k => ({ U, E, G, k, say: `${k * 100} 步：UCB <b>${fmt(U[k], 0)}</b>，ε 贪心 <b>${fmt(E[k], 0)}</b>，只选当前最好 ${fmt(G[k], 0)}。${k === 30 ? `最后一千步，ε 贪心每百步仍损失约 ${fmt((E[30] - E[20]) / 10, 1)}，UCB 约 ${fmt((U[30] - U[20]) / 10, 1)}。${c >= .8 ? "宽度系数太大，UCB 花了太多时间确认差的臂。" : c === 0 ? "宽度为 0，UCB 就是只选当前最好。" : ""}` : ""}`, hold: k === 30 ? 3500 : 500 })); },
+  draw(g, s) { const mx = Math.max(s.U[30], s.E[30], s.G[30]) * 1.08, A = g.axes({ x: 48, y: 28, w: g.W - 66, h: 240, xd: [0, 30], yd: [0, mx], xt: [], yt: [0, mx / 2, mx / 1.08].map(v => +v.toPrecision(2)), title: "累计遗憾" }); [0, 10, 20, 30].forEach(v => g.text(String(v * 100), A.X(v), 282, { size: 11, align: "center", c: "soft" })); g.text("步数", g.W - 18, 304, { size: 12, align: "right", c: "soft" }); for (const [k, c] of [["G", "soft"], ["E", "b"], ["U", "a"]]) { g.line(s[k].slice(0, s.k + 1).map((v, i) => [A.X(i), A.Y(v)]), c, 2.5); g.dot(A.X(s.k), A.Y(s[k][s.k]), c, 5); } }
+});
+</script>
+</body>
+</html>

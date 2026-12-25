@@ -717,7 +717,8 @@
       "algorithms/30-user-behavior/tiger",
       "algorithms/30-user-behavior/generative-rec",
       "algorithms/30-user-behavior/hllm",
-      "algorithms/30-user-behavior/diffusion-rec"
+      "algorithms/30-user-behavior/diffusion-rec",
+      "algorithms/90-reinforcement/policy-gradient"
      ]
     },
     {
@@ -1142,7 +1143,8 @@
       "algorithms/70-decision/uplift-metalearners",
       "algorithms/60-optimization-transfer/delayed-feedback",
       "algorithms/70-decision/conformal-prediction",
-      "algorithms/70-decision/offline-rl"
+      "algorithms/70-decision/offline-rl",
+      "algorithms/90-reinforcement/bandits"
      ]
     },
     {
@@ -1156,7 +1158,8 @@
       "algorithms/70-decision/off-policy-evaluation",
       "algorithms/70-decision/decision-transformer",
       "algorithms/50-world-models/td-mpc2",
-      "algorithms/50-world-models/dreamerv3"
+      "algorithms/50-world-models/dreamerv3",
+      "algorithms/90-reinforcement/dqn"
      ]
     },
     {
@@ -1172,6 +1175,247 @@
       "algorithms/30-user-behavior/generative-rec",
       "algorithms/30-user-behavior/sasrec",
       "algorithms/70-decision/off-policy-evaluation"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "algorithms/80-graph",
+   "name": "图神经网络",
+   "items": [
+    {
+     "id": "algorithms/80-graph/gcn",
+     "title": "GCN：让每个节点参考自己的邻居",
+     "short": "GCN",
+     "summary": "每个节点把邻居和自己的特征按度数打折后加起来，再过一层普通的神经网络。叠几层，就能参考几步以内的人。",
+     "time": "ICLR 2017（预印本 2016）",
+     "year": 2017,
+     "related": [
+      "algorithms/80-graph/gat",
+      "algorithms/80-graph/gin",
+      "algorithms/80-graph/graphsage",
+      "algorithms/80-graph/lightgcn",
+      "algorithms/00-foundations/transformer",
+      "algorithms/80-graph/graph-transformer"
+     ]
+    },
+    {
+     "id": "algorithms/80-graph/graphsage",
+     "title": "GraphSAGE：抽几个邻居就够了",
+     "short": "GraphSAGE",
+     "summary": "每个节点只随机抽几个邻居来汇总，并且学的是“怎样汇总”这个函数，所以图再大也能训练，新来的节点也能直接算。",
+     "time": "NeurIPS 2017",
+     "year": 2017,
+     "related": [
+      "algorithms/80-graph/gcn",
+      "algorithms/80-graph/gat",
+      "algorithms/80-graph/hetero-graph",
+      "algorithms/80-graph/temporal-graph",
+      "algorithms/80-graph/lightgcn"
+     ]
+    },
+    {
+     "id": "algorithms/80-graph/gat",
+     "title": "GAT 与 GATv2：让节点自己决定听谁的",
+     "short": "GAT 与 GATv2",
+     "summary": "不再按度数平均邻居，而是给每条边打分，重要的邻居多听一点。GATv2 指出原版打分公式有缺陷：所有人都会偏爱同一个邻居，调换一下运算顺序就能修好。",
+     "time": "GAT 为 ICLR 2018（预印本 2017）；GATv2 为 ICLR 2022",
+     "year": 2018,
+     "related": [
+      "algorithms/80-graph/gcn",
+      "algorithms/80-graph/graph-transformer",
+      "algorithms/80-graph/hetero-graph",
+      "algorithms/30-user-behavior/din-sim"
+     ]
+    },
+    {
+     "id": "algorithms/80-graph/gin",
+     "title": "GIN 与 WL 测试：图网络到底能分辨什么",
+     "short": "GIN 与 WL 测试",
+     "summary": "消息传递网络分辨图的能力有一个上限，就是 1968 年的颜色细化算法。用求和加多层网络可以达到这个上限，用平均或最大值则达不到。",
+     "time": "ICLR 2019（预印本 2018）",
+     "year": 2019,
+     "related": [
+      "algorithms/80-graph/gcn",
+      "algorithms/80-graph/graphsage",
+      "algorithms/80-graph/graph-transformer"
+     ]
+    },
+    {
+     "id": "algorithms/80-graph/oversmoothing",
+     "title": "过平滑与过压缩：为什么图网络很难做深",
+     "short": "过平滑与过压缩",
+     "summary": "叠很多层，所有节点会变得一样，这是过平滑；远处的信息要挤过一条固定宽度的通道才能到达，这是过压缩。前者靠“每层留一点初始特征”解决，后者要改图的连接方式。",
+     "time": "过平滑 2018；APPNP 为 ICLR 2019；GCNII 为 ICML 2020；过压缩 2020（ICLR 2021）；曲率改边 2021（ICLR 2022）",
+     "year": 2018,
+     "related": [
+      "algorithms/80-graph/gcn",
+      "algorithms/00-foundations/transformer",
+      "algorithms/80-graph/graph-transformer"
+     ]
+    },
+    {
+     "id": "algorithms/80-graph/hetero-graph",
+     "title": "异质图网络：R-GCN、HGT 与 Simple-HGN",
+     "short": "异质图网络",
+     "summary": "真实业务图里有多种节点和多种关系，“买过”和“退过”不能一视同仁。给每种关系一套权重（R-GCN），或把关系放进注意力（HGT、Simple-HGN）。",
+     "time": "R-GCN 2017（ESWC 2018）；HGT 为 WWW 2020；Simple-HGN 为 KDD 2021",
+     "year": 2017,
+     "related": [
+      "algorithms/80-graph/gcn",
+      "algorithms/80-graph/gat",
+      "algorithms/80-graph/graph-transformer",
+      "algorithms/80-graph/temporal-graph"
+     ]
+    },
+    {
+     "id": "algorithms/80-graph/lightgcn",
+     "title": "LightGCN：推荐里的图网络，减到只剩传播",
+     "short": "LightGCN",
+     "summary": "在“用户—物品”图上，把 GCN 的权重矩阵和激活函数全部删掉，只让向量沿边平均几次，再把各层取平均。更简单，反而更准。",
+     "time": "SIGIR 2020",
+     "year": 2020,
+     "related": [
+      "algorithms/80-graph/gcn",
+      "algorithms/80-graph/oversmoothing",
+      "algorithms/80-graph/temporal-graph"
+     ]
+    },
+    {
+     "id": "algorithms/80-graph/temporal-graph",
+     "title": "时间图网络：TGN 与它的评估陷阱",
+     "short": "时间图网络",
+     "summary": "图上的边带着时间不断到来。TGN 给每个节点一份会更新的记忆，来一条边就改一次。难点有两个：不能让答案提前写进记忆，以及评估用的负样本不能太简单。",
+     "time": "TGN 2020；EdgeBank 为 NeurIPS 2022",
+     "year": 2020,
+     "related": [
+      "algorithms/80-graph/gat",
+      "algorithms/30-user-behavior/sasrec",
+      "algorithms/30-user-behavior/time-interval",
+      "algorithms/10-time-series/irregular-time"
+     ]
+    },
+    {
+     "id": "algorithms/80-graph/graph-transformer",
+     "title": "图 Transformer：Graphormer 与 GPS",
+     "short": "图 Transformer",
+     "summary": "让所有节点两两做注意力，就不怕距离远；但这样会把图忘掉，所以要用位置编码把结构加回来。GPS 则让消息传递与全局注意力并排工作。",
+     "time": "Graphormer 为 NeurIPS 2021；GPS 为 NeurIPS 2022",
+     "year": 2021,
+     "related": [
+      "algorithms/80-graph/gat",
+      "algorithms/80-graph/gin",
+      "algorithms/80-graph/oversmoothing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "algorithms/90-reinforcement",
+   "name": "强化学习",
+   "items": [
+    {
+     "id": "algorithms/90-reinforcement/mdp",
+     "title": "贝尔曼方程与动态规划：强化学习的地基",
+     "short": "贝尔曼方程与动态规划",
+     "summary": "一个状态值多少，等于眼前的奖励加上下一个状态的价值打个折。知道规则时，把这个等式反复代入自己，就能算出最优策略。",
+     "time": "1957（贝尔曼的动态规划）",
+     "year": 1957,
+     "related": [
+      "algorithms/70-decision/offline-rl"
+     ]
+    },
+    {
+     "id": "algorithms/90-reinforcement/q-learning",
+     "title": "时序差分与 Q 学习：不知道规则，边走边学",
+     "short": "时序差分与 Q 学习",
+     "summary": "不等一局结束，每走一步，就用“这一步的奖励加上下一个状态的估计”去修正上一个状态的估计。对动作价值这样做并取最大，就是 Q 学习。",
+     "time": "时序差分 1988，Q 学习 1989，双 Q 学习 2010",
+     "year": 1988,
+     "related": [
+      "algorithms/90-reinforcement/mdp",
+      "algorithms/90-reinforcement/dqn",
+      "algorithms/90-reinforcement/policy-gradient"
+     ]
+    },
+    {
+     "id": "algorithms/90-reinforcement/dqn",
+     "title": "DQN 与它的改进：用神经网络代替 Q 表",
+     "short": "DQN 与它的改进",
+     "summary": "网络输入状态，输出每个动作的价值。直接套用 Q 学习会崩溃，DQN 靠回放池和目标网络稳住了训练；后来的改进逐一修补高估、传播慢等问题。",
+     "time": "DQN 2013（NIPS 研讨会），2015 年发表于 Nature；Rainbow 2017（AAAI 2018）；PQN 2024",
+     "year": 2013,
+     "related": [
+      "algorithms/90-reinforcement/q-learning",
+      "algorithms/90-reinforcement/sac",
+      "algorithms/70-decision/offline-rl"
+     ]
+    },
+    {
+     "id": "algorithms/90-reinforcement/policy-gradient",
+     "title": "策略梯度与演员—评论家：直接改进策略",
+     "short": "策略梯度与演员—评论家",
+     "summary": "直接调整选动作的概率，结果比预期好的动作多选，比预期差的少选。“预期”由另一个网络估计，这就是演员—评论家；GAE 则规定“比预期好多少”该看几步。",
+     "time": "REINFORCE 1992，策略梯度定理 1999，A3C 与 GAE 为 2016（预印本 2015 至 2016）",
+     "year": 1992,
+     "related": [
+      "algorithms/90-reinforcement/q-learning",
+      "algorithms/90-reinforcement/ppo",
+      "algorithms/90-reinforcement/sac",
+      "algorithms/90-reinforcement/bandits"
+     ]
+    },
+    {
+     "id": "algorithms/90-reinforcement/ppo",
+     "title": "TRPO 与 PPO：每次只走一小步",
+     "short": "TRPO 与 PPO",
+     "summary": "同一批数据多用几遍很省，但策略会偏离收集数据时的样子。TRPO 用 KL 散度圈出可信的范围，PPO 把新旧概率之比截断，用一行代码达到相近的效果。",
+     "time": "TRPO 为 ICML 2015；PPO 2017",
+     "year": 2015,
+     "related": [
+      "algorithms/90-reinforcement/policy-gradient",
+      "algorithms/90-reinforcement/sac"
+     ]
+    },
+    {
+     "id": "algorithms/90-reinforcement/sac",
+     "title": "TD3 与 SAC：连续动作，反复用旧数据",
+     "short": "TD3 与 SAC",
+     "summary": "动作是连续的数时，用一个网络去找“让 Q 最大的动作”。TD3 用三招压住高估；SAC 换了目标，除了拿高分，还要保持随机，并自动调节随机的程度。",
+     "time": "DDPG 2015（ICLR 2016）；TD3 与 SAC 均为 ICML 2018",
+     "year": 2015,
+     "related": [
+      "algorithms/90-reinforcement/dqn",
+      "algorithms/90-reinforcement/q-learning",
+      "algorithms/50-world-models/td-mpc2"
+     ]
+    },
+    {
+     "id": "algorithms/90-reinforcement/bandits",
+     "title": "多臂老虎机：边投放边学，少走弯路",
+     "short": "多臂老虎机",
+     "summary": "有几张券，不知道哪张好。每来一个人只能发一张、只看到这一张的结果。要在“多试试”和“用当前最好的”之间权衡，让总损失最小。",
+     "time": "汤普森采样 1933，UCB1 2002，LinUCB 为 WWW 2010",
+     "year": 1933,
+     "related": [
+      "algorithms/90-reinforcement/mdp",
+      "algorithms/90-reinforcement/alphazero",
+      "algorithms/70-decision/off-policy-evaluation",
+      "algorithms/70-decision/uplift-metalearners"
+     ]
+    },
+    {
+     "id": "algorithms/90-reinforcement/alphazero",
+     "title": "MCTS 与 AlphaZero：先在脑中推演，再落子",
+     "short": "MCTS 与 AlphaZero",
+     "summary": "规则已知时，可以在脑中模拟。搜索树把次数集中到有希望的走法上；网络提供直觉，搜索纠正直觉，再用纠正后的结果训练网络，如此循环。",
+     "time": "UCT 2006，AlphaGo 2016，AlphaZero 2017（2018 年发表于 Science）",
+     "year": 2006,
+     "related": [
+      "algorithms/90-reinforcement/bandits",
+      "algorithms/90-reinforcement/mdp",
+      "algorithms/90-reinforcement/policy-gradient",
+      "algorithms/50-world-models/td-mpc2"
      ]
     }
    ]
@@ -1247,6 +1491,26 @@
     "algorithms/30-user-behavior/hllm",
     "algorithms/30-user-behavior/llm-rec",
     "algorithms/30-user-behavior/diffusion-rec"
+   ]
+  },
+  {
+   "goal": "弄懂怎样把用户之间、用户与物品之间的关系用起来",
+   "steps": [
+    "algorithms/80-graph/gcn",
+    "algorithms/80-graph/graphsage",
+    "algorithms/80-graph/gat",
+    "algorithms/80-graph/lightgcn"
+   ]
+  },
+  {
+   "goal": "弄懂怎样从试错中学会一连串决定。只关心投放，读完第一篇就可以直接看[多臂老虎机](docs/algorithms/90-reinforcement/bandits.md)",
+   "steps": [
+    "algorithms/90-reinforcement/mdp",
+    "algorithms/90-reinforcement/q-learning",
+    "algorithms/90-reinforcement/dqn",
+    "algorithms/90-reinforcement/policy-gradient",
+    "algorithms/90-reinforcement/ppo",
+    "algorithms/90-reinforcement/bandits"
    ]
   }
  ]

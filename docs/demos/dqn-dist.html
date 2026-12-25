@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>平均值一样，结局可以完全不同</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, N = 41, Z = [...Array(N)].map((_, i) => i / 4);
+Demo.mount({
+  title: "只学平均值，会丢掉什么", lead: "分布式强化学习不只预测平均回报，而是预测回报落在每个格子的概率。每次更新：把下一状态的分布乘以 γ、加上奖励，再投影回固定的格子。",
+  legend: [["a", "回报的分布"], ["c", "平均值"], ["b", "最差一成的平均"]], hold: 1200, controls: [{ id: "g", label: "折扣 γ", min: .5, max: 1, step: .05, value: .9 }, { id: "p", label: "冒险成功的概率", min: .1, max: .9, step: .1, value: .5 }], height: 360,
+  frames({ g, p }) { const proj = (d, r) => { const o = Array(N).fill(0); d.forEach((q, i) => { const v = Math.max(0, Math.min(10, r + g * Z[i])) * 4, l = Math.floor(v + 1e-9), u = Math.min(N - 1, l + 1), f = v - l; o[l] += q * (1 - f); o[u] += q * f; }); return o; }, m = d => d.reduce((s, q, i) => s + q * Z[i], 0), cv = d => { let a = .1, s = 0; for (let i = 0; i < N && a > 1e-12; i++) { const k = Math.min(a, d[i]); s += k * Z[i]; a -= k; } return s / .1; }, bump = (c, s) => { const d = Z.map(z => Math.exp(-((z - c) ** 2) / 2 / s / s)), t = d.reduce((a, b) => a + b); return d.map(v => v / t); }; let A = bump(10 * p, .5), hi = bump(9.5, .35), lo = bump(.5, .35), B = hi.map((v, i) => p * v + (1 - p) * lo[i]); const out = [{ A, B, say: `稳妥与冒险：平均回报 <b>${fmt(m(A))}</b> 与 <b>${fmt(m(B))}</b>，几乎相同。普通 DQN 看不出区别。` }, { A, B, cv: 1, say: `看分布：最差一成的情况，稳妥是 <b>${fmt(cv(A))}</b>，冒险是 <b>${fmt(cv(B))}</b>。需要控制风险时，这个差别很重要。` }]; for (let k = 1; k <= 3; k++) { A = proj(A, .5); B = proj(B, .5); out.push({ A, B, cv: 1, say: `往前推 ${k} 步：每个格子的值变成 0.5 + ${g}×原值，落在两格之间就按远近拆给两边。平均 ${fmt(m(A))} 与 ${fmt(m(B))}。${k === 3 ? "形状被保留，只是平移和收缩。" : ""}`, hold: k === 3 ? 3000 : 1200 }); } return out.map(o => ({ ...o, m: [m(o.A), m(o.B)], c: [cv(o.A), cv(o.B)] })); },
+  draw(g, s, p, t) { [["A", "稳妥的动作"], ["B", "冒险的动作"]].forEach(([k, n], j) => { const y = 28 + j * 165, mx = Math.max(...s.A, ...s.B), X = g.axes({ x: 20, y, w: g.W - 40, h: 110, xd: [-.2, 10.2], yd: [0, mx * 1.05], xt: [0, 2, 4, 6, 8, 10], title: n }), w = (g.W - 40) / N; s[k].forEach((v, i) => { const u = Demo.lerp(p[k][i], v, t); if (u > 1e-4) g.rect(X.X(Z[i]) - w / 2 + 1, X.Y(u), w - 2, u / mx / 1.05 * 110, "a", .75, 2); }); g.line([[X.X(s.m[j]), y], [X.X(s.m[j]), y + 110]], "c", 2.5); if (s.cv) g.line([[X.X(s.c[j]), y], [X.X(s.c[j]), y + 110]], "b", 2.5, [5, 4]); }); }
+});
+</script>
+</body>
+</html>

@@ -241,7 +241,7 @@ if __name__ == "__main__":
 
 ## 在谱系中的位置
 
-双重稳健的残差修正与 [R-Learner 和因果森林](causal-forest-dragonnet.md)同源；[增量建模](uplift-metalearners.md)可以看成只有两个动作的特例。[延迟反馈](../60-optimization-transfer/delayed-feedback.md)和[加权保形预测](conformal-prediction.md)用的也是重要性加权。多步决策时接着读[离线强化学习](offline-rl.md)。如果可以边上线边探索，见多臂老虎机。
+双重稳健的残差修正与 [R-Learner 和因果森林](causal-forest-dragonnet.md)同源；[增量建模](uplift-metalearners.md)可以看成只有两个动作的特例。[延迟反馈](../60-optimization-transfer/delayed-feedback.md)和[加权保形预测](conformal-prediction.md)用的也是重要性加权。多步决策时接着读[离线强化学习](offline-rl.md)。如果可以边上线边探索，见[多臂老虎机](../90-reinforcement/bandits.md)。
 
 ## 自测
 

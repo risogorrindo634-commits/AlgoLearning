@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>同样的邻居，不同的关系</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="graphs.js"></script>
+<script>
+const { fmt } = Demo, REL = ["买过", "退过", "看过"], CO = ["a", "b", "soft"], NB = [[0, 1, "数码"], [0, .8, "数码"], [1, -.9, "母婴"], [1, -1, "母婴"], [2, .1, "随机"], [2, -.2, "随机"]];
+Demo.mount({
+  title: "同样的邻居，不同的关系", lead: "一个用户和 6 件商品相连，关系分三种。数字是商品的偏好特征：正是数码，负是母婴。他买数码、退母婴，应当是坚定的数码用户。",
+  legend: CO.map((c, i) => [c, REL[i]]), hold: 1500, controls: [{ id: "m", label: "聚合方式", value: "rel", options: [["rel", "每种关系一套权重"], ["one", "忽略类型，直接平均"]] }, { id: "w", label: "“退过”的权重", min: -1.5, max: 1.5, step: .25, value: -1 }], height: 356,
+  frames({ m, w }) {
+    const W = m === "rel" ? [1, w, .1] : [1, 1, 1], avg = REL.map((_, r) => { const v = NB.filter(b => b[0] === r); return v.reduce((s, b) => s + b[1], 0) / v.length; }), all = NB.reduce((s, b) => s + b[1], 0) / 6, b = { W, avg, m };
+    if (m === "one") return [{ ...b, st: 0, say: "六条边一视同仁。" }, { ...b, st: 2, h: all, say: `平均得到 <b>${fmt(all)}</b>：买过的数码和退过的母婴互相抵消，看起来像没有偏好。`, hold: 3500 }]; const h = avg.reduce((s, a, r) => s + a * W[r], 0);
+    return [{ ...b, st: 0, say: "按关系分成三组，各自处理。" }, { ...b, st: 1, say: `组内求平均：${REL.map((n, r) => `${n} ${fmt(avg[r])}`).join("，")}。` }, { ...b, st: 2, h, say: `乘上各自的权重再相加：${avg.map((a, r) => `${fmt(a)}×${fmt(W[r])}`).join(" + ").replace(/\+ −/g, "− ")} = <b>${fmt(h)}</b>。${w < 0 ? "“退过”的权重为负，退母婴变成了支持数码的证据。" : w > 0 ? "“退过”被当成和“买过”同向，结论就错了。" : "“退过”被忽略，少了一半证据。"}`, hold: 3500 }];
+  },
+  draw(g, s) { const c = [g.W / 2, 160], Q = NB.map((b, i) => { const r = b[0], k = i % 2; return r === 0 ? [g.W * .12, 80 + k * 150] : r === 1 ? [g.W * .88, 80 + k * 150] : [g.W * (.36 + k * .28), 288]; }); Q.forEach((q, i) => { const r = NB[i][0]; Graphs.link(g, q, c, s.m === "one" ? "line" : CO[r], s.st >= 2 ? Math.max(.8, Math.abs(s.W[r]) * 4) : 2, 24); Graphs.node(g, q, { r: 20, v: NB[i][1], label: fmt(NB[i][1], 1), ring: CO[r] }); g.text(NB[i][2], q[0], q[1] + 34, { align: "center", size: 11, c: "soft" }); }); if (s.st >= 1 && s.m === "rel") [[4, 152, "left"], [g.W - 4, 152, "right"], [g.W / 2, 342, "center"]].forEach((q, r) => g.text(`${REL[r]}：${fmt(s.avg[r])}${s.st > 1 ? " × " + fmt(s.W[r]) : ""}`, q[0], q[1], { align: q[2], size: 12, c: CO[r], bold: true })); Graphs.node(g, c, { r: 28, v: s.h ?? 0, max: 2, label: s.h === undefined ? "用户" : fmt(s.h), size: 14, ring: "ink" }); }
+});
+</script>
+</body>
+</html>

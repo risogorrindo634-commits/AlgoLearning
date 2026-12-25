@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>沿着共同喜好走到新物品</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="graphs.js"></script>
+<script>
+const { fmt } = Demo, U = ["小周", "小林", "小陈", "小吴"], I = ["耳机", "键盘", "相机", "音箱", "奶粉", "推车"], R = [[0, 0], [0, 1], [1, 0], [1, 1], [1, 2], [2, 1], [2, 2], [2, 3], [3, 4], [3, 5]], E = R.map(([u, i]) => [u, 4 + i]), P = Graphs.norm(10, E, false);
+Demo.mount({
+  title: "沿着“用户—物品”的边走，找到没买过的物品", lead: "从一个用户出发，把他的影响沿边传出去。走 1 步到他买过的物品，走 3 步到相似的人买过的物品。",
+  legend: [["a", "收到的影响"], ["c", "推荐"]], hold: 1500, controls: [{ id: "u", label: "用户", value: "0", options: U.map((n, i) => [String(i), n]) }, { id: "K", label: "层数", min: 1, max: 5, step: 1, value: 3 }], height: 330,
+  frames({ u, K }) { u = +u; let H = P.map((_, i) => [+(i === u)]), S = H.map(h => h[0]); const out = [{ H: S.slice(), S: null, say: `从${U[u]}出发，自己的影响为 1。` }], own = R.filter(r => r[0] === u).map(r => r[1]); for (let k = 1; k <= K; k++) { H = Graphs.mul(P, H); S = S.map((s, i) => s + H[i][0]); const o = H.map(h => h[0]), hit = o.map((v, i) => v > 1e-9 ? (i < 4 ? U[i] : I[i - 4]) : 0).filter(Boolean); out.push({ H: o, S: null, say: `第 ${k} 步，影响到达：${hit.join("、")}。${k === 2 ? "他们和这个用户买过同样的东西。" : k === 3 ? "这里出现了他没买过的物品。" : ""}` }); } const sc = I.map((_, i) => own.includes(i) ? -1 : S[4 + i] / (K + 1)), b = Math.max(...sc), w = sc.indexOf(b); out.push({ H: S.map(s => s / (K + 1)), S: sc, best: b > 1e-9 ? w : -1, own, say: b > 1e-9 ? `各层取平均，去掉买过的，得分最高的是<b>${I[w]}</b>（${fmt(b, 3)}）。` : K < 3 ? "层数不够 3，走不到任何没买过的物品，只能靠随机初始化的向量碰运气。" : `${U[u]}与其他人没有任何共同物品，走多少步都到不了别处。图无法解决孤立的用户。`, hold: 3500 }); return out; },
+  draw(g, s) { const Q = [...U.map((_, i) => [g.W * .2, 46 + i * 78]), ...I.map((_, i) => [g.W * .72, 28 + i * 54])], mx = Math.max(...s.H, .01); Graphs.edges(g, Q, E, "line", 2); E.forEach(([a, b]) => { if (s.H[a] > 1e-9 && !s.S) g.line([Q[a], Q[b]], "a", 2.5, [], .5); }); Q.forEach((q, i) => { const it = i - 4; Graphs.node(g, q, { r: 20, v: s.H[i], max: mx, label: s.H[i] > 1e-9 ? fmt(s.H[i]) : "", size: 11, ring: it >= 0 && s.best === it ? "c" : "" }); g.text(i < 4 ? U[i] : I[it], q[0] + (i < 4 ? -28 : 28), q[1], { align: i < 4 ? "right" : "left", size: 13, bold: it >= 0 && s.best === it }); if (s.S && it >= 0 && s.own.includes(it)) g.text("已买", q[0] + 62, q[1], { size: 11, c: "soft" }); }); }
+});
+</script>
+</body>
+</html>

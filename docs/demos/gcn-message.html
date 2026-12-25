@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>消息怎样沿着边流动</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="graphs.js"></script>
+<script>
+const { fmt } = Demo, E = [[0, 1], [0, 2], [1, 2], [2, 3], [3, 4], [3, 5], [4, 5], [5, 6]], P = [[.05, .15], [.05, .85], [.3, .5], [.55, .5], [.78, .12], [.8, .8], [1, .5]], N = 7, L = Graphs.adj(N, E), X0 = [1, 1, 1, 0, -1, -1, -1];
+Demo.mount({
+  title: "一层 GCN：收消息、按度数打折、求和", lead: "7 个用户，蓝色是正值，橙色是负值。选一个接收节点，看它怎样从邻居和自己那里取数。",
+  legend: [["a", "正值"], ["b", "负值"], ["c", "正在流动的消息"]], hold: 1100,
+  controls: [{ id: "v", label: "接收节点", value: "3", options: [...Array(N)].map((_, i) => [String(i), String(i + 1)]) }, { id: "K", label: "层数", min: 1, max: 4, step: 1, value: 2 }], height: 330,
+  frames({ v, K }) {
+    v = +v; const d = L.map(l => l.length + 1), M = Graphs.norm(N, E); let H = X0.slice(); const out = [{ H, src: [], say: `初始特征：左边三人是 +1，右边三人是 −1，中间的 4 号是 0。` }];
+    for (let k = 1; k <= K; k++) { let s = 0; const from = [v, ...L[v]]; from.forEach((u, q) => { s += M[v][u] * H[u]; out.push({ H, src: from.slice(0, q + 1), cur: u, acc: s, k, say: `第 ${k} 层：${u === v ? "自己" : `${u + 1} 号`}的值 ${fmt(H[u])}，乘以 1/√(${d[u]}×${d[v]}) = ${fmt(M[v][u])}，累计 <b>${fmt(s)}</b>。${u !== v && d[u] > 3 ? "它的邻居多，所以每条消息打折更多。" : ""}` }); }); H = M.map(r => r.reduce((a, w, j) => a + w * H[j], 0)); out.push({ H, src: [], k, say: `第 ${k} 层结束，所有节点同时更新。${v + 1} 号现在是 <b>${fmt(H[v])}</b>，已经用到 ${k} 步以内的信息。${k > 2 ? "左右两边的差别在缩小。" : ""}` }); }
+    out.at(-1).hold = 3000; return out;
+  },
+  draw(g, s, p, t, { params }) {
+    const v = +params.v, Q = Graphs.place(P, 34, 34, g.W - 68, 240); Graphs.edges(g, Q, E, "line", 2);
+    s.src.forEach(u => u !== v && Graphs.link(g, Q[u], Q[v], "c", u === s.cur ? 3 : 1.5, 22)); if (s.cur !== undefined && s.cur !== v) g.dot(Demo.lerp(Q[s.cur][0], Q[v][0], t), Demo.lerp(Q[s.cur][1], Q[v][1], t), "c", 6);
+    Q.forEach((q, i) => { Graphs.node(g, q, { r: 20, v: s.H[i], label: fmt(s.H[i]), ring: i === v ? "ink" : s.src.includes(i) ? "c" : "" }); g.text(`${i + 1} 号`, q[0], q[1] + 33, { align: "center", size: 11, c: "soft" }); }); if (s.acc !== undefined) g.text(`累计 ${fmt(s.acc)}`, Q[v][0], Q[v][1] - 34, { align: "center", bold: true });
+  }
+});
+</script>
+</body>
+</html>

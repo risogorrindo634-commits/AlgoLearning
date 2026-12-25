@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>热门物品占多少话语权</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, DEG = [1000, 200, 40, 8], NM = ["爆款", "热门", "普通", "冷门"];
+Demo.mount({
+  title: "热门物品占多少话语权", lead: "一个用户点过四件物品，被点次数分别是 1000、200、40、8。归一化的指数 β 决定每件物品的权重 1/度数^β。",
+  legend: [["a", "聚合时的权重占比"], ["b", "物品向量自身的大小（随热度增长）"]], hold: 900, controls: [{ id: "g", label: "向量随热度变长的程度", min: 0, max: 1, step: .1, value: .3 }], height: 330,
+  frames({ g }) { return [0, .25, .5, .75, 1].map(b => { const w = DEG.map(d => d ** -b), t = w.reduce((a, c) => a + c), len = DEG.map(d => d ** g), e = w.map((v, i) => v * len[i]), te = e.reduce((a, c) => a + c); return { b, w: w.map(v => v / t), e: e.map(v => v / te), len: len.map(v => v / len[0]), say: `β = <b>${b}</b>：爆款实际影响占 <b>${fmt(e[0] / te * 100, 0)}%</b>，冷门占 ${fmt(e[3] / te * 100, 0)}%。${b === 0 ? "不归一化，爆款主导用户向量，所有人看起来都像大众。" : b === .5 ? "这是 LightGCN 的对称归一化，用户一侧同样除以自己度数的平方根。" : b === 1 ? "过度惩罚，一件只有 8 人点过的物品主导了用户向量，噪声很大。" : ""}` }; }); },
+  draw(g, s, p, t) { const w = (g.W - 40) / 4; NM.forEach((n, i) => { const x = 20 + i * w, h = 180, v = Demo.lerp(p.w[i], s.w[i], t), e = Demo.lerp(p.e[i], s.e[i], t); g.text(n, x + w / 2, 14, { align: "center", bold: true }); g.text(`${DEG[i]} 人点过`, x + w / 2, 32, { align: "center", size: 11, c: "soft" }); g.rect(x + w * .16, 240 - v * h, w * .3, v * h, "a", .45, 3); g.rect(x + w * .52, 240 - e * h, w * .3, e * h, "a", 1, 3); g.text(fmt(v * 100, 0) + "%", x + w * .31, 232 - v * h, { align: "center", size: 11, c: "soft" }); g.text(fmt(e * 100, 0) + "%", x + w * .67, 232 - e * h, { align: "center", size: 11, bold: true }); g.rect(x + w * .16, 280, w * .66 * s.len[i], 8, "b", 1, 3); }); g.line([[20, 240], [g.W - 20, 240]], "soft", 1); g.text("浅色：归一化给的权重　深色：乘上向量大小后的实际影响", 20, 258, { size: 11, c: "soft" }); g.text("向量大小", 20, 304, { size: 11, c: "soft" }); }
+});
+</script>
+</body>
+</html>

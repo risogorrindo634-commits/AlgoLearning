@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>给每个点一个位置</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="graphs.js"></script>
+<script>
+const { fmt } = Demo, SH = { path: ["一条链", 12, [...Array(11)].map((_, i) => [i, i + 1])], two: ["两个圈子", 12, (() => { const E = []; for (let q = 0; q < 2; q++) for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) if ((i + j) % 3) E.push([q * 6 + i, q * 6 + j]); E.push([0, 6]); return E; })()], ring: ["一个环", 12, [...Array(12)].map((_, i) => [i, (i + 1) % 12])] };
+const eig = A => { const n = A.length, V = A.map((_, i) => A.map((_, j) => +(i === j))); A = A.map(r => r.slice()); for (let s = 0; s < 60; s++) for (let p = 0; p < n; p++) for (let q = p + 1; q < n; q++) { if (Math.abs(A[p][q]) < 1e-12) continue; const t = .5 * Math.atan2(2 * A[p][q], A[q][q] - A[p][p]), c = Math.cos(t), z = Math.sin(t); for (let k = 0; k < n; k++) { const a = A[k][p], b = A[k][q]; A[k][p] = c * a - z * b; A[k][q] = z * a + c * b; } for (let k = 0; k < n; k++) { const a = A[p][k], b = A[q][k]; A[p][k] = c * a - z * b; A[q][k] = z * a + c * b; } for (let k = 0; k < n; k++) { const a = V[k][p], b = V[k][q]; V[k][p] = c * a - z * b; V[k][q] = z * a + c * b; } } return A.map((_, i) => [A[i][i], V.map(r => r[i])]).sort((a, b) => a[0] - b[0]); };
+Demo.mount({
+  title: "给每个点一个“位置”", lead: "句子里的词有第几个之分，图上的点没有编号。这里用图自身的结构生成位置：颜色是编码的取值。",
+  legend: [["a", "正"], ["b", "负"]], hold: 1500, controls: [{ id: "g", label: "图", value: "two", options: Object.entries(SH).map(([k, v]) => [k, v[0]]) }, { id: "m", label: "编码", value: "lap", options: [["lap", "拉普拉斯特征向量"], ["rw", "随机游走返回概率"]] }, { id: "flip", label: "把符号翻过来", value: false }], height: 310,
+  frames({ g, m, flip }) { const [, n, E] = SH[g], pos = g === "ring" ? [...Array(n)].map((_, i) => [.5 + .5 * Math.sin(i * Math.PI / 6), .5 - .5 * Math.cos(i * Math.PI / 6)]) : g === "path" ? [...Array(n)].map((_, i) => [i / 11, .5 + .18 * Math.sin(i * 1.2)]) : Graphs.layout(n, E, 6), d = Graphs.adj(n, E).map(l => l.length); if (m === "lap") { const A = Graphs.norm(n, E, false), e = eig(A.map((r, i) => r.map((v, j) => (i === j) - v))); return [1, 2, 3, 4].map(k => { const v = e[k][1].map(x => flip ? -x : x); return { E, pos, v, max: Math.max(...v.map(Math.abs)), say: `第 ${k} 个非平凡特征向量，特征值 ${fmt(e[k][0], 3)}。${k === 1 ? g === "two" ? "一个圈子为正，另一个为负：<b>恰好指出每个点在哪一边</b>。" : g === "path" ? "从一端到另一端单调变化，就像句子里的位置。" : "沿环起伏一次。环完全对称，起点落在哪里是任意的。" : "起伏更快，描述更细的位置。"}${flip ? "整体反号同样是合法的特征向量，所以训练时要随机翻转符号，或用对符号不敏感的网络。" : ""}` }; }); } const M = Graphs.norm(n, E, false).map((r, i) => r.map((v, j) => v ? 1 / d[i] : 0)); let W = M; return [2, 3, 4, 5, 6].map(k => { W = Graphs.mul(M, W); const v = W.map((r, i) => r[i]), s = new Set(v.map(x => x.toFixed(6))).size; return { E, pos, v, max: Math.max(.01, ...v), say: `走 ${k} 步回到原点的概率，共 ${s} 种取值。${s === 1 ? "环上每个点处境相同，编码也相同，这是正确的：它们本来就无法区分。" : k === 3 ? "不为 0 表示这个点在三角形里。" : ""}没有符号的任意性，这是它比特征向量方便的地方。` }; }); },
+  draw(g, s) { const W = Math.min(g.W - 80, 460), Q = Graphs.place(s.pos, (g.W - W) / 2, 36, W, 230); Graphs.edges(g, Q, s.E, "soft", 1.5); Q.forEach((q, i) => Graphs.node(g, q, { r: 20, v: s.v[i], max: s.max, label: fmt(s.v[i]), size: 11 })); }
+});
+</script>
+</body>
+</html>

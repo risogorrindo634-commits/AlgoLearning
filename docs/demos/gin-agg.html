@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>求和、平均、最大值各丢掉了什么</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="graphs.js"></script>
+<script>
+const { fmt } = Demo;
+Demo.mount({
+  title: "求和、平均、最大值各丢掉了什么", lead: "两个用户，各有若干“活跃”邻居（蓝，值 1）和“沉默”邻居（橙，值 0.4）。看三种聚合能不能看出这两个用户的处境不同。",
+  legend: [["a", "活跃邻居"], ["b", "沉默邻居"]], hold: 1300,
+  controls: [["a1", "左：活跃", 2], ["b1", "左：沉默", 1], ["a2", "右：活跃", 4], ["b2", "右：沉默", 2]].map(([id, label, value]) => ({ id, label, min: 0, max: 6, step: 1, value })), height: 330,
+  frames(p) {
+    const M = [[p.a1, p.b1], [p.a2, p.b2]], f = [["求和", ([a, b]) => a + .4 * b, "保留了全部个数"], ["平均", ([a, b]) => a + b ? (a + .4 * b) / (a + b) : 0, "只剩比例，看不出多少"], ["最大值", ([a, b]) => a ? 1 : b ? .4 : 0, "只剩有没有，看不出多少和比例"]], V = f.map(([n, h, t]) => [n, h(M[0]), h(M[1]), t]), same = p.a1 === p.a2 && p.b1 === p.b2;
+    return f.map((_, i) => ({ M, V, i, hold: i === 2 ? 3500 : 1300, say: `<b>${V[i][0]}</b>：左 ${fmt(V[i][1])}，右 ${fmt(V[i][2])}。${same ? "两人的邻居本来就一样，结果理应相同。" : Math.abs(V[i][1] - V[i][2]) < 1e-9 ? i ? `分不开：${V[i][3]}。` : "这里碰巧相等。值只有 1 和 0.4 时求和会撞车，所以 GIN 先用 MLP 把特征变成不会撞车的编码再求和。" : `能分开。`}` }));
+  },
+  draw(g, s) {
+    const w = g.W / 2; s.M.forEach(([a, b], q) => { const cx = w * q + w / 2, cy = 90, n = a + b, R = Math.min(72, w * .4); for (let i = 0; i < n; i++) { const t = -Math.PI / 2 + i * 2 * Math.PI / n, p = [cx + R * Math.cos(t), cy + R * Math.sin(t)]; g.line([p, [cx, cy]], "line", 1.5); g.dot(p[0], p[1], i < a ? "a" : "b", 9); } Graphs.node(g, [cx, cy], { r: 16, label: q ? "右" : "左", ring: "ink" }); });
+    const mx = Math.max(...s.V.flatMap(v => [v[1], v[2]]), 1); s.V.forEach(([n, l, r], i) => { if (i > s.i) return; const y = 196 + i * 44, c = Math.abs(l - r) < 1e-9; g.text(n, g.W / 2, y, { align: "center", bold: i === s.i }); g.text(c ? "相同" : "不同", g.W / 2, y + 17, { align: "center", size: 11, c: c ? "b" : "c" }); const L = g.W / 2 - 76; g.rect(g.W / 2 - 34, y - 8, -Math.max(1, l / mx * L), 16, c ? "soft" : "c", .8, 3); g.rect(g.W / 2 + 34, y - 8, Math.max(1, r / mx * L), 16, c ? "soft" : "c", .8, 3); g.text(fmt(l), 4, y, { size: 12 }); g.text(fmt(r), g.W - 4, y, { size: 12, align: "right" }); });
+  }
+});
+</script>
+</body>
+</html>

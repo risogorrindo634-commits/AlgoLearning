@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>层数与层间平均</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="graphs.js"></script>
+<script>
+const { fmt, rng } = Demo, nU = 90, nI = 110, D = 12;
+Demo.mount({
+  title: "层数加深，推荐会不会变差", lead: "90 个用户、110 件物品，在浏览器里现场训练。比较三种用法在测试集上的召回率（推荐 10 件，命中多少）。",
+  legend: [["soft", "矩阵分解（0 层）"], ["b", "只用最后一层"], ["c", "各层取平均"]], hold: 900, controls: [{ id: "deg", label: "每人的交互数", min: 4, max: 16, step: 2, value: 14 }, { id: "seed", label: "换一份数据", min: 1, max: 5, step: 1, value: 1 }], height: 320,
+  frames({ deg, seed }) {
+    const r = rng(seed + 20), zu = [...Array(nU)].map(() => [r.u() * 8 | 0, r.u() * 8 | 0]), zi = [...Array(nI)].map(() => r.u() * 8 | 0), tr = [], te = zu.map(() => []), has = new Set(); zu.forEach((z, u) => { const S = new Set(); let g = 0; while (S.size < deg && g++ < 4000) { const i = r.u() * nI | 0; if (r.u() < (z.includes(zi[i]) ? .9 : .04)) S.add(i); } [...S].forEach((i, k) => { if (k < Math.max(1, deg * .25)) te[u].push(i); else { tr.push([u, i]); has.add(u * 1000 + i); } }); }); const n = nU + nI, L = Graphs.adj(n, tr.map(([u, i]) => [u, nU + i])), dg = L.map(l => Math.sqrt(l.length || 1)), mul = H => H.map((_, v) => { const o = new Float64Array(D); for (const u of L[v]) { const w = 1 / dg[u] / dg[v]; for (let k = 0; k < D; k++) o[k] += w * H[u][k]; } return o; });
+    const run = (K, mean) => { const q = rng(5), prop = H => { let x = H; const s = H.map(h => mean ? Float64Array.from(h) : new Float64Array(D)); for (let k = 0; k < K; k++) { x = mul(x); if (mean || k === K - 1) x.forEach((h, i) => h.forEach((v, j) => s[i][j] += v)); } return K ? mean ? s.map(h => h.map(v => v / (K + 1))) : s : H; }; const E = [...Array(n)].map(() => Float64Array.from({ length: D }, () => q.n() * .1)), M = E.map(() => new Float64Array(D)), V = E.map(() => new Float64Array(D)); for (let t = 1; t <= 90; t++) { const Z = prop(E), G = E.map(() => new Float64Array(D)); for (const [u, i] of tr) { const j = q.u() * nI | 0, a = Z[u], b = Z[nU + i], c = Z[nU + j]; let s = 0; for (let k = 0; k < D; k++) s += a[k] * (b[k] - c[k]); const g = -1 / (1 + Math.exp(s)); for (let k = 0; k < D; k++) { G[u][k] += g * (b[k] - c[k]); G[nU + i][k] += g * a[k]; G[nU + j][k] -= g * a[k]; } } const P = prop(G), c1 = 1 - .9 ** t, c2 = 1 - .999 ** t; P.forEach((g, i) => g.forEach((v, k) => { v = v / tr.length + 1e-5 * E[i][k]; M[i][k] += .1 * (v - M[i][k]); V[i][k] += .001 * (v * v - V[i][k]); E[i][k] -= .05 * M[i][k] / c1 / (Math.sqrt(V[i][k] / c2) + 1e-8); })); } const Z = prop(E); let hit = 0, tot = 0; te.forEach((T, u) => { const s = [...Array(nI).keys()].filter(i => !has.has(u * 1000 + i)).map(i => [Z[u].reduce((a, v, k) => a + v * Z[nU + i][k], 0), i]).sort((a, b) => b[0] - a[0]).slice(0, 10).map(x => x[1]); hit += T.filter(i => s.includes(i)).length; tot += T.length; }); return hit / tot; };
+    const mf = run(0, true), A = [], B = []; return [1, 2, 3, 4, 6, 8].map((K, j) => { A.push([K, run(K, true)]); B.push([K, run(K, false)]); return { mf, A: A.slice(), B: B.slice(), say: `${K} 层：各层平均 <b>${fmt(A[j][1] * 100, 0)}%</b>，只用最后一层 <b>${fmt(B[j][1] * 100, 0)}%</b>，矩阵分解 ${fmt(mf * 100, 0)}%。${j === 5 ? B[j][1] < A[j][1] - .02 ? "层数很深时，只用最后一层会掉下来，因为所有向量趋于相同；层间平均保留了浅层的差别。" : "这份数据上两者差别不大。" : ""}` }; });
+  },
+  draw(g, s) { const mx = Math.max(.3, ...s.A.concat(s.B).map(v => v[1])) * 1.15, A = g.axes({ x: 44, y: 28, w: g.W - 64, h: 240, xd: [.5, 8.5], yd: [0, mx], xt: [1, 2, 3, 4, 6, 8], yt: [0, .2, .4, .6, .8].filter(v => v < mx), title: "召回率（推荐 10 件）" }); g.text("层数", g.W - 20, 300, { size: 12, align: "right", c: "soft" }); g.line([[A.X(.5), A.Y(s.mf)], [A.X(8.5), A.Y(s.mf)]], "soft", 1.8, [6, 4]); for (const [k, c] of [["B", "b"], ["A", "c"]]) { g.line(s[k].map(([x, y]) => [A.X(x), A.Y(y)]).concat(s[k].length < 2 ? [[A.X(1), A.Y(s[k][0][1])]] : []), c, 2.5); s[k].forEach(([x, y]) => g.dot(A.X(x), A.Y(y), c, 4)); } }
+});
+</script>
+</body>
+</html>

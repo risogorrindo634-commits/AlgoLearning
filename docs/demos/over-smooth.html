@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>越传越像，以及怎样留住自己</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script src="graphs.js"></script>
+<script>
+const { fmt, rng } = Demo, n = 45, G = Graphs.sbm(n, 3, 5, .7, 11), P = Graphs.norm(n, G.E), pos = Graphs.layout(n, G.E, 4), d = Graphs.adj(n, G.E).map(l => l.length + 1), r = rng(2), X = G.y.map(y => [y === 0 ? 1 : y === 1 ? -1 : 0, y === 2 ? 1 : -.4].map(v => v + .7 * r.n())), C = ["a", "b", "c"];
+const en = H => { let a = 0, b = 0; Graphs.mul(P, H).forEach((p, i) => p.forEach((v, k) => { a += H[i][k] * (H[i][k] - v); b += H[i][k] ** 2; })); return a / b; };
+Demo.mount({
+  title: "越传越像，以及怎样留住自己", lead: "左边是图，右边把每个点画在两维表示的平面上，为便于比较，每一步都重新缩放。颜色是真实圈子。",
+  legend: [["a", "圈子一"], ["b", "圈子二"], ["c", "圈子三"], ["ink", "相邻节点的差异"]], hold: 500, controls: [{ id: "al", label: "每步留住初始值 α", min: 0, max: .5, step: .05, value: 0 }], height: w => (w < 560 ? 250 : 300) + 120,
+  frames({ al }) { let H = X; const e = [], out = [], D = d.map(Math.sqrt); for (let k = 0; k <= 30; k++) { e.push(en(H)); const Z = H.map((h, i) => h.map(v => v / D[i])), m = [0, 1].map(j => Z.reduce((s, z) => s + z[j], 0) / n), sd = Math.sqrt(Z.reduce((s, z) => s + (z[0] - m[0]) ** 2 + (z[1] - m[1]) ** 2, 0) / n), sz = Math.sqrt(Z.reduce((s, z) => s + z[0] ** 2 + z[1] ** 2, 0) / n); out.push({ Z: H, k, e: e.slice(), say: k ? `传播 <b>${k}</b> 次：差异占比 ${fmt(e[k] * 100, 1)}%。${al ? k > 10 ? `每步掺入 ${al} 的初始值，差异停在 ${fmt(e[k] * 100, 0)}% 附近，不再坍缩。` : "" : k < 4 ? "三个圈子各自收拢，这一段传播有好处。" : k > 14 ? "按度数折算后所有点缩到一处，只剩“度数大小”这一个信息，圈子之间不再分得开。" : "圈子之间也开始靠近。"}` : "初始特征，三种颜色混在一起。" }); H = Graphs.mul(P, H).map((h, i) => h.map((v, j) => (1 - al) * v + al * X[i][j])); } return out; },
+  draw(g, s, p, t) {
+    const h = g.W < 560 ? 220 : 270, w = (g.W - 30) / 2, Q = Graphs.place(pos, 10, 24, w - 14, h - 24); g.text("图", 10, 10, { bold: true }); Graphs.edges(g, Q, G.E, "line", 1.2); Q.forEach((q, i) => g.dot(...q, C[G.y[i]], 5));
+    const sc = Z => { const m = Math.max(...Z.map(z => Math.hypot(...z))) || 1; return Z.map(z => [z[0] / m, z[1] / m]); }, A = sc(p.Z), B = sc(s.Z), cx = w + 24 + w / 2, cy = 20 + h / 2, R = Math.min(w, h) / 2 - 6; g.text("表示空间", w + 24, 10, { bold: true }); g.box(cx - R, cy - R, 2 * R, 2 * R); B.forEach((z, i) => g.dot(cx + Demo.lerp(A[i][0], z[0], t) * R, cy - Demo.lerp(A[i][1], z[1], t) * R, C[G.y[i]], 5, .85));
+    const X_ = g.axes({ x: 40, y: h + 52, w: g.W - 60, h: 60, xd: [0, 30], yd: [0, Math.max(.1, s.e[0])], xt: [0, 10, 20, 30], yt: [], title: "相邻节点的差异占比（横轴：传播次数）" }); g.line(s.e.map((v, i) => [X_.X(i), X_.Y(v)]), "ink", 2); g.dot(X_.X(s.k), X_.Y(s.e.at(-1)), "ink", 5);
+  }
+});
+</script>
+</body>
+</html>

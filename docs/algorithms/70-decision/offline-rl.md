@@ -6,7 +6,7 @@
 - 时间：CQL 2020；IQL 2021
 - 原文：[Conservative Q-Learning](https://arxiv.org/abs/2006.04779) · [Implicit Q-Learning](https://arxiv.org/abs/2110.06169)
 
-通用的强化学习基础在马尔可夫决策过程和Q 学习两篇，这里只讲“不能与环境交互”带来的新问题。
+通用的强化学习基础在[贝尔曼方程与动态规划](../90-reinforcement/mdp.md)和 [Q 学习](../90-reinforcement/q-learning.md)两篇，这里只讲“不能与环境交互”带来的新问题。
 
 ## 要解决什么问题
 
@@ -237,7 +237,7 @@ IQL 论文在 D4RL 上的汇总（归一化得分之和，越高越好）：
 
 ## 在谱系中的位置
 
-单步的版本是[离线策略评估](off-policy-evaluation.md)。另一条完全不同的路是不学价值，直接把决策当成序列续写，见 [Decision Transformer](decision-transformer.md)。[TD-MPC2](../50-world-models/td-mpc2.md) 用多个 Q 网络取最小来压住高估，是同一种病的另一种药；[DreamerV3](../50-world-models/dreamerv3.md) 则先学环境模型。普通 Q 学习与它的高估问题见DQN。
+单步的版本是[离线策略评估](off-policy-evaluation.md)。另一条完全不同的路是不学价值，直接把决策当成序列续写，见 [Decision Transformer](decision-transformer.md)。[TD-MPC2](../50-world-models/td-mpc2.md) 用多个 Q 网络取最小来压住高估，是同一种病的另一种药；[DreamerV3](../50-world-models/dreamerv3.md) 则先学环境模型。普通 Q 学习与它的高估问题见 [DQN](../90-reinforcement/dqn.md)。
 
 ## 自测
 

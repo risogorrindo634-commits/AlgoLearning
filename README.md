@@ -1,6 +1,6 @@
 # AlgoLearning
 
-记录算法学习过程的仓库。主线是“如何从历史数据预测用户未来行为”，覆盖时间序列、表格学习、用户行为序列、自监督、世界模型、迁移优化，以及从预测到决策，共 86 篇图解。
+记录算法学习过程的仓库。主线是“如何从历史数据预测用户未来行为”，覆盖时间序列、表格学习、用户行为序列、自监督、世界模型、迁移优化、从预测到决策，以及通用的图神经网络和强化学习，共 103 篇图解。
 
 **[打开学习网站](https://risogorrindo634-commits.github.io/AlgoLearning/)**：从算法地图进入每一篇讲解，可以搜索正文、放大图、记录学完的篇目。
 
@@ -16,13 +16,16 @@ flowchart LR
     F4 --> F5["世界模型与<br/>分布目标 4 篇"]
     F1 & F2 & F3 & F4 & F5 --> F6["优化、漂移<br/>与迁移 11 篇"]
     F6 --> F7["从预测到决策<br/>7 篇"]
+    F0 --> F8["图神经网络<br/>9 篇"]
+    F9["强化学习<br/>8 篇"] --> F7
+    F9 --> F5
 ```
 
 完整的传承关系、各家族分图和年表见 **[算法谱系](docs/genealogy.md)**。
 
 ## 怎么学
 
-每篇都有一句话、要解决的问题、图解、讲解、注意事项、谱系位置和自测题。“基础构件”的 9 篇、“时间序列”的 16 篇、“表格学习”的 8 篇、“用户行为”的 24 篇、“自监督”的 7 篇、“世界模型”的 4 篇、“迁移优化”的 11 篇和“从预测到决策”的 7 篇都是长文，包含完整推导、手算例子、可运行的实现、可交互动图和参考资料。每个动图都能拖动参数，观察数据怎样流动、算法怎样运行、关键参数带来什么变化。建议先看图和动图，自己讲一遍，再读推导，最后做自测。
+每篇都有一句话、要解决的问题、图解、讲解、注意事项、谱系位置和自测题。“基础构件”的 9 篇、“时间序列”的 16 篇、“表格学习”的 8 篇、“用户行为”的 24 篇、“自监督”的 7 篇、“世界模型”的 4 篇、“迁移优化”的 11 篇、“从预测到决策”的 7 篇、“图神经网络”的 9 篇和“强化学习”的 8 篇都是长文，包含完整推导、手算例子、可运行的实现、可交互动图和参考资料。每个动图都能拖动参数，观察数据怎样流动、算法怎样运行、关键参数带来什么变化。建议先看图和动图，自己讲一遍，再读推导，最后做自测。
 
 时间有限时，先走这条最短路线：
 
@@ -34,6 +37,8 @@ flowchart LR
 6. [概率校准](docs/algorithms/70-decision/calibration.md) → [保形预测](docs/algorithms/70-decision/conformal-prediction.md) → [增量建模与元学习器](docs/algorithms/70-decision/uplift-metalearners.md) → [因果森林与 DragonNet](docs/algorithms/70-decision/causal-forest-dragonnet.md)：弄懂有了预测之后，怎样决定对谁行动。
 7. [离线策略评估](docs/algorithms/70-decision/off-policy-evaluation.md) → [CQL 与 IQL](docs/algorithms/70-decision/offline-rl.md) → [Decision Transformer](docs/algorithms/70-decision/decision-transformer.md)：弄懂只有旧日志时，怎样评估和学习一连串动作。
 8. [TIGER](docs/algorithms/30-user-behavior/tiger.md) → [HLLM](docs/algorithms/30-user-behavior/hllm.md) → [语言模型直接推荐](docs/algorithms/30-user-behavior/llm-rec.md) → [扩散模型做推荐](docs/algorithms/30-user-behavior/diffusion-rec.md)：弄懂大语言模型和扩散模型怎样进入推荐系统。
+9. [GCN](docs/algorithms/80-graph/gcn.md) → [GraphSAGE](docs/algorithms/80-graph/graphsage.md) → [GAT 与 GATv2](docs/algorithms/80-graph/gat.md) → [LightGCN](docs/algorithms/80-graph/lightgcn.md)：弄懂怎样把用户之间、用户与物品之间的关系用起来。
+10. [贝尔曼方程](docs/algorithms/90-reinforcement/mdp.md) → [Q 学习](docs/algorithms/90-reinforcement/q-learning.md) → [DQN](docs/algorithms/90-reinforcement/dqn.md) → [策略梯度](docs/algorithms/90-reinforcement/policy-gradient.md) → [PPO](docs/algorithms/90-reinforcement/ppo.md)：弄懂怎样从试错中学会一连串决定。只关心投放，读完第一篇就可以直接看[多臂老虎机](docs/algorithms/90-reinforcement/bandits.md)。
 
 ## 目录与进度
 
@@ -164,6 +169,33 @@ flowchart LR
 | ☐ | [离线策略评估：不上线，怎样知道新策略好不好](docs/algorithms/70-decision/off-policy-evaluation.md) | 旧日志只记录了旧策略选过的动作。按“新策略会不会这样选”重新加权，就能在上线前估计新策略的效果。 |
 | ☐ | [离线强化学习：CQL 与 IQL，只靠旧日志学会连续决策](docs/algorithms/70-decision/offline-rl.md) | 只靠旧日志学连续决策，最大的危险是相信从没试过的动作。CQL 主动压低它们，IQL 从不过问它们。 |
 | ☐ | [Decision Transformer：把决策当成续写](docs/algorithms/70-decision/decision-transformer.md) | 把“还差多少分、现在什么情况、做了什么”排成一句话来续写。想要高分，就在开头写上高分。 |
+
+### 图神经网络
+
+| 学完 | 算法 | 一句话 |
+| :---: | --- | --- |
+| ☐ | [GCN：让每个节点参考自己的邻居](docs/algorithms/80-graph/gcn.md) | 每个节点把邻居和自己的特征按度数打折后加起来，再过一层普通的神经网络。叠几层，就能参考几步以内的人。 |
+| ☐ | [GraphSAGE：抽几个邻居就够了](docs/algorithms/80-graph/graphsage.md) | 每个节点只随机抽几个邻居来汇总，并且学的是“怎样汇总”这个函数，所以图再大也能训练，新来的节点也能直接算。 |
+| ☐ | [GAT 与 GATv2：让节点自己决定听谁的](docs/algorithms/80-graph/gat.md) | 不再按度数平均邻居，而是给每条边打分，重要的邻居多听一点。GATv2 指出原版打分公式有缺陷：所有人都会偏爱同一个邻居，调换一下运算顺序就能修好。 |
+| ☐ | [GIN 与 WL 测试：图网络到底能分辨什么](docs/algorithms/80-graph/gin.md) | 消息传递网络分辨图的能力有一个上限，就是 1968 年的颜色细化算法。用求和加多层网络可以达到这个上限，用平均或最大值则达不到。 |
+| ☐ | [过平滑与过压缩：为什么图网络很难做深](docs/algorithms/80-graph/oversmoothing.md) | 叠很多层，所有节点会变得一样，这是过平滑；远处的信息要挤过一条固定宽度的通道才能到达，这是过压缩。前者靠“每层留一点初始特征”解决，后者要改图的连接方式。 |
+| ☐ | [异质图网络：R-GCN、HGT 与 Simple-HGN](docs/algorithms/80-graph/hetero-graph.md) | 真实业务图里有多种节点和多种关系，“买过”和“退过”不能一视同仁。给每种关系一套权重（R-GCN），或把关系放进注意力（HGT、Simple-HGN）。 |
+| ☐ | [LightGCN：推荐里的图网络，减到只剩传播](docs/algorithms/80-graph/lightgcn.md) | 在“用户—物品”图上，把 GCN 的权重矩阵和激活函数全部删掉，只让向量沿边平均几次，再把各层取平均。更简单，反而更准。 |
+| ☐ | [时间图网络：TGN 与它的评估陷阱](docs/algorithms/80-graph/temporal-graph.md) | 图上的边带着时间不断到来。TGN 给每个节点一份会更新的记忆，来一条边就改一次。难点有两个：不能让答案提前写进记忆，以及评估用的负样本不能太简单。 |
+| ☐ | [图 Transformer：Graphormer 与 GPS](docs/algorithms/80-graph/graph-transformer.md) | 让所有节点两两做注意力，就不怕距离远；但这样会把图忘掉，所以要用位置编码把结构加回来。GPS 则让消息传递与全局注意力并排工作。 |
+
+### 强化学习
+
+| 学完 | 算法 | 一句话 |
+| :---: | --- | --- |
+| ☐ | [贝尔曼方程与动态规划：强化学习的地基](docs/algorithms/90-reinforcement/mdp.md) | 一个状态值多少，等于眼前的奖励加上下一个状态的价值打个折。知道规则时，把这个等式反复代入自己，就能算出最优策略。 |
+| ☐ | [时序差分与 Q 学习：不知道规则，边走边学](docs/algorithms/90-reinforcement/q-learning.md) | 不等一局结束，每走一步，就用“这一步的奖励加上下一个状态的估计”去修正上一个状态的估计。对动作价值这样做并取最大，就是 Q 学习。 |
+| ☐ | [DQN 与它的改进：用神经网络代替 Q 表](docs/algorithms/90-reinforcement/dqn.md) | 网络输入状态，输出每个动作的价值。直接套用 Q 学习会崩溃，DQN 靠回放池和目标网络稳住了训练；后来的改进逐一修补高估、传播慢等问题。 |
+| ☐ | [策略梯度与演员—评论家：直接改进策略](docs/algorithms/90-reinforcement/policy-gradient.md) | 直接调整选动作的概率，结果比预期好的动作多选，比预期差的少选。“预期”由另一个网络估计，这就是演员—评论家；GAE 则规定“比预期好多少”该看几步。 |
+| ☐ | [TRPO 与 PPO：每次只走一小步](docs/algorithms/90-reinforcement/ppo.md) | 同一批数据多用几遍很省，但策略会偏离收集数据时的样子。TRPO 用 KL 散度圈出可信的范围，PPO 把新旧概率之比截断，用一行代码达到相近的效果。 |
+| ☐ | [TD3 与 SAC：连续动作，反复用旧数据](docs/algorithms/90-reinforcement/sac.md) | 动作是连续的数时，用一个网络去找“让 Q 最大的动作”。TD3 用三招压住高估；SAC 换了目标，除了拿高分，还要保持随机，并自动调节随机的程度。 |
+| ☐ | [多臂老虎机：边投放边学，少走弯路](docs/algorithms/90-reinforcement/bandits.md) | 有几张券，不知道哪张好。每来一个人只能发一张、只看到这一张的结果。要在“多试试”和“用当前最好的”之间权衡，让总损失最小。 |
+| ☐ | [MCTS 与 AlphaZero：先在脑中推演，再落子](docs/algorithms/90-reinforcement/alphazero.md) | 规则已知时，可以在脑中模拟。搜索树把次数集中到有希望的走法上；网络提供直觉，搜索纠正直觉，再用纠正后的结果训练网络，如此循环。 |
 
 ## 添加新算法
 

@@ -208,7 +208,7 @@ NDCG@10 的提升有两个来源：抵消位置偏差，以及平均掉回答本
 
 ## 在谱系中的位置
 
-语义编号来自 [TIGER](tiger.md)，端到端的生成式推荐见 [OneRec 与 PinRec](generative-rec.md)。[HLLM](hllm.md) 是另一条路：只取向量，不生成。不逐位书写、而是几位一起填的做法，见[扩散模型做推荐](diffusion-rec.md)。强化学习部分的基础见策略梯度。
+语义编号来自 [TIGER](tiger.md)，端到端的生成式推荐见 [OneRec 与 PinRec](generative-rec.md)。[HLLM](hllm.md) 是另一条路：只取向量，不生成。不逐位书写、而是几位一起填的做法，见[扩散模型做推荐](diffusion-rec.md)。强化学习部分的基础见[策略梯度](../90-reinforcement/policy-gradient.md)。
 
 ## 自测
 

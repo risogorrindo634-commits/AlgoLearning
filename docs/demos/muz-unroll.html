@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>隐状态不必像真实状态，只要能答对三个问题</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, A = ["不打扰", "推送", "推送", "推送", "发券", "不打扰"], S0 = [4, 0, 1];
+const step = ([e, f, c], a) => { const p = a === "推送", u = a === "发券" && c > 0, f2 = Math.max(0, Math.min(5, f + (p ? 2 : -1))); return [Math.max(0, Math.min(9, e + (p && f <= 1 ? 1 : 0) + (u ? 3 : 0) - (f >= 3 ? 2 : 0))), f2, c - (u ? 1 : 0)]; };
+Demo.mount({
+  title: "隐状态不必像真实状态，只要能答对三个问题", lead: "上排是真实环境，下排是模型自己的推演。只有第一步看了真实观测，之后全靠隐状态和动作往前推。",
+  legend: [["ink", "真实环境"], ["a", "模型的隐状态与预测"]],
+  controls: [{ id: "K", label: "展开几步", min: 1, max: 5, step: 1, value: 5 }, { id: "z", label: "动态网络每步的误差", min: 0, max: .5, step: .02, value: .06 }], height: 340, hold: 1500,
+  frames({ K, z }) { const T = [S0]; for (let k = 0; k < K; k++) T.push(step(T[k], A[k])); const rw = T.map(s => s[0] / 9), err = [0], F = []; for (let k = 1; k <= K; k++) err.push(err[k - 1] * 1.15 + z * .3); for (let k = 0; k <= K; k++) F.push({ T, rw, err, k, K, hold: k === K ? 3800 : undefined, say: k === 0 ? "h 把观测变成隐状态 z₀。里面装什么由网络自己决定，不要求能还原活跃、疲劳、券数。" : `第 ${k} 步，动作“${A[k - 1]}”：g 从 zₖ₋₁ 推出 zₖ。预测奖励 ${fmt(rw[k] + err[k] * (k % 2 ? 1 : -1))}，真实 ${fmt(rw[k])}，差 <b>${fmt(err[k])}</b>。${k === K ? (z > .2 ? "每步误差大时，越往后越不可信，搜索不能看太远。" : "训练时要求每一步的奖励、价值、策略都对得上。") : ""}` }); return F; },
+  draw(g, s) { const w = (g.W - 30) / 6, x = k => 15 + (k + .5) * w; g.text("真实环境", 14, 18, { size: 12, c: "soft" }); g.text("模型", 14, 178, { size: 12, c: "soft" }); s.T.forEach((t, k) => { const on = k <= s.k; g.box(x(k) - w * .42, 34, w * .84, 62, on ? "ink" : "line", on ? 2 : 1, 6); if (on) { g.text(`活跃 ${t[0]}`, x(k), 48, { size: 12, align: "center" }); g.text(`疲劳 ${t[1]}`, x(k), 65, { size: 12, align: "center" }); g.text(`券 ${t[2]}`, x(k), 82, { size: 12, align: "center" }); } if (k < s.K) { g.text(A[k], (x(k) + x(k + 1)) / 2, 118, { size: 12, align: "center", c: k < s.k ? "ink" : "soft" }); } if (on) { for (let j = 0; j < 8; j++) { const v = Math.sin(j * 2.3 + t[0] * .9 + t[1] * 1.7 + t[2] + k * .1); g.rect(x(k) - w * .4 + j * w * .1, 196, w * .09, 34, v > 0 ? "a" : "b", .15 + .75 * Math.abs(v), 1); } g.box(x(k) - w * .42, 193, w * .84, 40, "a", 2, 4); g.text("z" + "₀₁₂₃₄₅"[k], x(k), 246, { size: 12, align: "center" }); if (k) { g.arrow(x(k - 1) + w * .42, 213, x(k) - w * .43, 213, "a", 2); const y = v => 325 - v * 55; g.rect(x(k) - 16, y(s.rw[k]), 14, 325 - y(s.rw[k]), "ink", .8, 2); const q = Math.max(0, Math.min(1.2, s.rw[k] + s.err[k] * (k % 2 ? 1 : -1))); g.rect(x(k) + 2, y(q), 14, 325 - y(q), "a", .85, 2); } } }); g.arrow(x(0), 98, x(0), 190, "a", 2); g.text("h", x(0) + 10, 145, { size: 13, c: "a" }); g.text("奖励", 14, 300, { size: 12, c: "soft" }); }
+});
+</script>
+</body>
+</html>

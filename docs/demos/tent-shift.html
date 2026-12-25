@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上线后数据变了：重新对齐，再降低犹豫</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, X = [...Array(81)].map((_, i) => -4 + i * .1);
+Demo.mount({
+  title: "上线后数据变了：重新对齐，再降低犹豫", lead: "模型在旧数据上学到一条分界。上线后，某一列换了单位和零点。看两步适应各起什么作用。",
+  legend: [["a", "留存用户"], ["b", "流失用户"], ["ink", "模型给出的流失概率"]],
+  controls: [{ id: "b", label: "整体平移", min: -3, max: 3, step: .25, value: 1.75 }, { id: "a", label: "缩放", min: .3, max: 2, step: .1, value: .6 }, { id: "p", label: "这一批里流失用户占比", min: 0, max: 1, step: .05, value: .5 }], height: 300, hold: 1700,
+  frames({ b, a, p }) { const R = rng(12), n = 300, D = [...Array(n)].map((_, i) => { const y = i < p * n ? 1 : 0; return [((y ? 1.25 : -1.25) + .7 * R.n()) * a + b, y]; }), S = Math.sqrt(1.25 ** 2 + .49), sg = v => 1 / (1 + Math.exp(-v)), m = D.reduce((s, d) => s + d[0], 0) / n, sd = Math.sqrt(D.reduce((s, d) => s + (d[0] - m) ** 2, 0) / n) + 1e-6, F = [], ev = f => [D.filter(d => (f(d[0]) > .5) !== !!d[1]).length / n, D.reduce((s, d) => { const q = Math.min(1 - 1e-7, Math.max(1e-7, f(d[0]))); return s - q * Math.log(q) - (1 - q) * Math.log(1 - q); }, 0) / n], add = (f, txt, h) => { const [e, H] = ev(f); F.push({ D, f: X.map(f), hold: h, say: `${txt}错误率 <b>${fmt(e * 100, 0)}%</b>，平均熵 ${fmt(H)}。` }); return e; }; const e0 = add(x => sg(3 * x / S), "不适应：分界还停在旧位置。", 2600), e1 = add(x => sg(3 * (x - m) / sd), "换统计量：用这一批的均值和方差重新对齐。", 2600); let g = 1, c = 0; for (let t = 1; t <= 60; t++) { let dg = 0, dc = 0; D.forEach(([x]) => { const u = (x - m) / sd, z = 3 * (g * u + c), q = sg(z), d = -z * q * (1 - q); dg += d * 3 * u / n; dc += d * 3 / n; }); g -= .15 * dg; c -= .15 * dc; if (t % 15 === 0) { const G = g, C0 = c, e = add(x => sg(3 * (G * (x - m) / sd + C0)), `Tent 第 ${t} 步：调整缩放 ${fmt(G)}、平移 ${fmt(C0)}，让预测更确定。`, t === 60 ? 4200 : 900); if (t === 60) F.at(-1).say += e > e1 + .02 || e1 > e0 + .02 ? "这一批的类别比例失衡，重新对齐反而把分界推到人群中间。" : e0 < e1 + .03 ? "数据本来就没怎么变，适应不适应都一样。" : "主要的改善来自重新对齐，降低熵只做微调。"; } } return F; },
+  draw(g, s, p, t) { const A = g.axes({ x: 40, y: 20, w: g.W - 58, h: 230, xd: [-4, 4], yd: [0, 1], xt: [-4, -2, 0, 2], yt: [0, .5, 1], xl: "上线后收到的数值" }), H = [0, 1].map(k => { const h = Array(40).fill(0); s.D.forEach(d => { const i = Math.floor((d[0] + 4) / .2); if (d[1] === k && i >= 0 && i < 40) h[i]++; }); return h; }), mx = Math.max(...H.flat()) * 1.5, w = A.w / 40; H.forEach((h, k) => h.forEach((v, i) => g.rect(A.x + i * w + 1, A.Y(v / mx), w - 2, A.Y(0) - A.Y(v / mx), k ? "b" : "a", .55, 1))); g.line(X.map((x, i) => [A.X(x), A.Y(Demo.lerp(p.f[i], s.f[i], t))]), "ink", 3); g.line([[A.X(-4), A.Y(.5)], [A.X(4), A.Y(.5)]], "soft", 1, [4, 4]); }
+});
+</script>
+</body>
+</html>

@@ -318,4 +318,4 @@ SAN 的消融，主体为 Autoformer：
 
 ---
 
-上一篇：[LeWorldModel](../50-world-models/leworldmodel.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[LP-FT](lp-ft.md)
+上一篇：[V-JEPA 2](../50-world-models/v-jepa-2.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[LP-FT](lp-ft.md)

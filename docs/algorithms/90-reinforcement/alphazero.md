@@ -332,7 +332,7 @@ if __name__ == "__main__":
 
 ## 在谱系中的位置
 
-选择公式来自[老虎机](bandits.md)的 UCB，“评估—改进”的循环来自[策略迭代](mdp.md)，策略与价值两个头来自[演员—评论家](policy-gradient.md)。把真实规则换成学来的模型，就进入[世界模型](../50-world-models/README.md)，例如 [TD-MPC2](../50-world-models/td-mpc2.md) 也是“学模型，再在里面规划”。
+选择公式来自[老虎机](bandits.md)的 UCB，“评估—改进”的循环来自[策略迭代](mdp.md)，策略与价值两个头来自[演员—评论家](policy-gradient.md)。把真实规则换成学来的模型，就进入[世界模型](../50-world-models/README.md)，[MuZero](../50-world-models/muzero.md) 就是这样做的，[TD-MPC2](../50-world-models/td-mpc2.md) 也是“学模型，再在里面规划”。
 
 ## 自测
 

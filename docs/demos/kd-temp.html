@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>温度：把老师的犹豫放大来看</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, N = ["续费", "降级", "投诉", "沉默", "离开"];
+const sm = (z, T) => { const m = Math.max(...z), e = z.map(v => Math.exp((v - m) / T)), s = e.reduce((a, b) => a + b); return e.map(v => v / s); };
+Demo.mount({
+  title: "温度：把老师的犹豫放大来看", lead: "老师对一位用户下一步的判断。真实标签只说“续费”，老师还说了哪些更像、哪些更不像。",
+  legend: [["ink", "真实标签"], ["a", "老师的概率"]],
+  controls: [{ id: "T", label: "温度 T", min: .5, max: 20, step: .5, value: 4 }, { id: "g", label: "老师有多确定", min: 1, max: 12, step: .5, value: 8 }], height: 280, hold: 700,
+  frames({ T, g }) { const z = [g, g * .55, g * .1, g * .3, -g * .2], S = [1, ...[.25, .5, .75, 1].map(u => 1 + (T - 1) * u)]; return S.map((t, i) => { const p = sm(z, Math.max(.5, t)), H = -p.reduce((s, v) => s + (v > 1e-12 ? v * Math.log2(v) : 0), 0); return { p, t, hold: i === 4 ? 3800 : i ? undefined : 1800, say: `T = ${fmt(t, 1)}：“续费” ${fmt(p[0] * 100, 1)}%，“降级” ${fmt(p[1] * 100, 1)}%，“离开” ${fmt(p[4] * 100, 2)}%。${i === 0 ? "几乎和真实标签一样，其余几类的差别看不见。" : i === 4 ? `<b>信息量 ${fmt(H, 2)} 比特</b>，五类均匀时是 2.32。${H > 2.2 ? "太高了，各类几乎一样，差别又看不见了。" : T < 1 ? "温度低于 1，更接近真实标签。" : ""}` : ""}` }; }); },
+  draw(g, s, p, t) { const w = (g.W - 60) / 5, A = g.axes({ x: 42, y: 24, w: g.W - 60, h: 200, xd: [0, 5], yd: [0, 1], yt: [0, .5, 1] }); N.forEach((n, i) => { const x = 42 + i * w * 1, v = Demo.lerp(p.p[i], s.p[i], t); if (!i) { g.line([[x + 8, A.Y(1)], [x + w - 8, A.Y(1)], [x + w - 8, A.Y(0)], [x + 8, A.Y(0)], [x + 8, A.Y(1)]], "ink", 2, [5, 4]); } g.rect(x + 12, A.Y(v), w - 24, A.Y(0) - A.Y(v), "a", .8, 3); g.text(n, x + w / 2, 244, { align: "center", size: 13 }); g.text(fmt(v * 100, v < .01 ? 2 : 1) + "%", x + w / 2, Math.max(34, A.Y(v) - 10), { align: "center", size: 12 }); }); }
+});
+</script>
+</body>
+</html>

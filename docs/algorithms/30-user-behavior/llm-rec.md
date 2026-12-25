@@ -34,7 +34,7 @@
 
 ### 第二步：指令微调，把推荐写成“是或否”
 
-TALLRec 把每个样本写成一道题：给出喜欢和不喜欢的历史，问“用户会喜欢这部电影吗”，答案是 Yes 或 No。用低秩微调（LoRA）训练 LLaMA-7B。要得到可排序的分数，只取两个词的概率：
+TALLRec 把每个样本写成一道题：给出喜欢和不喜欢的历史，问“用户会喜欢这部电影吗”，答案是 Yes 或 No。用低秩微调（[LoRA](../60-optimization-transfer/lora.md)）训练 LLaMA-7B。要得到可排序的分数，只取两个词的概率：
 
 ```math
 \text{score}=\frac{e^{z_{Yes}}}{e^{z_{Yes}}+e^{z_{No}}}

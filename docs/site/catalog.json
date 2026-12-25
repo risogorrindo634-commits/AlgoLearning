@@ -985,6 +985,21 @@
      ]
     },
     {
+     "id": "algorithms/50-world-models/muzero",
+     "title": "MuZero：不知道规则，也能在脑子里推演",
+     "short": "MuZero",
+     "summary": "不要求模型还原环境的样子，只要求它把奖励、价值和策略猜对。在这样学到的隐状态里做树搜索，再用搜索的结果来教策略。",
+     "time": "2019（Nature 2020）",
+     "year": 2019,
+     "related": [
+      "algorithms/50-world-models/dreamerv3",
+      "algorithms/50-world-models/td-mpc2",
+      "algorithms/50-world-models/leworldmodel",
+      "algorithms/50-world-models/v-jepa-2",
+      "algorithms/50-world-models/hl-gauss"
+     ]
+    },
+    {
      "id": "algorithms/50-world-models/leworldmodel",
      "title": "LeWorldModel：JEPA 式世界模型",
      "short": "LeWorldModel",
@@ -995,6 +1010,20 @@
       "algorithms/40-self-supervised/lejepa",
       "algorithms/50-world-models/dreamerv3",
       "algorithms/50-world-models/td-mpc2"
+     ]
+    },
+    {
+     "id": "algorithms/50-world-models/v-jepa-2",
+     "title": "V-JEPA 2：先看一百万小时视频，再学会动手",
+     "short": "V-JEPA 2",
+     "summary": "先只看视频，靠“猜出被遮住部分的特征”学会理解画面。再用很少的带动作的数据，学会“做了这个动作，特征会变成什么”，就能直接规划动作去达到目标。",
+     "time": "2025",
+     "year": 2025,
+     "related": [
+      "algorithms/50-world-models/leworldmodel",
+      "algorithms/50-world-models/td-mpc2",
+      "algorithms/50-world-models/muzero",
+      "algorithms/50-world-models/dreamerv3"
      ]
     }
    ]
@@ -1025,6 +1054,34 @@
      "year": 2022,
      "related": [
       "algorithms/60-optimization-transfer/plasticity"
+     ]
+    },
+    {
+     "id": "algorithms/60-optimization-transfer/lora",
+     "title": "LoRA：只训练两个瘦矩阵",
+     "short": "LoRA",
+     "summary": "把预训练好的大矩阵冻住，旁边加一个“瘦矩阵 × 扁矩阵”的旁路，只训练这条旁路。参数不到原来的 1%，换业务时只换旁路。",
+     "time": "2021",
+     "year": 2021,
+     "related": [
+      "algorithms/60-optimization-transfer/lp-ft",
+      "algorithms/00-foundations/batchensemble",
+      "algorithms/20-tabular/tabm",
+      "algorithms/60-optimization-transfer/distillation"
+     ]
+    },
+    {
+     "id": "algorithms/60-optimization-transfer/distillation",
+     "title": "知识蒸馏：让小模型学大模型的犹豫",
+     "short": "知识蒸馏",
+     "summary": "真实标签只说“是哪一类”，大模型的概率还说了“其他几类各有多像”。让小模型去拟合这些概率，比直接学标签学得更多。",
+     "time": "2015",
+     "year": 2015,
+     "related": [
+      "algorithms/60-optimization-transfer/lora",
+      "algorithms/10-time-series/ttm",
+      "algorithms/00-foundations/ssl-paradigms",
+      "algorithms/20-tabular/tabm"
      ]
     },
     {
@@ -1126,6 +1183,19 @@
       "algorithms/70-decision/uplift-metalearners",
       "algorithms/70-decision/causal-forest-dragonnet",
       "algorithms/60-optimization-transfer/revin-san"
+     ]
+    },
+    {
+     "id": "algorithms/60-optimization-transfer/group-dro-tent",
+     "title": "Group DRO 与 Tent：平均分很高，某些人却很差",
+     "short": "Group DRO 与 Tent",
+     "summary": "Group DRO 在训练时盯住表现最差的那一组用户。Tent 在上线后没有标签的情况下，用新数据自己的统计量重新对齐，再让预测更确定。",
+     "time": "Group DRO 2019；Tent 2020",
+     "year": 2019,
+     "related": [
+      "algorithms/60-optimization-transfer/revin-san",
+      "algorithms/20-tabular/temporal-shift",
+      "algorithms/60-optimization-transfer/esmm-pcgrad"
      ]
     },
     {
@@ -1490,6 +1560,7 @@
       "algorithms/90-reinforcement/bandits",
       "algorithms/90-reinforcement/mdp",
       "algorithms/90-reinforcement/policy-gradient",
+      "algorithms/50-world-models/muzero",
       "algorithms/50-world-models/td-mpc2"
      ]
     }

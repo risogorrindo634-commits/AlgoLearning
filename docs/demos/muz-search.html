@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在脑子里试一试：搜索怎样改进策略</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt } = Demo, AN = ["不打扰", "推送", "发券"], T = 5;
+const step = (s, a) => { const [e, f, c] = s, p = a === 1, u = a === 2 && c > 0; return [[Math.max(0, Math.min(9, e + (p && f <= 1 ? 1 : 0) + (u ? 3 : 0) - (f >= 3 ? 2 : 0))), Math.max(0, Math.min(5, f + (p ? 2 : -1))), c - (u ? 1 : 0)], 0]; }, R = (s, a, n) => n[0] / 9 - (a === 2 && s[2] > 0 ? .15 : 0) + (a === 1 && s[1] <= 2 ? .12 : 0);
+const best = (s, d) => d === 0 ? 0 : Math.max(...[0, 1, 2].map(a => { const [n] = step(s, a); return R(s, a, n) + best(n, d - 1); }));
+Demo.mount({
+  title: "在脑子里试一试：搜索怎样改进策略", lead: "根节点是眼前的用户。每次模拟沿着“得分 + 好奇心”最高的分支往下走，展开一个新节点，再把价值传回来。",
+  legend: [["a", "访问次数"], ["b", "这一次走的路径"], ["soft", "策略网络的初始建议"]],
+  controls: [{ id: "c", label: "探索系数", min: 0, max: 4, step: .25, value: 1.25 }, { id: "f", label: "用户现在的疲劳", min: 0, max: 4, step: 1, value: 2 }, { id: "p", label: "策略网络偏爱“推送”", min: .33, max: .96, step: .03, value: .75 }], height: 350, hold: 330,
+  frames({ c, f, p }) { const pr = [(1 - p) / 2, p, (1 - p) / 2], s0 = [5, f, 1], mk = (s, d) => ({ s, d, n: [0, 0, 0], w: [0, 0, 0], ch: [null, null, null] }), root = mk(s0, 0), F = [], tr = [0, 1, 2].map(a => { const [n] = step(s0, a); return R(s0, a, n) + best(n, T - 1); }), ba = tr.indexOf(Math.max(...tr)); let lo = 1e9, hi = -1e9; const N = 48; for (let i = 0; i < N; i++) { let x = root; const path = []; for (;;) { const S = x.n.reduce((a, b) => a + b), q = x.n.map((n, a) => { const par = x.d === T ? 0 : x.w[a] / Math.max(1, n); return n ? (hi > lo ? (par + x.d * .55 - lo) / (hi - lo) : .5) : .3; }), sc = q.map((v, a) => v + c * pr[a] * Math.sqrt(S + .01) / (1 + x.n[a])), a = sc.indexOf(Math.max(...sc)); path.push([x, a]); if (x.d + 1 >= T || !x.ch[a]) { const [n] = step(x.s, a); if (x.d + 1 < T) x.ch[a] = mk(n, x.d + 1); let G = (T - x.d - 1) * n[0] / 9 * .95; for (let j = path.length - 1; j >= 0; j--) { const [y, b] = path[j], [m] = step(y.s, b); G += R(y.s, b, m); y.n[b]++; y.w[b] += G; const v = y.w[b] / y.n[b] + y.d * .55; lo = Math.min(lo, v); hi = Math.max(hi, v); } break; } x = x.ch[a]; } const k = root.n.indexOf(Math.max(...root.n)), L2 = root.ch.map(h => h ? h.n.slice() : [0, 0, 0]); if (i < 12 || i % 3 === 2) F.push({ n: root.n.slice(), L2, path: path.map(q => q[1]), pr, i: i + 1, tr, hold: i === N - 1 ? 4000 : undefined, say: `第 ${i + 1} 次：走 ${path.map(q => AN[q[1]]).join(" → ")}。访问次数 ${root.n.join(" / ")}。${i === N - 1 ? `网络原本建议“推送”，搜索选“<b>${AN[k]}</b>”，规则已知时的最优是“${AN[ba]}”。${k !== ba ? "没有找到最优，试试调整探索系数。" : ""}` : ""}` }); } return F; },
+  draw(g, s) { const W = g.W, rx = W / 2, mx = Math.max(...s.n, 1), x1 = a => W * (.18 + .32 * a), x2 = (a, b) => x1(a) + (b - 1) * W * .095; g.box(rx - 40, 12, 80, 28, "ink", 2, 6); g.text("用户现状", rx, 26, { align: "center", size: 13, bold: true }); AN.forEach((n, a) => { const on = s.path[0] === a; g.line([[rx, 40], [x1(a), 86]], on ? "b" : "line", on ? 3.5 : 1.5); s.L2[a].forEach((m, b) => { if (!m) return; const o2 = on && s.path[1] === b; g.line([[x1(a), 118], [x2(a, b), 160]], o2 ? "b" : "line", o2 ? 3 : 1.2); g.dot(x2(a, b), 166, o2 ? "b" : "a", 3 + 9 * Math.sqrt(m / mx)); g.text(AN[b][0], x2(a, b), 188, { size: 11, align: "center", c: "soft" }); }); g.box(x1(a) - 38, 86, 76, 32, on ? "b" : "a", on ? 3 : 1.5, 6); g.text(n, x1(a), 102, { align: "center", size: 13 }); }); const T0 = s.n.reduce((a, b) => a + b); g.text("各动作所占比例", 14, 216, { size: 12, c: "soft" }); AN.forEach((n, a) => { const x = x1(a) - 44, y = v => 325 - v * 90; g.rect(x + 6, y(s.pr[a]), 34, 325 - y(s.pr[a]), "soft", .5, 3); g.rect(x + 46, y(s.n[a] / T0), 34, 325 - y(s.n[a] / T0), "a", .85, 3); g.text(fmt(s.n[a] / T0 * 100, 0) + "%", x + 63, y(s.n[a] / T0) - 9, { size: 11, align: "center" }); }); g.line([[14, 325], [W - 14, 325]], "soft", 1); }
+});
+</script>
+</body>
+</html>

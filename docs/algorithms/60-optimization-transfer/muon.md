@@ -234,4 +234,4 @@ if __name__ == "__main__":
 
 ---
 
-上一篇：[ESMM 与 PCGrad](esmm-pcgrad.md) ｜ [返回目录](../../../README.md)
+上一篇：[Group DRO 与 Tent](group-dro-tent.md) ｜ [返回目录](../../../README.md)

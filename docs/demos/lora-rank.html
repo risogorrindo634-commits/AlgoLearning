@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>两个瘦矩阵，拼出一次改动</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, N = 16;
+Demo.mount({
+  title: "两个瘦矩阵，拼出一次改动", lead: "左边是微调真正需要的改动 ΔW，中间是用 r 个“列 × 行”拼出来的 BA，右边是还差多少。颜色越深，数值越大。",
+  legend: [["a", "正"], ["b", "负"]],
+  controls: [{ id: "r", label: "秩 r", min: 1, max: 12, step: 1, value: 4 }, { id: "k", label: "改动里真正的方向数", min: 1, max: 12, step: 1, value: 3 }, { id: "z", label: "杂乱的细小改动", min: 0, max: 1, step: .05, value: .15 }], height: 290, hold: 900,
+  frames({ r, k, z }) { const R = rng(7), M = [...Array(N)].map(() => Array(N).fill(0)); for (let q = 0; q < k; q++) { const u = [...Array(N)].map(() => R.n()), v = [...Array(N)].map(() => R.n()); M.forEach((m, i) => m.forEach((_, j) => m[j] += u[i] * v[j] / Math.sqrt(k) * (1 - .05 * q))); } M.forEach(m => m.forEach((_, j) => m[j] += z * R.n())); const tot = M.flat().reduce((s, v) => s + v * v, 0); let E = M.map(m => m.slice()), A = M.map(m => m.map(() => 0)); const F = []; for (let q = 0; q < r; q++) { let v = [...Array(N)].map(() => R.n()), u, s; for (let t = 0; t < 60; t++) { u = E.map(m => m.reduce((a, x, j) => a + x * v[j], 0)); s = Math.hypot(...u) || 1e-9; u = u.map(x => x / s); v = v.map((_, j) => E.reduce((a, m, i) => a + m[j] * u[i], 0)); s = Math.hypot(...v) || 1e-9; v = v.map(x => x / s); } A = A.map((m, i) => m.map((x, j) => x + s * u[i] * v[j])); E = E.map((m, i) => m.map((x, j) => x - s * u[i] * v[j])); const e = E.flat().reduce((a, x) => a + x * x, 0) / tot; F.push({ M, A, E, hold: q === r - 1 ? 3500 : undefined, say: `用 ${q + 1} 对列和行：参数 ${2 * N * (q + 1)} 个（完整矩阵 ${N * N} 个），还剩 <b>${fmt(e * 100, 0)}%</b> 的改动没有表达。${q === r - 1 ? (r < k ? "秩低于真正的方向数，有一部分改动学不到。" : 2 * r >= N ? "参数已不比完整矩阵少。" : "再加大秩，只是在拟合杂乱的细小改动。") : ""}` }); } return F; },
+  draw(g, s) { const w = (g.W - 40) / 3, c = Math.min((w - 8) / N, 13); [["ΔW：需要的改动", s.M], ["BA：拼出来的", s.A], ["剩余", s.E]].forEach(([n, M], k) => { const x0 = 14 + k * (w + 6); g.text(n, x0, 24, { bold: true, size: 13 }); M.forEach((m, i) => m.forEach((v, j) => g.rect(x0 + j * c, 42 + i * c, c - .5, c - .5, v > 0 ? "a" : "b", Math.min(1, Math.abs(v) / 2.2)))); g.rect(x0, 42, c * N, c * N, "line", .15); }); }
+});
+</script>
+</body>
+</html>

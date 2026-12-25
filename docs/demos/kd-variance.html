@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一个硬标签是掷一次骰子，一个软标签是看到骰子的形状</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, N = 12, X = [...Array(61)].map((_, i) => i / 60);
+Demo.mount({
+  title: "一个硬标签是掷一次骰子，一个软标签是看到骰子的形状", lead: "横轴是活跃程度，灰线是真实流失概率。用相同的一批用户，一组只给“流失 / 没流失”，一组给老师的概率，各拟合一条曲线。",
+  legend: [["soft", "真实概率"], ["b", "用真实标签拟合"], ["a", "用老师的概率拟合"]],
+  controls: [{ id: "n", label: "用户数", min: 10, max: 400, step: 10, value: 40 }, { id: "e", label: "老师自己的误差", min: 0, max: .4, step: .02, value: .06 }], height: 300, hold: 500,
+  frames({ n, e }) { const R = rng(31), f = x => 1 / (1 + Math.exp(5 * (x - .5) + 1.4 * Math.sin(7 * x))), F = [], ea = [0, 0]; const te = x => Math.min(.99, Math.max(.01, f(x) + e * Math.sin(9 * x + 1))), fit = P => X.map(x => { let a = 0, b = 0; P.forEach(([q, v]) => { const w = Math.exp(-((q - x) ** 2) / .008); a += w * v; b += w; }); return a / (b + 1e-9); }); for (let k = 0; k < N; k++) { const D = [...Array(n)].map(() => { const x = R.u(); return [x, R.u() < f(x) ? 1 : 0, te(x)]; }), h = fit(D.map(d => [d[0], d[1]])), s = fit(D.map(d => [d[0], d[2]])), er = c => Math.sqrt(c.reduce((a, v, i) => a + (v - f(X[i])) ** 2, 0) / 61); ea[0] += er(h); ea[1] += er(s); F.push({ D, h, s, tr: X.map(f), old: F.map(q => [q.h, q.s]), hold: k === N - 1 ? 3800 : undefined, say: k < N - 1 ? `第 ${k + 1} 批用户：真实标签误差 ${fmt(er(h))}，老师的概率误差 ${fmt(er(s))}。` : `12 批平均：真实标签 <b>${fmt(ea[0] / N)}</b>，老师的概率 <b>${fmt(ea[1] / N)}</b>。${ea[1] < ea[0] ? "真实标签拟合的曲线每批都不同，软标签的曲线稳定得多。" : "老师自己偏得太多，学生跟着偏，不如用真实标签。"}` }); } return F; },
+  draw(g, s) { const A = g.axes({ x: 42, y: 20, w: g.W - 60, h: 240, xd: [0, 1], yd: [-.04, 1.04], xt: [0, .5], yt: [0, .5, 1], xl: "活跃程度" }), L = (c, k, w, al) => g.line(c.map((v, i) => [A.X(X[i]), A.Y(v)]), k, w, [], al); s.old.forEach(([h, q]) => { L(h, "b", 1, .25); L(q, "a", 1, .25); }); s.D.slice(0, 150).forEach(d => { g.dot(A.X(d[0]), A.Y(d[1]), "b", 2.5, .5); }); L(s.tr, "soft", 3); L(s.h, "b", 2.5); L(s.s, "a", 2.5); }
+});
+</script>
+</body>
+</html>

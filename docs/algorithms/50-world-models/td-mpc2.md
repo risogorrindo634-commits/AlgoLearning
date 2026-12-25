@@ -303,4 +303,4 @@ for name, o in {"规划 3 步": {}, "不用终点价值": dict(value=False), "�
 
 ---
 
-上一篇：[DreamerV3](dreamerv3.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[LeWorldModel](leworldmodel.md)
+上一篇：[DreamerV3](dreamerv3.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[MuZero](muzero.md)

@@ -283,4 +283,4 @@ m = train(0); [print(name, round(success(*m, **o), 2)) for name, o in {"规划 1
 
 ---
 
-上一篇：[TD-MPC2](td-mpc2.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[RevIN 与 SAN](../60-optimization-transfer/revin-san.md)
+上一篇：[MuZero](muzero.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[V-JEPA 2](v-jepa-2.md)

@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数据少的时候，改得少反而好</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, D = 40;
+const run = (n, k, z, seed) => { const R = rng(seed), w0 = [...Array(D)].map(() => R.n()), dl = [...Array(D)].map((_, i) => i < 3 ? 1.5 * R.n() : 0), w = w0.map((v, i) => v + dl[i]), P = 3, X = [...Array(n)].map(() => [...Array(D)].map(() => R.n())), y = X.map(x => x.reduce((s, v, i) => s + v * w[i], 0) + z * R.n()); let a = Array(D).fill(0); const C = []; const lr = .25; for (let t = 0; t <= 60; t++) { const gr = Array(D).fill(0); X.forEach((x, i) => { let e = -y[i]; for (let j = 0; j < D; j++) e += x[j] * (w0[j] + a[j]); for (let j = 0; j < k; j++) gr[j] += e * x[j] / n; }); const tr = X.reduce((s, x, i) => s + (x.reduce((q, v, j) => q + v * (w0[j] + a[j]), 0) - y[i]) ** 2, 0) / n, te = a.reduce((s, v, j) => s + (v - dl[j]) ** 2, 0); C.push([tr, te]); a = a.map((v, j) => v - lr * n / (n + 1.5 * D) * gr[j] * (j < k ? 1 : 0)); } return C; };
+Demo.mount({
+  title: "数据少的时候，改得少反而好", lead: "旧模型有 40 个权重，新业务其实只需要改 3 个方向。比较只放开几个方向与全部放开时，新用户上的误差怎样变化。",
+  legend: [["a", "只放开少数方向：新用户误差"], ["b", "全部放开：新用户误差"], ["soft", "全部放开：训练误差"]],
+  controls: [{ id: "n", label: "新业务的样本数", min: 15, max: 400, step: 5, value: 50 }, { id: "k", label: "放开几个方向", min: 1, max: 20, step: 1, value: 4 }, { id: "z", label: "标签噪声", min: 0, max: 3, step: .25, value: 1.5 }], height: 290, hold: 90,
+  frames({ n, k, z }) { const av = K => { const Q = [...Array(12)].map((_, s) => run(n, K, z, 50 + s)); return Q[0].map((_, t) => [0, 1].map(j => Q.reduce((s, q) => s + q[t][j], 0) / 12)); }, A = av(k), B = av(D); return A.map((_, t) => ({ A, B, t, hold: t === 60 ? 3500 : undefined, say: t < 60 ? `第 ${t} 步：只放开 ${k} 个方向，误差 ${fmt(A[t][1])}；全部放开，误差 ${fmt(B[t][1])}，训练误差 ${fmt(B[t][0])}。` : `结束时：只放开 ${k} 个方向 <b>${fmt(A[60][1])}</b>，全部放开 <b>${fmt(B[60][1])}</b>。${k < 3 ? "放开得太少，该改的方向改不了。" : B[60][1] - A[60][1] > .5 ? "样本不够时，多余的自由度都用来记住噪声。" : "样本够多时，两者差别不大。"}` })); },
+  draw(g, s) { const mx = Math.max(2, ...s.A.map(v => v[1]), ...s.B.map(v => v[1])) * 1.08, A = g.axes({ x: 42, y: 20, w: g.W - 60, h: 230, xd: [0, 60], yd: [0, mx], xt: [0, 20, 40], yt: [0, 2, 4, 6, 8, 10].filter(v => v < mx), xl: "训练步数" }); [[s.B, 0, "soft", 1.5], [s.B, 1, "b", 2.5], [s.A, 1, "a", 2.5]].forEach(([C, j, c, w]) => g.line(C.slice(0, s.t + 1).map((v, t) => [A.X(t), A.Y(Math.min(mx, v[j]))]), c, w)); }
+});
+</script>
+</body>
+</html>

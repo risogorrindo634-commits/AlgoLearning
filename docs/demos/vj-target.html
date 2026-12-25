@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>猜画面，还是猜特征</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+const { fmt, rng } = Demo, S = 14;
+Demo.mount({
+  title: "猜画面，还是猜特征", lead: "一段画面：小车在动，背景是每帧都不同的雪花。遮住一块让模型猜。左边是真实画面，中间是猜像素，右边是猜特征。",
+  legend: [["a", "亮"], ["ink", "被遮住的区域"]],
+  controls: [{ id: "z", label: "雪花的强度", min: 0, max: 1, step: .05, value: .5 }], height: 290, hold: 700,
+  frames({ z }) { const R = rng(6), F = []; for (let t = 0; t < 14; t++) { const cx = 2 + t * .75, cy = 6.5 + 2.5 * Math.sin(t / 2.5), car = [...Array(S * S)].map((_, i) => Math.exp(-((i % S - cx) ** 2 + (Math.floor(i / S) - cy) ** 2) / 2.2)), nz = car.map(() => z * R.n()), I = car.map((v, i) => v + nz[i]), ve = z * z, vc = car.reduce((s, v) => s + v * v, 0) / S / S, rt = ve / (ve + vc); F.push({ I, car, cx, cy, t, hold: t === 13 ? 3800 : undefined, say: `第 ${t + 1} 帧。像素误差里有 <b>${fmt(rt * 100, 0)}%</b> 来自雪花，怎样学都降不下去；与小车有关的只有 ${fmt((1 - rt) * 100, 0)}%。${t === 13 ? (z < .1 ? "没有雪花时，猜像素也没有问题。" : "猜特征时，老师可以不把雪花写进特征，误差全部用来学小车在哪里。") : ""}` }); } return F; },
+  draw(g, s) { const w = (g.W - 44) / 3, c = Math.min(w / S, 14), P = (x0, V) => V.forEach((v, i) => g.rect(x0 + (i % S) * c, 40 + Math.floor(i / S) * c, c - .4, c - .4, v > 0 ? "a" : "b", Math.min(1, Math.abs(v)))); [["真实画面", s.I], ["猜像素：雪花只能猜平均", s.car]].forEach(([n, V], k) => { g.text(n, 12 + k * (w + 10), 22, { size: 12, bold: true }); P(12 + k * (w + 10), V); }); const x2 = 12 + 2 * (w + 10); g.text("猜特征", x2, 22, { size: 12, bold: true }); g.rect(x2, 40, c * S, c * S, "shade", 1, 4); const mx = Math.floor(s.cx / 7) * 7, my = Math.floor(s.cy / 7) * 7; [0, 1].forEach(k => g.line([[mx, my], [mx + 7, my], [mx + 7, my + 7], [mx, my + 7], [mx, my]].map(([a, b]) => [12 + k * (w + 10) + a * c, 40 + b * c]), "ink", 2.5, [5, 3])); [["横向位置", s.cx / S], ["纵向位置", s.cy / S], ["有没有车", 1], ["雪花", 0]].forEach(([n, v], i) => { const y = 58 + i * c * 3.3; g.text(n, x2 + 10, y, { size: 12 }); g.rect(x2 + 10, y + 10, c * S - 20, 9, "line", .4, 2); g.rect(x2 + 10, y + 10, (c * S - 20) * v, 9, "a", .85, 2); }); }
+});
+</script>
+</body>
+</html>

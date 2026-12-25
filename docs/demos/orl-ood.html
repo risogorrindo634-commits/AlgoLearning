@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>没试过的动作，为什么总显得最好</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+// 分布外动作的高估如何通过自举放大，以及 CQL、IQL 怎样阻止
+const { rng, fmt } = Demo, A = 8, SEEN = [1, 1, 1, 0, 1, 0, 0, 0], RW = [.2, .5, .8, .6, .4, .3, .7, .1], G = .8, IT = 25;
+Demo.mount({
+  title: "没试过的动作，为什么总显得最好", lead: "同一种用户每天都要选一个动作，8 个里只有 4 个在日志中出现过。没出现过的，价值全凭网络外推，误差没有数据来纠正。",
+  legend: [["a", "日志里有的动作"], ["b", "从没试过的动作"], ["c", "真实价值"]],
+  controls: [{ id: "how", label: "方法", value: "Q", options: [["Q", "普通 Q 学习"], ["CQL", "CQL：压低没见过的"], ["IQL", "IQL：只看见过的"]] }, { id: "al", label: "CQL 的 α", min: 0, max: 3, step: .25, value: 1 }, { id: "ta", label: "IQL 的 τ", min: .5, max: .95, step: .05, value: .9 }, { id: "z", label: "外推误差", min: 0, max: 1.5, step: .25, value: .75 }],
+  height: 370, hold: 420,
+  frames({ how, al, ta, z }) {
+    const q = rng(8), err = RW.map(() => z * q.n()), sn = SEEN.map((v, i) => v ? i : -1).filter(i => i >= 0), vt = Math.max(...RW) / (1 - G), vd = Math.max(...sn.map(i => RW[i])) / (1 - G), low = Array(A).fill(0); let V = 0; const H = [], F = [];
+    for (let k = 0; k <= IT; k++) {
+      const base = sn.map(i => RW[i] + G * V), mid = base.reduce((a, b) => a + b) / sn.length, Q = RW.map((r, i) => SEEN[i] ? r + G * V : mid + (r - .475) + err[i] - low[i]);
+      if (how === "CQL") { for (let rep = 0; rep < 4; rep++) { const m = Math.max(...Q), e = Q.map(v => Math.exp(v - m)), s = e.reduce((a, b) => a + b); Q.forEach((v, i) => { if (!SEEN[i]) { const d = .5 * al * e[i] / s; low[i] += d; Q[i] -= d; } }); } }
+      const pick = how === "IQL" ? sn.reduce((a, b) => Q[b] > Q[a] ? b : a) : Q.indexOf(Math.max(...Q)); H.push(V);
+      const real = RW[pick] / (1 - G);
+      F.push({ Q, V, H: [...H], pick, vt, k, hold: k === IT ? 5000 : undefined, say: k < IT ? `第 ${k} 轮：看起来最好的是动作 ${pick + 1}（${SEEN[pick] ? "日志里有" : "<b>从没试过</b>"}），价值估计 <b>${fmt(Q[pick])}</b>。` : `最终选动作 ${pick + 1}，自己以为值 <b>${fmt(Q[pick])}</b>，以后天天这样做，实际只值 <b>${fmt(real)}</b>。${Q[pick] > real + .6 ? "高估每一轮都被当成下一轮的目标，越滚越大。" : how === "IQL" ? "它从不查询没见过的动作，所以不会被外推误差带偏。" : how === "CQL" ? "没见过的动作被压低，只有数据支持的动作留在上面。" : "外推恰好没有出错。"}` });
+      if (how === "IQL") { let v = V; const qs = sn.map(i => Q[i]); for (let j = 0; j < 60; j++) { let a = 0, b = 0; qs.forEach(x => { const w = x > v ? ta : 1 - ta; a += w * x; b += w; }); v = a / b; } V = v; } else V = Math.max(...Q);
+    } return F;
+  },
+  draw(g, s) {
+    const m = Math.max(6, ...s.Q) * 1.08, X = g.axes({ x: 40, y: 24, w: g.W - 54, h: 180, xd: [0, A], yd: [0, m], yt: [0, 2, 4, Math.round(m / 2 / 2) * 2].filter((v, i, a) => a.indexOf(v) === i), title: "8 个动作的价值估计" }), c = X.w / A;
+    s.Q.forEach((v, i) => { g.rect(X.X(i) + 6, X.Y(Math.max(0, v)), c - 12, X.Y(0) - X.Y(Math.max(0, v)), SEEN[i] ? "a" : "b", i === s.pick ? .95 : .45, 3); const t = RW[i] + G * s.vt; g.line([[X.X(i) + 4, X.Y(t)], [X.X(i + 1) - 4, X.Y(t)]], "c", 3); g.text(String(i + 1), X.X(i) + c / 2, 216, { size: 11, align: "center", bold: i === s.pick }); });
+    const B = g.axes({ x: 40, y: 254, w: g.W - 54, h: 90, xd: [0, IT], yd: [0, m], yt: [0, Math.round(m / 2)], xt: [0, 10, 20], title: "被当作学习目标的价值", xl: "轮次" });
+    g.line([[B.X(0), B.Y(s.vt)], [B.X(IT), B.Y(s.vt)]], "c", 2, [5, 4]); g.line(s.H.map((v, i) => [B.X(i), B.Y(v)]), "ink", 2.5); g.dot(B.X(s.k), B.Y(s.V), "ink", 4);
+  }
+});
+</script>
+</body>
+</html>

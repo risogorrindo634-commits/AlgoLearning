@@ -304,6 +304,24 @@
      ]
     },
     {
+     "id": "algorithms/10-time-series/agentic-forecasting",
+     "title": "智能体做时序预测：不是新网络，而是会调度的分析师",
+     "short": "智能体做时序预测",
+     "summary": "智能体自己不算预测值，它看数据、挑方法、做回测、合并结果，再按文字信息调整。好处主要来自合并与上下文，而不是总能挑中最好的那个。",
+     "time": "From News to Forecast 2024；TimeCopilot、TimeSeriesScientist、Synapse、TSOrchestra 2025；TimeRouter、TW3Cast 2026",
+     "year": 2024,
+     "related": [
+      "algorithms/10-time-series/chronos",
+      "algorithms/10-time-series/timesfm",
+      "algorithms/10-time-series/toto",
+      "algorithms/10-time-series/tirex",
+      "algorithms/00-foundations/batchensemble",
+      "algorithms/10-time-series/dlinear",
+      "algorithms/70-decision/conformal-prediction",
+      "algorithms/10-time-series/timexer"
+     ]
+    },
+    {
      "id": "algorithms/10-time-series/point-process",
      "title": "事件点过程：从 Hawkes 到 Transformer Hawkes",
      "short": "事件点过程",
@@ -671,6 +689,49 @@
      "related": [
       "algorithms/30-user-behavior/hstu",
       "algorithms/30-user-behavior/lum"
+     ]
+    },
+    {
+     "id": "algorithms/30-user-behavior/hllm",
+     "title": "HLLM：让大语言模型读懂商品，再读懂人",
+     "short": "HLLM",
+     "summary": "先用一个大语言模型把商品的文字读成向量，再用另一个读这串向量、预测下一件。新品第一天就有意义。",
+     "time": "2024（字节跳动）",
+     "year": 2024,
+     "related": [
+      "algorithms/00-foundations/transformer",
+      "algorithms/30-user-behavior/sasrec",
+      "algorithms/30-user-behavior/tiger",
+      "algorithms/30-user-behavior/lum",
+      "algorithms/30-user-behavior/llm-rec"
+     ]
+    },
+    {
+     "id": "algorithms/30-user-behavior/llm-rec",
+     "title": "语言模型直接推荐：从提示词到会推理的推荐",
+     "short": "语言模型直接推荐",
+     "summary": "直接问语言模型会受顺序干扰，还会编造商品。教会它商品编号、约束输出、再用奖励训练推理，才能真正上线。",
+     "time": "零样本排序与 TALLRec 2023；LC-Rec 2023；PLUM 与 OneRec-Think 2025",
+     "year": 2023,
+     "related": [
+      "algorithms/30-user-behavior/tiger",
+      "algorithms/30-user-behavior/generative-rec",
+      "algorithms/30-user-behavior/hllm",
+      "algorithms/30-user-behavior/diffusion-rec"
+     ]
+    },
+    {
+     "id": "algorithms/30-user-behavior/diffusion-rec",
+     "title": "扩散模型做推荐：加一点噪声，再学会擦掉它",
+     "short": "扩散模型做推荐",
+     "summary": "把用户的记录或商品的编号弄脏，训练网络还原。还原的过程就是在补上“这个人本来还会喜欢什么”。",
+     "time": "DiffRec 与 DreamRec 2023；LLaDA-Rec、MaskGR 2025；MDGR 2026",
+     "year": 2023,
+     "related": [
+      "algorithms/30-user-behavior/tiger",
+      "algorithms/30-user-behavior/llm-rec",
+      "algorithms/00-foundations/ssl-paradigms",
+      "algorithms/30-user-behavior/sasrec"
      ]
     },
     {
@@ -1068,6 +1129,50 @@
       "algorithms/20-tabular/temporal-shift",
       "algorithms/70-decision/causal-forest-dragonnet"
      ]
+    },
+    {
+     "id": "algorithms/70-decision/off-policy-evaluation",
+     "title": "离线策略评估：不上线，怎样知道新策略好不好",
+     "short": "离线策略评估",
+     "summary": "旧日志只记录了旧策略选过的动作。按“新策略会不会这样选”重新加权，就能在上线前估计新策略的效果。",
+     "time": "双重稳健估计 2011；推荐系统的 Top-K 校正 2018；公开基准 Open Bandit 2020",
+     "year": 2011,
+     "related": [
+      "algorithms/70-decision/causal-forest-dragonnet",
+      "algorithms/70-decision/uplift-metalearners",
+      "algorithms/60-optimization-transfer/delayed-feedback",
+      "algorithms/70-decision/conformal-prediction",
+      "algorithms/70-decision/offline-rl"
+     ]
+    },
+    {
+     "id": "algorithms/70-decision/offline-rl",
+     "title": "离线强化学习：CQL 与 IQL，只靠旧日志学会连续决策",
+     "short": "离线强化学习",
+     "summary": "只靠旧日志学连续决策，最大的危险是相信从没试过的动作。CQL 主动压低它们，IQL 从不过问它们。",
+     "time": "CQL 2020；IQL 2021",
+     "year": 2020,
+     "related": [
+      "algorithms/70-decision/off-policy-evaluation",
+      "algorithms/70-decision/decision-transformer",
+      "algorithms/50-world-models/td-mpc2",
+      "algorithms/50-world-models/dreamerv3"
+     ]
+    },
+    {
+     "id": "algorithms/70-decision/decision-transformer",
+     "title": "Decision Transformer：把决策当成续写",
+     "short": "Decision Transformer",
+     "summary": "把“还差多少分、现在什么情况、做了什么”排成一句话来续写。想要高分，就在开头写上高分。",
+     "time": "2021；用于推荐的 DT4Rec 2023、TADT-CSA 2025",
+     "year": 2021,
+     "related": [
+      "algorithms/70-decision/offline-rl",
+      "algorithms/00-foundations/transformer",
+      "algorithms/30-user-behavior/generative-rec",
+      "algorithms/30-user-behavior/sasrec",
+      "algorithms/70-decision/off-policy-evaluation"
+     ]
     }
    ]
   }
@@ -1125,6 +1230,23 @@
     "algorithms/70-decision/conformal-prediction",
     "algorithms/70-decision/uplift-metalearners",
     "algorithms/70-decision/causal-forest-dragonnet"
+   ]
+  },
+  {
+   "goal": "弄懂只有旧日志时，怎样评估和学习一连串动作",
+   "steps": [
+    "algorithms/70-decision/off-policy-evaluation",
+    "algorithms/70-decision/offline-rl",
+    "algorithms/70-decision/decision-transformer"
+   ]
+  },
+  {
+   "goal": "弄懂大语言模型和扩散模型怎样进入推荐系统",
+   "steps": [
+    "algorithms/30-user-behavior/tiger",
+    "algorithms/30-user-behavior/hllm",
+    "algorithms/30-user-behavior/llm-rec",
+    "algorithms/30-user-behavior/diffusion-rec"
    ]
   }
  ]

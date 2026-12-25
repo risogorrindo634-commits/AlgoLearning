@@ -20,7 +20,7 @@ flowchart LR
     F3 --> F6
     F4 --> F6
     F5 --> F6
-    F6 --> F7["从预测到决策<br/>概率可信吗、该对谁行动"]
+    F6 --> F7["从预测到决策<br/>概率可信吗、该对谁行动<br/>怎样从旧日志学策略"]
 ```
 
 ## 二、主干图：关键算法的传承
@@ -44,6 +44,7 @@ flowchart LR
         TC["MOMENT / MantisV2<br/>TS2TabPFN"]
         TPP["神经 Hawkes<br/>Transformer Hawkes"]
         IRR["GRU-D → 神经 CDE<br/>ContiFormer"]
+        AG["智能体做时序预测"]
     end
     subgraph TB["表格"]
         NE["PLE / PLR"]
@@ -64,6 +65,9 @@ flowchart LR
         CO["CoLES / MLEM"]
         TG["TIGER"]
         PG["PRAGMA"]
+        HL["HLLM"]
+        LR["语言模型直接推荐"]
+        DF["扩散模型做推荐"]
     end
     subgraph S["自监督与世界模型"]
         CT["TS2Vec<br/>SCARF"]
@@ -78,6 +82,9 @@ flowchart LR
         ES["ESMM"]
         UP["元学习器 → 因果森林<br/>DragonNet"]
         CA["概率校准 → 保形预测"]
+        OP["离线策略评估"]
+        OR["CQL / IQL"]
+        DT["Decision Transformer"]
     end
     TR --> PT & IT & PF & HS & PN & SR & FT
     DL -.->|"质疑后的回应"| PT
@@ -108,6 +115,15 @@ flowchart LR
     MM -.->|"共享底座，多个头"| UP
     ES -.->|"都只看到一部分结果"| UP
     DR -.->|"潜空间推演"| LW
+    FM -->|"作为候选被调度"| AG
+    BE -.->|"合并多个意见"| AG
+    SR -->|"编号换成文字向量"| HL
+    TG -->|"语义码接进语言模型"| LR
+    TG -.->|"改变生成的顺序"| DF
+    UP -.->|"同样的重新加权"| OP
+    OP --> OR
+    TR --> DT
+    OR -.->|"不学价值，改为续写"| DT
 ```
 
 ## 三、八个家族的分图
@@ -147,6 +163,7 @@ flowchart TB
     CL --> PC["预训练编码器<br/>MOMENT 2024 → MantisV2 2026"]
     RK --> TP["TS2TabPFN 2026<br/>卷积特征 + TabPFN"]
     EV["输入是带时间戳的事件"] -->|"预测何时再来"| HK["Hawkes 1971 → 神经 Hawkes 2017<br/>Transformer Hawkes 2020"]
+    TF & CH & TO --> AG["智能体调度 2024–2026<br/>挑选、回测、合并、读文字"]
     EV -->|"记录时有时无"| GD["GRU-D 2016 → 神经 CDE 2020<br/>ContiFormer 2023"]
 ```
 
@@ -194,6 +211,11 @@ flowchart LR
     C --> C3["GTS-LUM 2025<br/>时间片语义"]
     P --> P1["LUM 2025<br/>三步式"]
     P --> P0["TIGER 2023<br/>语义码"] --> P2["OneRec / PinRec 2025<br/>生成式"]
+    P --> P5["HLLM 2024<br/>语言模型当编码器"]
+    P0 --> P6["LC-Rec 2023 → PLUM 2025<br/>OneRec-Think 2025<br/>语言模型直接写编号"]
+    P --> P7["DiffRec / DreamRec 2023<br/>对记录或向量加噪"]
+    P0 --> P8["LLaDA-Rec / MaskGR 2025<br/>对编号做掩码扩散"]
+    P7 -.-> P8
     P --> P4["PRAGMA 2026<br/>银行流水底座"]
     P --> P3["SUM → LLaTTE → Densing Law<br/>规模规律"]
 ```
@@ -245,7 +267,7 @@ flowchart TB
     M -.->|"从梯度上协调"| G["PCGrad 2020"]
 ```
 
-### 8. 从预测到决策：概率之后的两个问题
+### 8. 从预测到决策：概率之后的三个问题
 
 ```mermaid
 flowchart LR
@@ -258,6 +280,12 @@ flowchart LR
     B -->|"写进树的切分"| F["因果森林 2015<br/>广义随机森林 2016"]
     B -->|"写进网络的结构"| D["DragonNet 2019"]
     M -.->|"同一个残差分解"| F
+    P --> E{"只有旧日志，怎样换策略"}
+    E -->|"先评估"| O["双重稳健 2011<br/>Top-K 校正 2018"]
+    E -->|"再学习，压低没见过的动作"| K["CQL 2020"]
+    E -->|"再学习，不问没见过的动作"| V["IQL 2021"]
+    E -->|"当成续写"| T["Decision Transformer 2021"]
+    M -.->|"同样的重新加权"| O
 ```
 
 ## 四、年表
@@ -266,12 +294,12 @@ flowchart LR
 timeline
     title 从通用构件到用户行为基础模型
     2014 – 2017 : DFM : DeepSurv : GRU4Rec : 因果森林 : GRU-D : 神经 Hawkes : Transformer : DIN : 温度缩放 : 元学习器
-    2018 – 2020 : SASRec : BERT4Rec : Nnet-survival : ZILN : DeepHit : MMoE : ESMM : CQR : DragonNet : BatchEnsemble : SIM : PLE（多任务） : PCGrad : Transformer Hawkes : 神经 CDE : DCN V2 : ES-DFM : MiniRocket
-    2021 : FT-Transformer : ACI : TS2Vec : SCARF
+    2018 – 2020 : SASRec : BERT4Rec : Nnet-survival : ZILN : DeepHit : MMoE : ESMM : CQR : DragonNet : BatchEnsemble : SIM : PLE（多任务） : PCGrad : Transformer Hawkes : 神经 CDE : DCN V2 : ES-DFM : MiniRocket : CQL
+    2021 : FT-Transformer : ACI : TS2Vec : SCARF : IQL : Decision Transformer
     2022 : PinnerFormer : CoLES : PLE 与 PLR : TabPFN v1 : LP-FT : RevIN : DLinear : Hydra
-    2023 : PatchTST : TimeMAE : DreamerV3 : SAN : TWIN : gSASRec : ContiFormer : TIGER : Mamba
-    2024 : iTransformer : TimesFM : Moirai : HSTU : TD-MPC2 : HL-Gauss : RealMLP : MOMENT : xLSTM : Muon
-    2025 : TabM : TabICL : T-JEPA : LUM : RankMixer : OneTrans : LeJEPA : LONGER : 时间漂移与特征调制
+    2023 : PatchTST : TimeMAE : DreamerV3 : SAN : TWIN : gSASRec : ContiFormer : TIGER : Mamba : DiffRec : DreamRec : LC-Rec
+    2024 : iTransformer : TimesFM : Moirai : HSTU : TD-MPC2 : HL-Gauss : RealMLP : MOMENT : xLSTM : Muon : HLLM
+    2025 : TabM : TabICL : T-JEPA : LUM : RankMixer : OneTrans : LeJEPA : LONGER : 时间漂移与特征调制 : PLUM : OneRec-Think : LLaDA-Rec : 时序智能体
     2026 : LeWorldModel : Toto 2.0 : LAIN : TAPES : NuFormer 2.0 : HyFormer : HEPA : MantisV2 : TS2TabPFN : PRAGMA
 ```
 
@@ -303,7 +331,7 @@ timeline
 | TabArena 证实了按时间切分的结论 | 按时间切分的结论来自 **TabReD**（arXiv:2406.19380）。TabArena（arXiv:2506.16791）明确排除了带时间依赖的数据 |
 | CoLES / EBES 的 R² 引用 arXiv:2603.15713 | 该论文研究的是事件序列的嵌入感知特征发现，其中测得 CoLES 时间动态 R² 约 0.33；读到的部分未提及 EBES |
 
-**核对范围**：基础构件一族的 XGBoost、LightGBM、CatBoost、Transformer、Gated DeltaNet、BatchEnsemble、MAE、I-JEPA 均对照过论文，其中 XGBoost、LightGBM 与 scikit-learn 提升树的手写实现和官方库逐点比对过。时间序列一族的 PatchTST、iTransformer、TimeMixer、TimeXer、TTM、Moirai、TimesFM 1.0、Chronos、Chronos-2、TiRex 逐节查阅过正文、消融和附录，但只画成曲线、没有给出数字的结果无法核对；Toto 2.0 的长跨度稳定性一节之后（含讨论部分）没有读到。同族还对照过 7 个 Python 包的源码：neuralforecast、granite-tsfm、uni2ts、timesfm、chronos-forecasting、tirex-ts、toto-ts（只含 1.0 的结构）和它们的默认参数；TimesFM 3.0、Chronos-3 和 Moirai 2.0 没有找到论文，结构描述只依据源码与模型页。PinnerFormer、ULTRA-HSTU、LUM、GTS-LUM、NuFormer、TAPES、RankMixer、OneTrans、FAT、LAIN、TIN/TdPE、Densing Law、TimeMAE、TimeDART、T-JEPA、MTS-JEPA、LeWorldModel、Local Redundancy、SAN、LP-FT、Shrink-and-Perturb 对照过论文正文（少数长文只读到前面大部分）。表格学习一族的 PLE 与 PLR、RealMLP、TabM、ModernNCA、TabPFN（v2、2.5、3）、TabICL（v1、v2）对照过论文正文与表格，并查阅了 rtdl_num_embeddings、tabm、pytabkit、tabpfn、tabicl 五个包的源码；其中 TabM 与 TabICLv2 的部分消融只有图或位于未能读到的章节，RealMLP 的累加消融只有图，文中均未引用具体数值；预训练权重无法下载，因此没有实际运行过 TabPFN 与 TabICL，相关实验都是自行训练的小模型。用户行为一族的 20 篇论文均读过正文与表格，其中 LLaTTE、SUM、OneRec、PinRec 是这一轮补读的全文；RankMixer 的末尾、NuFormer 1.0 的附录 B 与 C、2.0 的附录没有读到；这些论文大多没有公开代码，文中结构以论文描述为准，没有核对源码；TAPES 论文内部有几处数字前后不一致，文中以表格为准。自监督一族的 TimeMAE、TimeDART、T-JEPA、MTS-JEPA、LeJEPA 都读过正文与消融：TimeMAE 没有给出数字消融，LeJEPA 附录的末尾和星系图像实验的数字没有读到，MTS-JEPA 一篇里的遥感 T-JEPA 末尾部分没有读到。世界模型一族的 HL-Gauss、DreamerV3、TD-MPC2、LeWorldModel 都读过正文与消融，其中 DreamerV3 的消融只有曲线，TD-MPC2 的策略与规划消融图无法可靠读出数字，LeWorldModel 附录里的消融没有读到，文中均未引用具体数值。优化与迁移一族的 RevIN、SAN、LP-FT、Shrink-and-Perturb、Nature 2024 可塑性论文、Lyle 等、Local Redundancy、YouTube 2016、DeepHit 与 Cox-Time 都读过正文与主要表格，其中 LP-FT、Lyle 等和 Nature 三篇的附录末尾没有读到，LP-FT 附录里的正则化对照因此没有引用。2026 年 12 月补充的 8 篇（MiniRocket 与 Hydra、DLinear、FT-Transformer、时间漂移、SASRec 主线、DIN → SIM → TWIN、LONGER 与 HyFormer、HEPA）均对照过论文正文，其中 TWIN 和 HyFormer 的线上实验数字没有读到，文中未引用。随后补充的 7 篇对照过 MOMENT、MantisV2、TS2TabPFN、MMoE、PLE、ESMM、PCGrad、元学习器、R-Learner、因果森林、广义随机森林、DragonNet、温度缩放、CQR、加权保形、ACI 的论文正文；其中 MantisV2 的测试时集成一节、加权保形的实验一节，以及 R-Learner、因果森林、广义随机森林的附录没有读到；2604.06123 只读了摘要；多任务 PLE 论文的公开数据表符号前后不一致，未引用。没有下载或运行 MOMENT、Mantis 和 TabPFN 的预训练权重，相关实验都是自行训练的小模型。第三批的事件点过程、不规则时间和 DCN V2 三篇对照过神经 Hawkes、Transformer Hawkes、GRU-D、神经 CDE、ContiFormer 和 DCN V2 的论文正文，其中 ContiFormer 和 2611.06348 的附录后半部分没有读到，ContiFormer 只讲解、没有实现。随后补的 8 篇对照过 TS2Vec、SCARF、TIGER、ZILN、PRAGMA、Mamba、xLSTM、DeepSurv、Nnet-survival、表格基础模型做生存分析、ES-DFM 和表格优化器评测的论文正文；没有读到的有 PRAGMA 的反洗钱、局限与结论部分，Mamba 的附录，xLSTM 和表格基础模型做生存分析的末尾部分，以及 Muon 作者的原始说明。TIGER 的实现用残差 K 均值代替 RQ-VAE，PRAGMA 的实现是大幅缩小的示意，都没有运行过官方权重。其余算法依据通行认识和调研地图撰写，附有原文链接，尚未逐条核对。
+**核对范围**：基础构件一族的 XGBoost、LightGBM、CatBoost、Transformer、Gated DeltaNet、BatchEnsemble、MAE、I-JEPA 均对照过论文，其中 XGBoost、LightGBM 与 scikit-learn 提升树的手写实现和官方库逐点比对过。时间序列一族的 PatchTST、iTransformer、TimeMixer、TimeXer、TTM、Moirai、TimesFM 1.0、Chronos、Chronos-2、TiRex 逐节查阅过正文、消融和附录，但只画成曲线、没有给出数字的结果无法核对；Toto 2.0 的长跨度稳定性一节之后（含讨论部分）没有读到。同族还对照过 7 个 Python 包的源码：neuralforecast、granite-tsfm、uni2ts、timesfm、chronos-forecasting、tirex-ts、toto-ts（只含 1.0 的结构）和它们的默认参数；TimesFM 3.0、Chronos-3 和 Moirai 2.0 没有找到论文，结构描述只依据源码与模型页。PinnerFormer、ULTRA-HSTU、LUM、GTS-LUM、NuFormer、TAPES、RankMixer、OneTrans、FAT、LAIN、TIN/TdPE、Densing Law、TimeMAE、TimeDART、T-JEPA、MTS-JEPA、LeWorldModel、Local Redundancy、SAN、LP-FT、Shrink-and-Perturb 对照过论文正文（少数长文只读到前面大部分）。表格学习一族的 PLE 与 PLR、RealMLP、TabM、ModernNCA、TabPFN（v2、2.5、3）、TabICL（v1、v2）对照过论文正文与表格，并查阅了 rtdl_num_embeddings、tabm、pytabkit、tabpfn、tabicl 五个包的源码；其中 TabM 与 TabICLv2 的部分消融只有图或位于未能读到的章节，RealMLP 的累加消融只有图，文中均未引用具体数值；预训练权重无法下载，因此没有实际运行过 TabPFN 与 TabICL，相关实验都是自行训练的小模型。用户行为一族的 20 篇论文均读过正文与表格，其中 LLaTTE、SUM、OneRec、PinRec 是这一轮补读的全文；RankMixer 的末尾、NuFormer 1.0 的附录 B 与 C、2.0 的附录没有读到；这些论文大多没有公开代码，文中结构以论文描述为准，没有核对源码；TAPES 论文内部有几处数字前后不一致，文中以表格为准。自监督一族的 TimeMAE、TimeDART、T-JEPA、MTS-JEPA、LeJEPA 都读过正文与消融：TimeMAE 没有给出数字消融，LeJEPA 附录的末尾和星系图像实验的数字没有读到，MTS-JEPA 一篇里的遥感 T-JEPA 末尾部分没有读到。世界模型一族的 HL-Gauss、DreamerV3、TD-MPC2、LeWorldModel 都读过正文与消融，其中 DreamerV3 的消融只有曲线，TD-MPC2 的策略与规划消融图无法可靠读出数字，LeWorldModel 附录里的消融没有读到，文中均未引用具体数值。优化与迁移一族的 RevIN、SAN、LP-FT、Shrink-and-Perturb、Nature 2024 可塑性论文、Lyle 等、Local Redundancy、YouTube 2016、DeepHit 与 Cox-Time 都读过正文与主要表格，其中 LP-FT、Lyle 等和 Nature 三篇的附录末尾没有读到，LP-FT 附录里的正则化对照因此没有引用。2026 年 12 月补充的 8 篇（MiniRocket 与 Hydra、DLinear、FT-Transformer、时间漂移、SASRec 主线、DIN → SIM → TWIN、LONGER 与 HyFormer、HEPA）均对照过论文正文，其中 TWIN 和 HyFormer 的线上实验数字没有读到，文中未引用。随后补充的 7 篇对照过 MOMENT、MantisV2、TS2TabPFN、MMoE、PLE、ESMM、PCGrad、元学习器、R-Learner、因果森林、广义随机森林、DragonNet、温度缩放、CQR、加权保形、ACI 的论文正文；其中 MantisV2 的测试时集成一节、加权保形的实验一节，以及 R-Learner、因果森林、广义随机森林的附录没有读到；2604.06123 只读了摘要；多任务 PLE 论文的公开数据表符号前后不一致，未引用。没有下载或运行 MOMENT、Mantis 和 TabPFN 的预训练权重，相关实验都是自行训练的小模型。第三批的事件点过程、不规则时间和 DCN V2 三篇对照过神经 Hawkes、Transformer Hawkes、GRU-D、神经 CDE、ContiFormer 和 DCN V2 的论文正文，其中 ContiFormer 和 2611.06348 的附录后半部分没有读到，ContiFormer 只讲解、没有实现。随后补的 8 篇对照过 TS2Vec、SCARF、TIGER、ZILN、PRAGMA、Mamba、xLSTM、DeepSurv、Nnet-survival、表格基础模型做生存分析、ES-DFM 和表格优化器评测的论文正文；没有读到的有 PRAGMA 的反洗钱、局限与结论部分，Mamba 的附录，xLSTM 和表格基础模型做生存分析的末尾部分，以及 Muon 作者的原始说明。TIGER 的实现用残差 K 均值代替 RQ-VAE，PRAGMA 的实现是大幅缩小的示意，都没有运行过官方权重。再随后补的 7 篇（离线策略评估、CQL 与 IQL、Decision Transformer、HLLM、语言模型直接推荐、扩散模型做推荐、智能体做时序预测）对照过各篇“参考资料”列出的论文，没有读到或只读了摘要的部分在各篇里注明；实现都是合成数据上的小模型，没有调用过大语言模型，也没有运行过官方权重；GIFT-Eval 榜单的名次取自 2026 年 12 月 23 日的页面，“智能体”标签由提交者自己填写。其余算法依据通行认识和调研地图撰写，附有原文链接，尚未逐条核对。
 
 **未单独成篇**：Sundial、Time-MoE 等在调研地图中只被简要提及；TabReD、TabArena、EBES 是评测基准而不是算法。
 

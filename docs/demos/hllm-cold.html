@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一件商品要卖多少次，编号才学得会</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+// 编号向量要靠交互慢慢学，文本向量一开始就有意义
+const { rng, fmt } = Demo, Ks = [0, 1, 2, 5, 10, 20, 50, 100, 300, 1000];
+Demo.mount({
+  title: "一件商品要卖多少次，编号才学得会", lead: "绿点是商品真正的位置。编号向量从原点出发，只能靠交互一点点挪过去；文本向量一开始就在附近，但描述说不全，留有偏差。",
+  legend: [["c", "真实位置"], ["b", "编号向量"], ["soft", "文本向量，冻结"], ["a", "文本向量，继续训练"]],
+  controls: [{ id: "b", label: "文本描述的偏差", min: .1, max: 1.2, step: .1, value: .5 }, { id: "z", label: "单次交互的噪声", min: 1, max: 8, step: 1, value: 4 }], height: 340, hold: 1000,
+  frames({ b, z }) {
+    const q = rng(12), tr = [.95, .7], an = 2.3, tx = [tr[0] + b * Math.cos(an), tr[1] + b * Math.sin(an)], eps = [q.n(), q.n()], v = z * z, eID = k => Math.sqrt(v / (k + v)), eT = k => Math.sqrt(b * b * v / (k * b * b + v)), cross = Math.max(0, v / (b * b) - v);
+    return Ks.map((k, i) => { const est = (p0, pv) => p0.map((p, j) => { const g = k ? pv * k / (pv * k + v) : 0; return p + g * (tr[j] + eps[j] * z / Math.sqrt(k || 1) * .5 - p); }); return { k, i, tr, tx, id: est([0, 0], 1), ft: est(tx, b * b), eID, eT, b, hold: i === Ks.length - 1 ? 5000 : undefined, say: i < Ks.length - 1 ? `交互 <b>${k}</b> 次：典型误差，编号 <b>${fmt(eID(k))}</b>，冻结的文本 ${fmt(b)}，继续训练的文本 <b>${fmt(eT(k))}</b>。${k === 0 ? "新商品的编号向量毫无信息。" : ""}` : `交互足够多之后，编号和继续训练的文本都很准；冻结的文本停在 ${fmt(b)}。编号大约要 ${fmt(cross, 0)} 次交互才追上冻结的文本。` }; });
+  },
+  draw(g, s) {
+    const w = (g.W - 70) / 2, z = Math.min(w, 280), X = v => 10 + z * (v + .4) / 2.2, Y = v => 30 + z - z * (v + .4) / 2.2; g.text("向量所在的平面", 10, 12, { bold: true }); g.box(10, 30, z, z, "line"); g.line([[X(0), 30], [X(0), 30 + z]], "line"); g.line([[10, Y(0)], [10 + z, Y(0)]], "line"); [["id", "b"], ["ft", "a"]].forEach(([n, c]) => { g.line([[X(s[n][0]), Y(s[n][1])], [X(s.tr[0]), Y(s.tr[1])]], c, 1.5, [3, 3]); }); g.dot(X(s.tr[0]), Y(s.tr[1]), "c", 9); g.dot(X(s.tx[0]), Y(s.tx[1]), "soft", 6); g.dot(X(s.id[0]), Y(s.id[1]), "b", 7); g.dot(X(s.ft[0]), Y(s.ft[1]), "a", 6);
+    const A = g.axes({ x: z + 48, y: 30, w: g.W - z - 60, h: z, xd: [0, Ks.length - 1], yd: [0, 1.25], yt: [0, .5, 1], title: "典型误差", xl: "" }); Ks.forEach((k, i) => i % 3 === 0 && g.text(String(k), A.X(i), 42 + z, { size: 11, c: "soft", align: "center" })); g.text("次交互", A.x + A.w, 56 + z, { size: 11, c: "soft", align: "right" }); const L = (f, c) => { g.line(Ks.map((k, i) => [A.X(i), A.Y(f(k))]), c, 1.5, [], .3); g.line(Ks.slice(0, s.i + 1).map((k, i) => [A.X(i), A.Y(f(k))]), c, 3); g.dot(A.X(s.i), A.Y(f(s.k)), c, 5); }; L(() => s.b, "soft"); L(s.eID, "b"); L(s.eT, "a");
+  }
+});
+</script>
+</body>
+</html>

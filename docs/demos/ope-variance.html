@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>五种离线估计：谁偏，谁抖</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+// 偏差与方差：同一个实验重复 200 次，看各估计器的散布
+const { rng, fmt } = Demo, NAMES = ["DM", "IPS", "截断 IPS", "SNIPS", "DR"], TELL = ["奖励模型直接打分：很稳，但模型错多少它就错多少。", "只靠加权：平均值对，但单次可能偏得很远。", "权重封顶在 5：散布变小，代价是系统性偏低。", "除以权重之和：几乎不带偏差，散布明显变小。", "模型打底，加权只修正残差：两边只要有一边对，就没有系统偏差。"];
+Demo.mount({
+  title: "五种离线估计：谁偏，谁抖", lead: "每个圆点是一次独立实验的估计，重复 200 次。竖线是真实值，黑色短线是 200 次的平均。",
+  legend: [["a", "单次估计"], ["b", "真实值"], ["ink", "平均"]],
+  controls: [{ id: "n", label: "日志条数", value: "300", options: [["100", "100"], ["300", "300"], ["1000", "1000"], ["3000", "3000"]] }, { id: "p", label: "旧策略选中好动作 %", min: 2, max: 50, step: 2, value: 6 }, { id: "b", label: "奖励模型的偏差", min: 0, max: .3, step: .05, value: .15 }, { id: "f", label: "倾向得分记错（小了三成）", value: false }],
+  height: 330, hold: 1300,
+  frames({ n, p, b, f }) {
+    n = +n; const q = rng(3), P = p / 100, R = [.6, .3], T = [.8, .2], old = [P, 1 - P], rec = f ? [P * .7, 1 - P * .7] : old, truth = T[0] * R[0] + T[1] * R[1], hat = [R[0] - b, R[1]], dm = T[0] * hat[0] + T[1] * hat[1], out = NAMES.map(() => []);
+    for (let k = 0; k < 200; k++) { let wy = 0, cy = 0, s = 0, r = 0; for (let i = 0; i < n; i++) { const a = q.u() < P ? 0 : 1, y = q.u() < R[a] ? 1 : 0, w = T[a] / rec[a]; wy += w * y; cy += Math.min(5, w) * y; s += w; r += w * (y - hat[a]); } [dm + .012 * q.n(), wy / n, cy / n, s ? wy / s : 0, dm + r / n].forEach((v, j) => out[j].push(v)); }
+    const st = out.map(o => { const m = o.reduce((x, y) => x + y) / 200; return { m, rmse: Math.sqrt(o.reduce((x, y) => x + (y - truth) ** 2, 0) / 200), sd: Math.sqrt(o.reduce((x, y) => x + (y - m) ** 2, 0) / 200) }; }), jit = [...Array(200)].map(() => q.u() - .5), best = st.reduce((x, y, i) => y.rmse < st[x].rmse ? i : x, 0);
+    return [0, 1, 2, 3, 4, 5].map(k => ({ out, st, truth, jit, k, hold: k === 5 ? 5000 : undefined, say: k < 5 ? `<b>${NAMES[k]}</b>：平均偏差 ${fmt(st[k].m - truth, 3)}，标准差 ${fmt(st[k].sd, 3)}，总误差 <b>${fmt(st[k].rmse, 3)}</b>。${f && (k === 1 || k === 4) ? k === 1 ? "倾向得分记错，权重整体偏大，估计跟着偏高。" : "倾向得分错了，偏差仍比 IPS 小，因为加权的只是残差。" : TELL[k]}` : `总误差最小的是 <b>${NAMES[best]}</b>（${fmt(st[best].rmse, 3)}）。日志少时偏差小的未必赢，日志多时偏差会成为主要误差。` }));
+  },
+  draw(g, s) {
+    const x0 = 74, A = g.axes({ x: x0, y: 14, w: g.W - x0 - 14, h: 280, xd: [0, 1.1], yd: [0, 5], xt: [0, .25, .5, .75, 1], xl: "" });
+    s.out.forEach((o, i) => { const y = 14 + 56 * i + 28, on = s.k === 5 || i <= s.k; g.text(NAMES[i], x0 - 8, y, { size: 12, align: "right", bold: i === s.k }); if (!on) return; o.forEach((v, k) => g.dot(A.X(Math.max(0, Math.min(1.1, v))), y + s.jit[k] * 34, "a", 3, .45)); g.line([[A.X(Math.min(1.1, s.st[i].m)), y - 22], [A.X(Math.min(1.1, s.st[i].m)), y + 22]], "ink", 3); });
+    g.line([[A.X(s.truth), 14], [A.X(s.truth), 294]], "b", 2);
+  }
+});
+</script>
+</body>
+</html>

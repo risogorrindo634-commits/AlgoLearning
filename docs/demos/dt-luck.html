@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>想要高分，就会学到赌博</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+// 按回报挑样本，会把运气当成本事
+const { rng, fmt } = Demo, N = 200;
+Demo.mount({
+  title: "想要高分，就会学到赌博", lead: "两种做法：稳妥的必得 1 分；赌一把的有时得 3 分，多数时候得 0 分。日志里 200 人各占一半。让模型模仿“得到目标分数的人”。",
+  legend: [["a", "稳妥"], ["b", "赌一把"]],
+  controls: [{ id: "p", label: "赌赢的概率 %", min: 5, max: 60, step: 5, value: 20 }, { id: "g", label: "目标分数", value: "3", options: [["0", "0 分"], ["1", "1 分"], ["3", "3 分"]] }], height: 340, hold: 1900,
+  frames({ p, g }) {
+    g = +g; const q = rng(9), D = [...Array(N)].map((_, i) => { const b = i % 2; return { b, r: b ? q.u() < p / 100 ? 3 : 0 : 1, y: q.u() }; }), hit = D.filter(d => d.r === g), pb = hit.length ? hit.filter(d => d.b).length / hit.length : .5, ev = 3 * p / 100, get = pb * ev + (1 - pb), best = Math.max(1, ev);
+    return [{ say: `赌一把的平均分是 3 × ${p}% = <b>${fmt(ev)}</b>，稳妥是 <b>1.00</b>。${ev < 1 ? "应该选稳妥。" : ev > 1 ? "应该赌。" : "两者一样。"}` }, { say: `挑出日志里恰好得 ${g} 分的 <b>${hit.length}</b> 人，其中赌一把的占 <b>${fmt(pb * 100, 0)}%</b>。没得到这个分数的人被忽略了。` }, { say: `模型照抄这些人，于是有 ${fmt(pb * 100, 0)}% 的概率去赌，实际平均只得 <b>${fmt(get)}</b>，目标却是 ${g}。` }, { hold: 5000, say: `按期望选择能得 <b>${fmt(best)}</b>，按目标分数模仿得 ${fmt(get)}。${get < best - .05 ? "结果带随机性时，“高分的人做了什么”不等于“做什么能得高分”。" : "这个设定下两者恰好一致。"}` }].map((s, k) => ({ ...s, D, g, k, pb, get, best }));
+  },
+  draw(g, s) {
+    const h = 200, A = g.axes({ x: 40, y: 24, w: g.W - 54, h, xd: [0, 2], yd: [-.5, 3.6], yt: [0, 1, 3], title: "日志：每个点是一位用户的得分" });
+    s.D.forEach(d => { const on = s.k === 0 || d.r === s.g; g.dot(A.X(d.b + .12 + .76 * d.y), A.Y(d.r + ((d.y * 97) % 1 - .5) * .5), d.b ? "b" : "a", 4.5, on ? .9 : .12); }); g.text("稳妥", A.X(.5), 236, { align: "center", size: 12 }); g.text("赌一把", A.X(1.5), 236, { align: "center", size: 12 });
+    if (s.k >= 1) { const w = g.W - 130; g.text("模仿后的做法", 40, 264, { size: 12 }); g.rect(130, 254, (w - 14) * (1 - s.pb), 20, "a", .8, 3); g.rect(130 + (w - 14) * (1 - s.pb), 254, (w - 14) * s.pb, 20, "b", .8, 3); }
+    if (s.k >= 2) [["模仿得分", s.get, "ink"], ["按期望选", s.best, "c"]].slice(0, s.k - 1).forEach(([n, v, c], i) => { const w = (g.W - 190) / 3; g.text(n, 40, 292 + i * 26, { size: 12 }); g.rect(130, 283 + i * 26, w * v, 18, c, .75, 3); g.text(fmt(v), 136 + w * v, 292 + i * 26, { size: 12 }); });
+  }
+});
+</script>
+</body>
+</html>

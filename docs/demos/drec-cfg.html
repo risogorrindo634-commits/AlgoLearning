@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>引导强度 w：听历史的，还是听大众的</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+// 引导强度：从噪声走向“这个人想要的商品”
+const { rng, fmt } = Demo, T = 20, CEN = [[-1.1, .8], [1, 1], [1.1, -.7], [-.8, -1], [.1, .1]], POPU = [.4, .15, .1, .2, .15], q0 = rng(3), ITEMS = CEN.flatMap((c, k) => [...Array(14)].map(() => ({ k, p: [c[0] + .22 * q0.n(), c[1] + .22 * q0.n()] }))), AB = t => Math.cos(t / T * 1.5) ** 2;
+Demo.mount({
+  title: "引导强度 w：听历史的，还是听大众的", lead: "灰点是所有商品的向量，橙圈里是符合这位用户历史的一类。40 个蓝点从纯噪声出发，每一步朝“估计的理想商品”走一点，最后各取最近的真实商品。",
+  legend: [["soft", "商品"], ["a", "正在去噪的点"], ["b", "用户偏好的一类"]],
+  controls: [{ id: "w", label: "引导强度 w", min: -1, max: 8, step: .5, value: 1 }, { id: "c", label: "历史有多明确", min: .3, max: 1, step: .1, value: .6 }], height: w => Math.min(w, 420), hold: 260,
+  frames({ w, c }) {
+    const q = rng(19), pr = cond => ITEMS.map(i => cond ? (i.k === 1 ? c : (1 - c) / 4) / 14 : POPU[i.k] / 14), pc = pr(true), pu = pr(false), den = (x, ab, P) => { const a = Math.sqrt(ab), v = 1 - ab, l = ITEMS.map((i, j) => Math.log(P[j]) - ((x[0] - a * i.p[0]) ** 2 + (x[1] - a * i.p[1]) ** 2) / (2 * v)), m = Math.max(...l); let s = 0, u = 0, y = 0; l.forEach((k, j) => { const e = Math.exp(k - m); s += e; u += e * ITEMS[j].p[0]; y += e * ITEMS[j].p[1]; }); return [u / s, y / s]; };
+    let X = [...Array(40)].map(() => [q.n(), q.n()]); const F = [{ X, t: T, say: "起点是纯噪声，与任何商品都无关。" }];
+    for (let t = T; t > 0; t--) { const ab = AB(t), an = AB(t - 1), r = ab / an; X = X.map(x => { const a = den(x, ab, pc), b = den(x, ab, pu), x0 = [0, 1].map(j => (1 + w) * a[j] - w * b[j]), sd = t > 1 ? Math.sqrt((1 - an) / (1 - ab) * (1 - r)) : 0; return [0, 1].map(j => (Math.sqrt(r) * (1 - an) * x[j] + Math.sqrt(an) * (1 - r) * x0[j]) / (1 - ab) + sd * q.n()); }); F.push({ X, t: t - 1, say: `去噪，还剩 ${t - 1} 步。x̂₀ = (1+w)·带历史的估计 − w·不带历史的估计，w = ${fmt(w, 1)}。` }); }
+    const near = X.map(x => ITEMS.reduce((b, i, j) => { const d = Math.hypot(x[0] - i.p[0], x[1] - i.p[1]); return d < b[0] ? [d, j] : b; }, [9e9, 0])), hit = near.filter(n => ITEMS[n[1]].k === 1).length / 40, far = near.reduce((a, n) => a + n[0], 0) / 40, uq = new Set(near.map(n => n[1])).size; F.push({ X, t: 0, near: near.map(n => n[1]), hold: 5500, say: `<b>${fmt(hit * 100, 0)}%</b> 落在用户偏好的一类，共命中 <b>${uq}</b> 件不同的商品，离最近的真实商品平均 <b>${fmt(far)}</b>。${w === -1 ? "w = −1 完全忽略历史，结果只反映大众热度。" : w >= 3 ? "引导很强时几乎全部命中，但反复落在少数几件上，种类变少了。" : ""}` }); return F;
+  },
+  draw(g, s, p, k) { const z = Math.min(g.W, 420), X = v => g.W / 2 + v * z / 4.2, Y = v => z / 2 - v * z / 4.2; ITEMS.forEach((i, j) => g.dot(X(i.p[0]), Y(i.p[1]), i.k === 1 ? "b" : "soft", s.near?.includes(j) ? 7 : 4, s.near?.includes(j) ? 1 : .55)); g.box(X(1) - z * .16, Y(1) - z * .16, z * .32, z * .32, "b", 1.5, z * .16); s.X.forEach((x, i) => { const u = [0, 1].map(j => Demo.lerp(p.X[i][j], x[j], k)); if (s.near) { const e = ITEMS[s.near[i]].p; g.line([[X(u[0]), Y(u[1])], [X(e[0]), Y(e[1])]], "a", 1, [], .6); } g.dot(X(u[0]), Y(u[1]), "a", 4.5, .85); }); }
+});
+</script>
+</body>
+</html>

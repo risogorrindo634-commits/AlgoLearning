@@ -332,4 +332,4 @@ for name, o in {"默认": {}, "随机抽点": dict(how="pick"), "没有负例": 
 
 ---
 
-上一篇：[OneRec 与 PinRec](generative-rec.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[用户模型的规模规律](scaling-laws.md)
+上一篇：[扩散模型做推荐](diffusion-rec.md) ｜ [返回目录](../../../README.md) ｜ 下一篇：[用户模型的规模规律](scaling-laws.md)

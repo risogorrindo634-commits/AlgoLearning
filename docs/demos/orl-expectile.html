@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>期望分位数：τ 越大，越靠近最好的动作</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+// 期望分位数：不取最大，也能靠近最大
+const { rng, fmt } = Demo;
+Demo.mount({
+  title: "期望分位数：τ 越大，越靠近最好的动作", lead: "每个点是日志里一次动作的价值估计。从平均值出发，比 V 高的点权重为 τ，低的为 1−τ，反复取加权平均，V 就会上移。",
+  legend: [["a", "比 V 高，权重 τ"], ["soft", "比 V 低，权重 1−τ"], ["b", "V"]],
+  controls: [{ id: "t", label: "τ", min: .5, max: .99, step: .01, value: .9 }, { id: "n", label: "日志里的动作数", min: 5, max: 60, step: 5, value: 25 }, { id: "l", label: "混入一次碰巧的高分", value: false }], height: 340, hold: 750,
+  frames({ t, n, l }) {
+    const q = rng(4), D = [...Array(n)].map((_, i) => ({ x: (i + .5) / n, v: 2 + 1.1 * q.n() })); if (l) D[Math.floor(n / 2)].v = 8;
+    const m = D.reduce((a, d) => a + d.v, 0) / n, mx = Math.max(...D.map(d => d.v)), solve = ta => { let v = m; for (let k = 0; k < 200; k++) { let a = 0, b = 0; D.forEach(d => { const w = d.v > v ? ta : 1 - ta; a += w * d.v; b += w; }); v = a / b; } return v; }, C = []; for (let ta = .5; ta < .996; ta += .01) C.push([ta, solve(ta)]);
+    let v = m; const F = [];
+    for (let k = 0; k <= 8; k++) { const up = D.filter(d => d.v > v).length; F.push({ D, v, m, mx, C, t, hold: k === 8 ? 5000 : undefined, say: k < 8 ? `第 ${k} 次：V = <b>${fmt(v)}</b>，上方 ${up} 个点，每个权重 ${fmt(t)}；下方 ${n - up} 个点，每个权重 ${fmt(1 - t)}。` : `停在 <b>${fmt(v)}</b>。平均值是 ${fmt(m)}，最大值是 ${fmt(mx)}。${l && t > .9 ? "那个碰巧的高分把 V 明显拉高：τ 太大时，运气会被当成本事。" : t === .5 ? "τ=0.5 就是普通的平均值。" : "全程只用到日志里出现过的动作。"}` }); let a = 0, b = 0; D.forEach(d => { const w = d.v > v ? t : 1 - t; a += w * d.v; b += w; }); v = a / b; } return F;
+  },
+  draw(g, s, p, k) {
+    const v = Demo.lerp(p.v, s.v, k), lo = Math.min(-1, ...s.D.map(d => d.v)) - .3, hi = Math.max(5, s.mx) + .4, w1 = (g.W - 80) * .58, A = g.axes({ x: 34, y: 26, w: w1, h: 270, xd: [0, 1], yd: [lo, hi], yt: [0, 2, 4, 6, 8].filter(x => x < hi), title: "日志中的动作" }), B = g.axes({ x: 34 + w1 + 34, y: 26, w: (g.W - 80) * .42, h: 270, xd: [.5, 1], yd: [lo, hi], xt: [.5, .75, 1], title: "V 随 τ 变化" });
+    s.D.forEach(d => { const up = d.v > v; g.line([[A.X(d.x), A.Y(d.v)], [A.X(d.x), A.Y(v)]], up ? "a" : "soft", up ? 6 * s.t : 6 * (1 - s.t), [], .35); g.dot(A.X(d.x), A.Y(d.v), up ? "a" : "soft", 4.5); });
+    g.line([[A.X(0), A.Y(v)], [A.X(1), A.Y(v)]], "b", 3); g.text("最大", A.X(0) + 2, A.Y(s.mx) - 9, { size: 11, c: "soft" }); g.line([[A.X(0), A.Y(s.mx)], [A.X(1), A.Y(s.mx)]], "soft", 1, [3, 3]);
+    g.line(s.C.map(c => [B.X(c[0]), B.Y(c[1])]), "ink", 2); g.line([[B.X(.5), B.Y(s.mx)], [B.X(1), B.Y(s.mx)]], "soft", 1, [3, 3]); g.dot(B.X(s.t), B.Y(v), "b", 6);
+  }
+});
+</script>
+</body>
+</html>

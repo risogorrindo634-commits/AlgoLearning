@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>加一点噪声，再擦掉它</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+// 给用户的交互记录加噪，再还原：噪声太大就认不出是谁
+const { rng, fmt } = Demo, I = 24, T = 5, GR = ["户外", "厨房", "书籍", "游戏"];
+const q0 = rng(40), draw1 = () => { const a = Math.floor(q0.u() * 4), b = (a + 1 + Math.floor(q0.u() * 3)) % 4; return [...Array(I)].map((_, i) => { const g = Math.floor(i / 6); return q0.u() < (g === a ? .75 : g === b ? .45 : .06) ? 1 : 0; }); }, USERS = [...Array(400)].map(draw1), ME = [1, 1, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0];
+Demo.mount({
+  title: "加一点噪声，再擦掉它", lead: "24 件商品，1 表示买过。先一步步加噪声，再一步步还原。还原时参考另外 400 位用户：谁加了同样的噪声后最像现在这个样子，就多听谁的。",
+  legend: [["a", "当前的数值"], ["c", "原来买过的"], ["b", "还原后推荐的新商品"]],
+  controls: [{ id: "s", label: "最后一步的噪声方差", min: .02, max: .98, step: .04, value: .1 }, { id: "f", label: "推理时先加噪声", value: true }], height: 330, hold: 900,
+  frames({ s, f }) {
+    const q = rng(7), ab = t => t === 0 ? 1 : 1 - s * (.1 + .9 * (t - 1) / (T - 1)), eps = ME.map(() => q.n()), F = [], cor = x => { const m = x.reduce((a, b) => a + b) / I, n = ME.reduce((a, b) => a + b) / I; let a = 0, b = 0, c = 0; x.forEach((v, i) => { a += (v - m) * (ME[i] - n); b += (v - m) ** 2; c += (ME[i] - n) ** 2; }); return a / Math.sqrt(b * c || 1); }; let x = [...ME];
+    F.push({ x: [...x], t: 0, say: "这位用户买过 7 件：4 件户外，2 件厨房，还有 1 件游戏。" }); if (f) for (let t = 1; t <= T; t++) { x = ME.map((v, i) => Math.sqrt(ab(t)) * v + Math.sqrt(1 - ab(t)) * eps[i]); F.push({ x: [...x], t, say: `加噪第 ${t} 步：还剩 ${fmt(ab(t) * 100, 0)}% 的信号，与原记录的相关系数 <b>${fmt(cor(x))}</b>。` }); }
+    for (let t = T; t > 0; t--) { const a = Math.sqrt(ab(t)), v = Math.max(.8, 1 - ab(t)), d = USERS.map(u => u.reduce((k, y, i) => k + (x[i] - a * y) ** 2, 0) / (2 * v)), m = Math.min(...d), w = d.map(k => Math.exp(m - k)), W = w.reduce((a, b) => a + b), x0 = ME.map((_, i) => USERS.reduce((k, u, j) => k + w[j] * u[i], 0) / W), r = ab(t) / ab(t - 1); x = x.map((y, i) => (Math.sqrt(r) * (1 - ab(t - 1)) * y + Math.sqrt(ab(t - 1)) * (1 - r) * x0[i]) / (1 - ab(t))); F.push({ x: [...x], t: t - 1, rev: 1, say: `还原到第 ${t - 1} 步：与原记录的相关系数 <b>${fmt(cor(x))}</b>。` }); }
+    const rec = x.map((v, i) => [v, i]).filter(p => !ME[p[1]]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(p => p[1]), good = rec.filter(i => i < 12).length; F.push({ x: [...x], t: 0, rec, hold: 5000, say: `推荐没买过的前 3 件：${rec.map(i => GR[Math.floor(i / 6)]).join("、")}，其中 <b>${good}</b> 件属于这位用户的两个主要兴趣。${cor(x) < .5 ? "噪声太大，个人特征已经丢失，还原出的是别人。" : "噪声小，还记得他是谁，同时补上了相似用户常买的商品。"}` }); return F;
+  },
+  draw(g, s, p, k) { const w = g.W - 50, c = w / I, A = g.axes({ x: 40, y: 34, w, h: 230, xd: [0, I], yd: [-1.6, 2.2], yt: [-1, 0, 1, 2], title: s.rec ? "还原结果" : s.rev ? "还原中" : s.t ? "加噪中" : "原始记录" }); GR.forEach((n, i) => { if (i % 2) g.rect(A.X(i * 6), 34, 6 * c, 230, "shade", .6); g.text(n, A.X(i * 6 + 3), 280, { align: "center", size: 12 }); }); s.x.forEach((v, i) => { const y = Math.max(-1.6, Math.min(2.2, Demo.lerp(p.x[i], v, k))); g.rect(A.X(i) + 2, A.Y(y), c - 4, A.Y(0) - A.Y(y), s.rec?.includes(i) ? "b" : "a", .8, 2); if (ME[i]) g.dot(A.X(i + .5), 300, "c", 4); }); g.text("买过", 36, 300, { size: 11, c: "soft", align: "right" }); g.line([[40, A.Y(0)], [40 + w, A.Y(0)]], "soft", 1); }
+});
+</script>
+</body>
+</html>

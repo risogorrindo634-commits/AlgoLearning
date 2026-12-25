@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>四位编号，先填哪一位</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<script src="demo.js"></script>
+<script>
+// 掩码扩散：先填最有把握的位，而不是从左到右
+const { rng, fmt } = Demo, L = 4, C = 5;
+const world = q => { const I = [...Array(26)].map(() => ({ c: [...Array(L)].map(() => Math.floor(q.u() * C)), w: Math.exp(1.5 * q.n()) })), s = I.reduce((a, i) => a + i.w, 0); I.forEach(i => i.w /= s); return I; };
+const marg = (I, S) => { const ok = I.filter(i => S.every((v, l) => v < 0 || i.c[l] === v)), z = ok.reduce((a, i) => a + i.w, 0), M = S.map((_, l) => [...Array(C)].map((_, k) => ok.reduce((a, i) => a + (i.c[l] === k ? i.w : 0), 0) / (z || 1))); return M; };
+const run = (I, how, T) => { let S = Array(L).fill(-1); const tr = [{ S, M: marg(I, S), nw: [] }]; for (let t = 0; t < T; t++) { const M = marg(I, S), open = S.map((v, l) => l).filter(l => S[l] < 0), ord = how === "left" ? open : [...open].sort((a, b) => Math.max(...M[b]) - Math.max(...M[a])), nw = ord.slice(0, L / T); S = S.map((v, l) => nw.includes(l) ? M[l].indexOf(Math.max(...M[l])) : v); tr.push({ S, M: marg(I, S), nw, used: M }); } return tr; };
+const prob = (I, S) => I.filter(i => i.c.every((v, l) => v === S[l])).reduce((a, i) => a + i.w, 0);
+Demo.mount({
+  title: "四位编号，先填哪一位", lead: "每件商品是 4 位编号。每一列是一位，格子越深，这个取值的概率越高。每步填掉一些位，再根据已填的重新估计其余各位。",
+  legend: [["a", "概率"], ["b", "这一步填的"]],
+  controls: [{ id: "h", label: "填的顺序", value: "conf", options: [["conf", "先填最有把握的"], ["left", "从左到右"]] }, { id: "T", label: "总步数", value: "4", options: [["4", "4 步，每步 1 位"], ["2", "2 步，每步 2 位"], ["1", "1 步，4 位一起"]] }], height: 330, hold: 1600,
+  frames({ h, T }) {
+    T = +T; const I = world(rng(52)), tr = run(I, h, T), top = I.reduce((a, b) => b.w > a.w ? b : a), F = tr.map((s, i) => ({ ...s, say: i ? `第 ${i} 步：填第 ${s.nw.map(l => l + 1).join("、")} 位，把握分别是 <b>${s.nw.map(l => fmt(Math.max(...s.used[l]) * 100, 0) + "%").join("、")}</b>。` : "全部遮住。每一列是在什么都不知道时，对这一位的估计。" })); const q = rng(77); let hit = 0, bad = 0; for (let k = 0; k < 600; k++) { const J = world(q), S = run(J, h, T).at(-1).S, p = prob(J, S); hit += p > 0 && p >= Math.max(...J.map(i => prob(J, i.c))) - 1e-12; bad += p === 0; }
+    const S = tr.at(-1).S, p = prob(I, S); F.push({ ...tr.at(-1), nw: [], hold: 5500, say: `写出 ${S.join("-")}，${p ? `概率 ${fmt(p * 100, 1)}%` : "<b>不存在这件商品</b>"}；最可能的是 ${top.c.join("-")}（${fmt(prob(I, top.c) * 100, 1)}%）。换 600 组数据重复：找到最可能商品的比例 <b>${fmt(hit / 6, 0)}%</b>，写出不存在编号的比例 <b>${fmt(bad / 6, 0)}%</b>。` }); return F;
+  },
+  draw(g, s) { const w = Math.min(110, (g.W - 40) / L), x0 = (g.W - w * L) / 2, h = 46; s.M.forEach((m, l) => { const x = x0 + l * w; g.text(`第 ${l + 1} 位`, x + w / 2, 12, { size: 12, align: "center", c: "soft" }); m.forEach((p, k) => { const y = 26 + k * h, on = s.S[l] === k; g.rect(x + 3, y, w - 6, h - 5, "shade", 1, 4); g.rect(x + 3, y, w - 6, h - 5, on && s.nw.includes(l) ? "b" : "a", on ? .95 : s.S[l] < 0 ? p * .9 : 0, 4); g.text(s.S[l] < 0 ? `${k}：${fmt(p * 100, 0)}%` : String(k), x + w / 2, y + h / 2 - 2, { size: 12, align: "center", bold: on, alpha: on || s.S[l] < 0 ? 1 : .35 }); }); const v = s.S[l]; g.box(x + 3, 268, w - 6, 40, v < 0 ? "line" : "a", v < 0 ? 1 : 2, 5); g.text(v < 0 ? "遮住" : String(v), x + w / 2, 288, { align: "center", size: v < 0 ? 12 : 18, bold: v >= 0, c: v < 0 ? "soft" : "ink" }); }); }
+});
+</script>
+</body>
+</html>

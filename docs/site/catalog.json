@@ -1569,6 +1569,19 @@
  ],
  "routes": [
   {
+   "goal": "弄懂怎样预测用户会不会流失、什么时候流失，以及该挽留谁",
+   "steps": [
+    "algorithms/00-foundations/gbdt",
+    "algorithms/20-tabular/temporal-shift",
+    "algorithms/30-user-behavior/sasrec",
+    "algorithms/60-optimization-transfer/survival-analysis",
+    "algorithms/60-optimization-transfer/deephit",
+    "algorithms/60-optimization-transfer/delayed-feedback",
+    "algorithms/70-decision/calibration",
+    "algorithms/70-decision/uplift-metalearners"
+   ]
+  },
+  {
    "goal": "弄懂表格任务为什么难胜过提升树",
    "steps": [
     "algorithms/00-foundations/gbdt",
@@ -1649,14 +1662,13 @@
    ]
   },
   {
-   "goal": "弄懂怎样从试错中学会一连串决定。只关心投放，读完第一篇就可以直接看[多臂老虎机](docs/algorithms/90-reinforcement/bandits.md)",
+   "goal": "弄懂怎样从试错中学会一连串决定",
    "steps": [
     "algorithms/90-reinforcement/mdp",
     "algorithms/90-reinforcement/q-learning",
     "algorithms/90-reinforcement/dqn",
     "algorithms/90-reinforcement/policy-gradient",
-    "algorithms/90-reinforcement/ppo",
-    "algorithms/90-reinforcement/bandits"
+    "algorithms/90-reinforcement/ppo"
    ]
   }
  ]

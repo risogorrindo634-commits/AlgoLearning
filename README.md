@@ -27,18 +27,21 @@ flowchart LR
 
 每篇都有一句话、要解决的问题、图解、讲解、注意事项、谱系位置和自测题。“基础构件”的 9 篇、“时间序列”的 19 篇、“表格学习”的 10 篇、“用户行为”的 24 篇、“自监督”的 7 篇、“世界模型”的 6 篇、“迁移优化”的 14 篇、“从预测到决策”的 7 篇、“图神经网络”的 9 篇和“强化学习”的 8 篇都是长文，包含完整推导、手算例子、可运行的实现、可交互动图和参考资料。每个动图都能拖动参数，观察数据怎样流动、算法怎样运行、关键参数带来什么变化。建议先看图和动图，自己讲一遍，再读推导，最后做自测。
 
-时间有限时，先走这条最短路线：
+时间有限时，从下面的路线里挑一条。想做流失预测，先走第 1 条：
 
-1. [GBDT](docs/algorithms/00-foundations/gbdt.md) → [XGBoost](docs/algorithms/00-foundations/xgboost.md) → [LightGBM](docs/algorithms/00-foundations/lightgbm.md) → [PLE 与 PLR](docs/algorithms/20-tabular/numerical-embeddings.md) → [TabM](docs/algorithms/20-tabular/tabm.md)：弄懂表格任务为什么难胜过提升树。
-2. [Transformer 与自注意力](docs/algorithms/00-foundations/transformer.md) → [PatchTST](docs/algorithms/10-time-series/patchtst.md) → [iTransformer](docs/algorithms/10-time-series/itransformer.md)：弄懂 Token 的选择如何决定模型能看到什么。
-3. [自监督三大范式](docs/algorithms/00-foundations/ssl-paradigms.md) → [T-JEPA](docs/algorithms/40-self-supervised/t-jepa.md) → [LeJEPA 与 SIGReg](docs/algorithms/40-self-supervised/lejepa.md) → [LeWorldModel](docs/algorithms/50-world-models/leworldmodel.md)：弄懂潜空间预测和防坍塌。
-4. [SASRec](docs/algorithms/30-user-behavior/sasrec.md) → [DIN → SIM → TWIN](docs/algorithms/30-user-behavior/din-sim.md) → [HSTU 与 ULTRA-HSTU](docs/algorithms/30-user-behavior/hstu.md) → [PinnerFormer](docs/algorithms/30-user-behavior/pinnerformer.md) → [TAPES](docs/algorithms/30-user-behavior/tapes.md) → [NuFormer](docs/algorithms/30-user-behavior/nuformer.md)：弄懂用户行为建模的结构和目标。
-5. [LP-FT](docs/algorithms/60-optimization-transfer/lp-ft.md) → [可塑性丧失与 Shrink-and-Perturb](docs/algorithms/60-optimization-transfer/plasticity.md)：弄懂预训练为什么有时帮倒忙。
-6. [概率校准](docs/algorithms/70-decision/calibration.md) → [保形预测](docs/algorithms/70-decision/conformal-prediction.md) → [增量建模与元学习器](docs/algorithms/70-decision/uplift-metalearners.md) → [因果森林与 DragonNet](docs/algorithms/70-decision/causal-forest-dragonnet.md)：弄懂有了预测之后，怎样决定对谁行动。
-7. [离线策略评估](docs/algorithms/70-decision/off-policy-evaluation.md) → [CQL 与 IQL](docs/algorithms/70-decision/offline-rl.md) → [Decision Transformer](docs/algorithms/70-decision/decision-transformer.md)：弄懂只有旧日志时，怎样评估和学习一连串动作。
-8. [TIGER](docs/algorithms/30-user-behavior/tiger.md) → [HLLM](docs/algorithms/30-user-behavior/hllm.md) → [语言模型直接推荐](docs/algorithms/30-user-behavior/llm-rec.md) → [扩散模型做推荐](docs/algorithms/30-user-behavior/diffusion-rec.md)：弄懂大语言模型和扩散模型怎样进入推荐系统。
-9. [GCN](docs/algorithms/80-graph/gcn.md) → [GraphSAGE](docs/algorithms/80-graph/graphsage.md) → [GAT 与 GATv2](docs/algorithms/80-graph/gat.md) → [LightGCN](docs/algorithms/80-graph/lightgcn.md)：弄懂怎样把用户之间、用户与物品之间的关系用起来。
-10. [贝尔曼方程](docs/algorithms/90-reinforcement/mdp.md) → [Q 学习](docs/algorithms/90-reinforcement/q-learning.md) → [DQN](docs/algorithms/90-reinforcement/dqn.md) → [策略梯度](docs/algorithms/90-reinforcement/policy-gradient.md) → [PPO](docs/algorithms/90-reinforcement/ppo.md)：弄懂怎样从试错中学会一连串决定。只关心投放，读完第一篇就可以直接看[多臂老虎机](docs/algorithms/90-reinforcement/bandits.md)。
+1. [GBDT](docs/algorithms/00-foundations/gbdt.md) → [时间漂移](docs/algorithms/20-tabular/temporal-shift.md) → [SASRec](docs/algorithms/30-user-behavior/sasrec.md) → [生存分析](docs/algorithms/60-optimization-transfer/survival-analysis.md) → [DeepHit](docs/algorithms/60-optimization-transfer/deephit.md) → [延迟反馈](docs/algorithms/60-optimization-transfer/delayed-feedback.md) → [概率校准](docs/algorithms/70-decision/calibration.md) → [增量建模与元学习器](docs/algorithms/70-decision/uplift-metalearners.md)：弄懂怎样预测用户会不会流失、什么时候流失，以及该挽留谁。
+2. [GBDT](docs/algorithms/00-foundations/gbdt.md) → [XGBoost](docs/algorithms/00-foundations/xgboost.md) → [LightGBM](docs/algorithms/00-foundations/lightgbm.md) → [PLE 与 PLR](docs/algorithms/20-tabular/numerical-embeddings.md) → [TabM](docs/algorithms/20-tabular/tabm.md)：弄懂表格任务为什么难胜过提升树。
+3. [Transformer 与自注意力](docs/algorithms/00-foundations/transformer.md) → [PatchTST](docs/algorithms/10-time-series/patchtst.md) → [iTransformer](docs/algorithms/10-time-series/itransformer.md)：弄懂 Token 的选择如何决定模型能看到什么。
+4. [自监督三大范式](docs/algorithms/00-foundations/ssl-paradigms.md) → [T-JEPA](docs/algorithms/40-self-supervised/t-jepa.md) → [LeJEPA 与 SIGReg](docs/algorithms/40-self-supervised/lejepa.md) → [LeWorldModel](docs/algorithms/50-world-models/leworldmodel.md)：弄懂潜空间预测和防坍塌。
+5. [SASRec](docs/algorithms/30-user-behavior/sasrec.md) → [DIN → SIM → TWIN](docs/algorithms/30-user-behavior/din-sim.md) → [HSTU 与 ULTRA-HSTU](docs/algorithms/30-user-behavior/hstu.md) → [PinnerFormer](docs/algorithms/30-user-behavior/pinnerformer.md) → [TAPES](docs/algorithms/30-user-behavior/tapes.md) → [NuFormer](docs/algorithms/30-user-behavior/nuformer.md)：弄懂用户行为建模的结构和目标。
+6. [LP-FT](docs/algorithms/60-optimization-transfer/lp-ft.md) → [可塑性丧失与 Shrink-and-Perturb](docs/algorithms/60-optimization-transfer/plasticity.md)：弄懂预训练为什么有时帮倒忙。
+7. [概率校准](docs/algorithms/70-decision/calibration.md) → [保形预测](docs/algorithms/70-decision/conformal-prediction.md) → [增量建模与元学习器](docs/algorithms/70-decision/uplift-metalearners.md) → [因果森林与 DragonNet](docs/algorithms/70-decision/causal-forest-dragonnet.md)：弄懂有了预测之后，怎样决定对谁行动。
+8. [离线策略评估](docs/algorithms/70-decision/off-policy-evaluation.md) → [CQL 与 IQL](docs/algorithms/70-decision/offline-rl.md) → [Decision Transformer](docs/algorithms/70-decision/decision-transformer.md)：弄懂只有旧日志时，怎样评估和学习一连串动作。
+9. [TIGER](docs/algorithms/30-user-behavior/tiger.md) → [HLLM](docs/algorithms/30-user-behavior/hllm.md) → [语言模型直接推荐](docs/algorithms/30-user-behavior/llm-rec.md) → [扩散模型做推荐](docs/algorithms/30-user-behavior/diffusion-rec.md)：弄懂大语言模型和扩散模型怎样进入推荐系统。
+10. [GCN](docs/algorithms/80-graph/gcn.md) → [GraphSAGE](docs/algorithms/80-graph/graphsage.md) → [GAT 与 GATv2](docs/algorithms/80-graph/gat.md) → [LightGCN](docs/algorithms/80-graph/lightgcn.md)：弄懂怎样把用户之间、用户与物品之间的关系用起来。
+11. [贝尔曼方程](docs/algorithms/90-reinforcement/mdp.md) → [Q 学习](docs/algorithms/90-reinforcement/q-learning.md) → [DQN](docs/algorithms/90-reinforcement/dqn.md) → [策略梯度](docs/algorithms/90-reinforcement/policy-gradient.md) → [PPO](docs/algorithms/90-reinforcement/ppo.md)：弄懂怎样从试错中学会一连串决定。
+
+第 11 条里，如果只关心投放，读完第一篇贝尔曼方程就可以直接看[多臂老虎机](docs/algorithms/90-reinforcement/bandits.md)。
 
 ## 目录与进度
 
